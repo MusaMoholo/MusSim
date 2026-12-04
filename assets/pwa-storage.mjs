@@ -30,6 +30,21 @@ async function pruneContent(generations){
 }
 export function recordResponse(record){if(!record)return new Response(JSON.stringify({error:'This evidence is not in the imported bundle.'}),{status:404,headers:{'Content-Type':'application/json'}});const body=record.binary?Uint8Array.from(atob(record.body),c=>c.charCodeAt(0)):record.body;return new Response(body,{status:record.status,headers:{'Content-Type':record.type}});}
 
+// An update applies only to the data file it was made from, and never backwards.
+async function checkUpdateBase(header,previous){
+ const info=previous?await read('meta',previous):null;
+ if(!info||(info.base??info.created)!==header.base)throw Error('This update was made for a different data file than the one saved on this device. Import MusSim.mussim.gz first, then the update.');
+ if(info.created&&header.created<info.created)throw Error('This update is older than the data already saved on this device.');
+}
+// Copy the previous generation's records that the update neither replaces nor removes.
+async function carryOver(from,to,replaced,removed,onKept=()=>{}){
+ const db=await database();let values;
+ try{values=await new Promise((resolve,reject)=>{const r=db.transaction('records').objectStore('records').getAll(IDBKeyRange.bound(from+'|',from+'|\uffff'));r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}finally{db.close();}
+ const kept=values.filter(v=>typeof v?.key==='string'&&!replaced.has(v.key)&&!removed.has(v.key)&&v.contentKey);
+ for(let start=0;start<kept.length;start+=500){await writeBatch('records',kept.slice(start,start+500).map(v=>[to+'|'+v.key,v]));onKept(Math.min(start+500,kept.length),kept.length);}
+ return kept.map(v=>v.key);
+}
+
 export async function cleanupInterruptedImport(){
  if(!navigator.locks)return;
  await navigator.locks.request('mussim-import',{ifAvailable:true},async lock=>{if(!lock)return;const pending=await read('meta','pending'),active=await read('meta','active');if(pending&&pending!==active)await removeGeneration(pending);await write('meta','pending',null);});
@@ -40,7 +55,7 @@ export async function importBundle(file,onProgress=()=>{}){
 }
 async function importLocked(file,onProgress){
  if(!globalThis.DecompressionStream)throw Error('This browser cannot unpack the data bundle. Update iOS/Safari and try again.');
- const generation=crypto.randomUUID(),previous=await read('meta','active'),existing=new Set(await contentKeys());let header=null,count=0,ended=false,buffer=[],total=0,saved=0,added=0,reused=0,batch=[],batchBytes=0;
+ const generation=crypto.randomUUID(),previous=await read('meta','active'),existing=new Set(await contentKeys());let header=null,count=0,ended=false,footerTotal=null,buffer=[],total=0,saved=0,added=0,reused=0,batch=[],batchBytes=0;
  const flush=async()=>{if(!batch.length)return;await writeBatch('records',batch);batch=[];batchBytes=0;onProgress({count,megabytes:total/1e6,savedMegabytes:saved/1e6,added,reused});await new Promise(r=>setTimeout(r,0));};
  const seen=new Set();
  await write('meta','pending',generation);
@@ -53,9 +68,9 @@ async function importLocked(file,onProgress){
     let line;if(buffer.length){buffer.push(part.slice(cursor,at));line=buffer.join('');buffer=[];}else line=part.slice(cursor,at);cursor=at+1;
     if(!line.trim())continue;if(ended)throw Error('Unexpected content after the bundle footer.');
     const item=JSON.parse(line);line=null;
-    if(!header){if(item.format!=='mussim'||![1,2].includes(item.version)||!Array.isArray(item.snapshots)||!item.snapshots.length||item.snapshots.some(d=>typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))||new Set(item.snapshots).size!==item.snapshots.length||[...item.snapshots].sort().join('|')!==item.snapshots.join('|')||!item.snapshots.includes(item.latest))throw Error('Choose a supported MusSim data bundle.');header=item;continue;}
-    if(item.end){if(item.records!==count)throw Error('Incomplete data bundle.');ended=true;continue;}
-    const packed=header.version===2&&typeof item.body_gzip==='string';
+    if(!header){if(item.format!=='mussim'||![1,2,3].includes(item.version)||(item.version===3&&!['full','update'].includes(item.kind))||(item.kind==='update'&&(typeof item.base!=='string'||typeof item.created!=='string'||!Array.isArray(item.removed)))||!Array.isArray(item.snapshots)||!item.snapshots.length||item.snapshots.some(d=>typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))||new Set(item.snapshots).size!==item.snapshots.length||[...item.snapshots].sort().join('|')!==item.snapshots.join('|')||!item.snapshots.includes(item.latest))throw Error('Choose a supported MusSim data bundle.');header=item;if(header.kind==='update')await checkUpdateBase(header,previous);continue;}
+    if(item.end){if(item.records!==count)throw Error('Incomplete data bundle.');footerTotal=Number.isInteger(item.total)?item.total:null;ended=true;continue;}
+    const packed=header.version>=2&&typeof item.body_gzip==='string';
     if(typeof item.key!=='string'||!/^\/(api\/|material\/|badges\/\d+\.png$)/.test(item.key)||seen.has(item.key)||(!packed&&typeof item.body!=='string')||!/^[a-f0-9]{64}$/.test(item.sha256)||![200,400,404,409,422,503].includes(item.status)||!['application/json','image/png'].includes(item.type))throw Error('Invalid or duplicate bundle record.');
     const data=packed?Uint8Array.from(atob(item.body_gzip),c=>c.charCodeAt(0)):new TextEncoder().encode(item.body);
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
@@ -79,11 +94,15 @@ async function importLocked(file,onProgress){
   }
   if(!ended||buffer.some(p=>p.trim()))throw Error('The data bundle is truncated. Your previous data is still available.');
   await flush();
-  for(const key of ['/api/meta','/api/badges','/material/index',...header.snapshots.map(d=>'/api/snapshot?date='+d)])if(!seen.has(key))throw Error('The bundle is missing required dashboard data.');
+  // An update carries only what differs from its base: every other saved record stays as it is.
+  const carried=header.kind==='update'?await carryOver(previous,generation,seen,new Set(header.removed),(done,all)=>onProgress({phase:'keeping',done,all})):[];
+  const present=new Set([...seen,...carried]);
+  if(footerTotal!==null&&present.size!==footerTotal)throw Error(header.kind==='update'?'This update does not match the data saved on this device. Import MusSim.mussim.gz first, then the update.':'Incomplete data bundle.');
+  for(const key of ['/api/meta','/api/badges','/material/index',...header.snapshots.map(d=>'/api/snapshot?date='+d)])if(!present.has(key))throw Error(header.kind==='update'?'This update does not match the data saved on this device. Import MusSim.mussim.gz first, then the update.':'The bundle is missing required dashboard data.');
   const meta=JSON.parse((await stored('/api/meta',generation)).body);
   if(meta.snapshots.map(r=>r.date).join('|')!==header.snapshots.join('|'))throw Error('Bundle snapshot catalogue does not match its manifest.');
   // Keep metadata with its generation; the single active pointer is the commit boundary.
-  const result={...header,count,added,reused,savedBytes:saved};
+  const result={...header,count:present.size,added,reused,savedBytes:saved,base:header.kind==='update'?header.base:header.created};
   await write('meta',generation,result);await write('meta','active',generation);
   // Cleanup cannot turn a successful commit into a reported failed import.
   try{await write('meta','pending',null);const retired=await read('meta','previous');await write('meta','previous',previous||null);if(retired&&retired!==previous)await removeGeneration(retired);await pruneContent([generation,previous]);}catch{}
