@@ -54,13 +54,16 @@ import math
 import re
 import sys
 import tempfile
+import threading
 import time
 import zlib
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qs, urlsplit
 from urllib.request import Request, urlopen
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -163,8 +166,70 @@ STAT_KEYS = {
 # --------------------------------------------------------------------------- HTTP
 
 
+# FotMob's data API (/api/data/*) began answering every unsigned request with HTTP 401 and an
+# empty body (observed 2026-12-02). That is a refusal, not a glitch: retrying only burns the
+# retry budget -- 14 competitions x 3 attempts was ~170 s of nightly time for nothing. The same
+# JSON is still embedded in the public pages a browser loads, so a refused API call is answered
+# from the equivalent page. No signature or credential is forged; this reads what the site
+# serves to anyone. If the pages are refused too, the run fails fast and says so.
+_API_REFUSED = False
+_API_NOTE_LOCK = threading.Lock()
+_NEXT_DATA = re.compile(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', re.S)
+# keys of a page's props that are page furniture, not part of the API-shaped response
+_PAGE_ONLY_KEYS = ("appFallback", "ssr", "fetchingLeagueData")
+
+
+def public_page_url(url: str) -> Optional[str]:
+    """The public page that carries the same data as a data-API URL, or None when unmapped."""
+    parts = urlsplit(url)
+    query = {k: v[0] for k, v in parse_qs(parts.query).items()}
+    if parts.path == "/api/data/leagues" and query.get("id", "").isdigit():
+        page = f"{BASE_URL}/leagues/{int(query['id'])}"
+        return page + ("?season=" + query["season"].replace("/", "%2F") if query.get("season") else "")
+    if parts.path == "/api/data/matchDetails" and query.get("matchId", "").isdigit():
+        return f"{BASE_URL}/match/{int(query['matchId'])}"
+    return None
+
+
+def _get_bytes(url: str, accept: str) -> bytes:
+    request = Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept,
+                                    "Referer": f"{BASE_URL}/", "Accept-Encoding": "gzip"})
+    with urlopen(request, timeout=40) as response:
+        payload = response.read()
+    return gzip.decompress(payload) if payload[:2] == b"\x1f\x8b" else payload
+
+
+def fetch_public_page(url: str, *, throttle: bool = True) -> Any:
+    """Read one public page's embedded data as an API-shaped dict (404 raises HTTPError)."""
+    last_error: Optional[Exception] = None
+    for attempt in range(MAX_RETRIES):
+        try:
+            html = _get_bytes(url, "text/html").decode("utf-8", "replace")
+            found = _NEXT_DATA.search(html)
+            if not found:
+                raise ValueError("page carries no embedded data")
+            props = json.loads(found.group(1))["props"]["pageProps"]
+            data = {k: v for k, v in props.items() if k not in _PAGE_ONLY_KEYS}
+            if not isinstance(data, dict) or not (data.get("fixtures") or data.get("general")):
+                raise ValueError("page data has neither fixtures nor match details")
+            data["_via"] = url          # provenance: this body came from a public page
+            if throttle:
+                time.sleep(THROTTLE_SECONDS)
+            return data
+        except HTTPError as error:
+            if error.code == 404:
+                raise
+            if error.code in (401, 403, 429):
+                raise RuntimeError(f"FotMob refused the public page ({error.code}): {url}") from error
+            last_error = error
+        except (URLError, ValueError, KeyError, json.JSONDecodeError, OSError) as error:
+            last_error = error
+        time.sleep(2.0 * (attempt + 1))
+    raise RuntimeError(f"failed after {MAX_RETRIES} attempts: {url}") from last_error
+
+
 def fetch_json(url: str, *, throttle: bool = True) -> Any:
-    """GET a Fotmob JSON endpoint.
+    """GET a Fotmob JSON endpoint, falling back to the equivalent public page if the API refuses.
 
     Two things bite here and both are silent:
 
@@ -173,30 +238,31 @@ def fetch_json(url: str, *, throttle: bool = True) -> Any:
        produces the identical error from a different cause, so read the whole body.
     2. The Content-Type is text/javascript, not application/json. Do not gate on it.
     """
+    global _API_REFUSED
+    page = public_page_url(url)
+    if _API_REFUSED and page:
+        return fetch_public_page(page, throttle=throttle)
     last_error: Optional[Exception] = None
     for attempt in range(MAX_RETRIES):
         try:
-            request = Request(
-                url,
-                headers={
-                    "User-Agent": USER_AGENT,
-                    "Accept": "application/json",
-                    "Referer": f"{BASE_URL}/",
-                    "Accept-Encoding": "gzip",
-                },
-            )
-            with urlopen(request, timeout=40) as response:
-                payload = response.read()
-            if payload[:2] == b"\x1f\x8b":
-                payload = gzip.decompress(payload)
+            payload = _get_bytes(url, "application/json")
             if throttle:
                 time.sleep(THROTTLE_SECONDS)
             return json.loads(payload.decode("utf-8"))
         except (HTTPError, URLError, json.JSONDecodeError, OSError) as error:
             last_error = error
-            # A 404 is a real answer (no such match), not a transient failure.
-            if isinstance(error, HTTPError) and error.code == 404:
-                raise
+            if isinstance(error, HTTPError):
+                # A 404 is a real answer (no such match), not a transient failure.
+                if error.code == 404:
+                    raise
+                # 401/403 is a refusal: retrying cannot help, the public page can.
+                if error.code in (401, 403) and page:
+                    with _API_NOTE_LOCK:
+                        if not _API_REFUSED:
+                            _API_REFUSED = True
+                            print(f"  note: FotMob's data API refused the request (HTTP {error.code}); "
+                                  "reading the public pages instead", flush=True)
+                    return fetch_public_page(page, throttle=throttle)
             time.sleep(2.0 * (attempt + 1))
     raise RuntimeError(f"failed after {MAX_RETRIES} attempts: {url}") from last_error
 
@@ -217,11 +283,17 @@ def retain_league_response(url: str, data: Any, season: int) -> dict:
     path = root / f"{digest}.json.gz"
     _write_derived(path, raw, compressed=True)
     observation = {"observed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                   "source_url": url, "season": int(season), "sha256": digest,
+                   "source_url": (data.get("_via") if isinstance(data, dict) else None) or url,
+                   "season": int(season), "sha256": digest,
                    "file": path.name, "representation": "canonical_json", "decoded_bytes": len(raw)}
     with (root / "observations.jsonl").open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(observation, sort_keys=True) + "\n")
     return observation
+
+
+# league id -> the default-season response resolve_season just fetched. When that default season
+# is the one wanted (every nightly run) list_fixtures reads it instead of asking again.
+_BASE_LEAGUE: Dict[int, Dict[str, Any]] = {}
 
 
 def resolve_season(league_id: int, season: int) -> str:
@@ -233,6 +305,7 @@ def resolve_season(league_id: int, season: int) -> str:
     url = f"{BASE_URL}/api/data/leagues?id={league_id}"
     data = fetch_json(url)
     retain_league_response(url, data, season)
+    _BASE_LEAGUE[league_id] = data
     available = data.get("allAvailableSeasons") or []
     wanted = f"{season}/{season + 1}"
     if wanted in available:
@@ -268,9 +341,13 @@ def fixture_round(match: Dict[str, Any]) -> Any:
 
 def list_fixtures(competition: str, league_id: int, season: int) -> List[Dict[str, Any]]:
     season_string = resolve_season(league_id, season)
-    url = f"{BASE_URL}/api/data/leagues?id={league_id}&season={season_string.replace('/', '%2F')}"
-    data = fetch_json(url)
-    retain_league_response(url, data, season)
+    base = _BASE_LEAGUE.pop(league_id, None)
+    if base is not None and (base.get("details") or {}).get("selectedSeason") == season_string:
+        data = base                 # the default response already is the wanted season
+    else:
+        url = f"{BASE_URL}/api/data/leagues?id={league_id}&season={season_string.replace('/', '%2F')}"
+        data = fetch_json(url)
+        retain_league_response(url, data, season)
     matches = (data.get("fixtures") or {}).get("allMatches") or []
 
     rows = []
@@ -318,7 +395,7 @@ def read_cached(match_id: str) -> Optional[dict]:
     return None
 
 
-def fetch_match_detail(match_id: str, *, refresh: bool = False) -> Optional[dict]:
+def fetch_match_detail(match_id: str, *, refresh: bool = False, fetched: Any = None) -> Optional[dict]:
     """Return a match's detail response, from the cache when present.
 
     Normal collection reuses the permanent cache. Explicit refresh rechecks provider revisions
@@ -333,7 +410,10 @@ def fetch_match_detail(match_id: str, *, refresh: bool = False) -> Optional[dict
         return cached
 
     try:
-        data = fetch_json(f"{BASE_URL}/api/data/matchDetails?matchId={match_id}")
+        # `fetched` is a response (or the error) a worker thread already got for this match
+        if isinstance(fetched, BaseException):
+            raise fetched
+        data = fetched if fetched is not None else fetch_json(f"{BASE_URL}/api/data/matchDetails?matchId={match_id}")
     except HTTPError as error:
         if error.code == 404:
             if refresh and cached is not None:
@@ -347,12 +427,41 @@ def fetch_match_detail(match_id: str, *, refresh: bool = False) -> Optional[dict
         old=json.dumps(cached,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
         retain_response(store,f"{BASE_URL}/api/data/matchDetails?matchId={match_id}",old,
                         representation='canonical_json',match_id=str(match_id),origin='previous_cache')
-    retain_response(store,f"{BASE_URL}/api/data/matchDetails?matchId={match_id}",raw,
-                    representation='canonical_json',match_id=str(match_id),origin='provider_response')
+    via_page = isinstance(data, dict) and data.get('_via')
+    retain_response(store,via_page or f"{BASE_URL}/api/data/matchDetails?matchId={match_id}",raw,
+                    representation='canonical_json',match_id=str(match_id),
+                    origin='public_page' if via_page else 'provider_response')
     if not isinstance(data,dict) or not (data.get('general') or data.get('header')):
         raise RuntimeError(f'Invalid FotMob detail response for match {match_id}; current cache kept')
     atomic_write_files({CACHE_DIR/f"{match_id}.json.gz":gzip.compress(raw,mtime=0)})
     return data
+
+
+FETCH_WORKERS = 6        # modest on purpose: this is someone else's free service
+
+
+def _has_cached(match_id: str) -> bool:
+    return (CACHE_DIR / f"{match_id}.json.gz").exists() or (CACHE_DIR / f"{match_id}.json").exists()
+
+
+def prefetch_details(match_ids: List[str], *, refresh: bool = False) -> Dict[str, Any]:
+    """Fetch the matches that need the network concurrently; return {id: response or error}.
+
+    Only network reads happen on the threads. Every write (retention, cache, CSVs) stays on the
+    caller's thread, in the original order, so output is identical to the sequential run.
+    A cached match is not fetched again unless `refresh`.
+    """
+    wanted = [m for m in match_ids if refresh or not _has_cached(m)]
+    if not wanted:
+        return {}
+
+    def one(match_id: str) -> Any:
+        try:
+            return fetch_json(f"{BASE_URL}/api/data/matchDetails?matchId={match_id}")
+        except Exception as error:                                  # noqa: BLE001
+            return error                # re-raised in order by fetch_match_detail
+    with ThreadPoolExecutor(FETCH_WORKERS) as pool:
+        return dict(zip(wanted, pool.map(one, wanted)))
 
 
 def compact_cache() -> None:
@@ -881,11 +990,33 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     fixtures: List[Dict[str, Any]] = []
     empty: List[str] = []
     failed: List[str] = []
-    for name in names:
+
+    def enumerate_one(name: str) -> Any:
         try:
-            found = list_fixtures(name, COMPETITIONS[name], args.season)
+            return list_fixtures(name, COMPETITIONS[name], args.season)
         except RuntimeError as error:
-            print(f"  ! {name}: {error}")
+            return error
+
+    # The first competition runs alone as a sentinel: if the source is down or refusing us,
+    # that is found out once, not once per competition. The rest then run concurrently.
+    results: Dict[str, Any] = {}
+    sentinel, rest = names[:1], names[1:]
+    for name in sentinel:
+        results[name] = enumerate_one(name)
+    if sentinel and isinstance(results[sentinel[0]], RuntimeError) and rest:
+        second = rest[0]
+        results[second] = enumerate_one(second)
+        if isinstance(results[second], RuntimeError):
+            for name in rest[1:]:
+                results[name] = RuntimeError("not attempted: the source failed for the first two competitions")
+            rest = []
+    with ThreadPoolExecutor(FETCH_WORKERS) as pool:
+        pending = [n for n in rest if n not in results]
+        results.update(zip(pending, pool.map(enumerate_one, pending)))
+    for name in names:
+        found = results[name]
+        if isinstance(found, RuntimeError):
+            print(f"  ! {name}: {found}")
             failed.append(name)
             continue
         played = sum(1 for row in found if row["finished"])
@@ -940,14 +1071,18 @@ def main(argv: Optional[Iterable[str]] = None) -> int:
     finished = [row for row in fixtures if row["finished"]]
     if args.limit:
         finished = finished[: args.limit]
-    print(f"  fetching detail for {len(finished)} finished matches "
-          f"(~{len(finished) * THROTTLE_SECONDS / 60:.0f} min if uncached)\n")
+    needed = len(finished) if args.refresh_details else sum(not _has_cached(str(f["match_id"])) for f in finished)
+    print(f"  {len(finished)} finished matches; {needed} to fetch, {len(finished) - needed} already cached\n")
 
     rows, missing = [], 0
     player_rows: Dict[str, List[Dict[str, Any]]] = {name: [] for name in names}
+    fetched: Dict[str, Any] = {}
     for index, fixture in enumerate(finished, start=1):
-        detail = (fetch_match_detail(str(fixture["match_id"]),refresh=True) if args.refresh_details
-                  else fetch_match_detail(str(fixture["match_id"])))
+        if (index - 1) % 64 == 0:       # a batch at a time keeps memory bounded on a full refresh
+            fetched = prefetch_details([str(f["match_id"]) for f in finished[index - 1:index + 63]],
+                                       refresh=args.refresh_details)
+        detail = fetch_match_detail(str(fixture["match_id"]), refresh=args.refresh_details,
+                                    fetched=fetched.pop(str(fixture["match_id"]), None))
         if detail is None:
             missing += 1
         write_semantic_stats(str(fixture["match_id"]), detail)
