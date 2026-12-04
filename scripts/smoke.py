@@ -1571,6 +1571,60 @@ def check_nightly_safety() -> None:
                   "nightly: schema2 player gzip publishes/archive-removes plain; 3 corrupt/cutoff/schema bundles reject; accessor prefers exact gzip over stale plain and retains plain fallback")
 
 
+def check_freshness() -> None:
+    """Overdue fixtures: recent ones fail loudly, ones the source never resolved are named, not counted."""
+    import argparse
+    import contextlib
+    import io
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    from scripts import nightly
+
+    now = pd.Timestamp.now()
+    def row(days_ago, home, away, played=False, outcome=None):
+        return {"season": 2026, "kickoff": now - pd.Timedelta(days=days_ago, hours=1),
+                "home": home, "away": away, "played": played, "outcome": outcome}
+    def step(rows):
+        master = pd.DataFrame(rows)
+        args = argparse.Namespace(date="2026-12-04", only=None, skip=None, dry_run=False, season=None)
+        run = nightly.Run(args)
+        with patch.object(nightly, "Engine", lambda: SimpleNamespace(master=master, live_season=lambda: 2026)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            nightly.step_freshness(run)
+        record = run.steps[-1]
+        late = master[(master.kickoff < now - pd.Timedelta(hours=12)) & ~master.played]
+        counted = record.get("overdue", 0) + record.get("orphaned", 0) + record.get("abandoned", 0)
+        return record, counted == len(late)
+    played = [row(40, "Done A", "Done B", played=True)]
+    stuck = [row(37, "Stuck A", "Ghost B"), row(37, "Stuck A", "Ghost C")]
+    cases = {
+        "lagging scrape stays loud": (played + [row(2, "Late A", "Late B"), row(5, "Late C", "Late D")], "failed", 2, 0),
+        "never-resolved fixtures are named, not counted": (played + stuck, "ok", 0, 2),
+        "recent and orphaned together fail on the recent": (played + stuck + [row(1, "Late A", "Late B")], "failed", 1, 2),
+        "13 days is still counted, 15 days is not": (played + [row(13, "Edge A", "Edge B")], "failed", 1, 0),
+        "an abandoned match is named, never counted": (played + [row(3, "Gone A", "Gone B", outcome="aborted")] + stuck, "ok", 0, 2),
+        "nothing overdue": (played + [row(-2, "Next A", "Next B")], "ok", 0, 0),
+    }
+    good, bad = True, []
+    for name, (rows, status, overdue, orphaned) in cases.items():
+        record, identity = step(rows)
+        ok = (record["status"] == status and record.get("overdue") == overdue
+              and record.get("orphaned") == orphaned and identity)
+        if status == "ok" and orphaned:
+            ok = ok and "not counted" in record["detail"] and "Stuck A v Ghost B" in record["detail"]
+        good &= ok
+        if not ok:
+            bad.append(f"{name}: {record['status']} overdue={record.get('overdue')} orphaned={record.get('orphaned')}")
+    edge, _ = step(played + [row(15, "Edge A", "Edge B")])
+    good &= edge["status"] == "ok" and edge["orphaned"] == 1
+    with patch.object(nightly, "ORPHAN_AFTER", pd.Timedelta(days=100_000)):
+        disabled, _ = step(played + stuck)
+    fault_seen = disabled["status"] == "failed"      # with the rule removed the same data fails every night
+    check(good and fault_seen, "freshness: recent overdue fixtures fail, 14-day orphans are named not counted, abandoned stay named; "
+          "overdue+orphaned+abandoned equals every unplayed past-grace fixture; disabling the rule fails the orphan case",
+          "; ".join(bad) or f"fault visible={fault_seen}")
+
+
 def check_ops_storage() -> None:
     """Independent byte identities for archive-first replacement and failure rollback."""
     from unittest.mock import patch
@@ -2001,6 +2055,13 @@ def main() -> int:
     exact_reference()
     check(True, "Scenario Lab: exact evolving latent-state conditional law, paired SE reference and deliberate faults")
     check(bool(verify_scenario_jobs()), "Scenario Lab: validation, cancellation, source replacement, parameter retention and memory-only lifecycle")
+    if shutil.which("node"):
+        proof = subprocess.run(["node", "analysis/scenario_adjustments_audit.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=120)
+        check(proof.returncode == 0 and "faults caught" in proof.stdout,
+              "Scenario Lab adjustments: no-op equals stored forecast; title/top-4/relegation totals, finishing margins and partial sums conserved; five deliberate faults caught",
+              (proof.stderr or proof.stdout).strip())
+    else:
+        print("  skip    Scenario Lab adjustment identities (node not on PATH)")
 
     print("stored time machine")
     from analysis.time_machine_audit import cases as time_cases, real_reference as time_reference
@@ -2831,6 +2892,7 @@ def main() -> int:
     check(True, "cutoff-safe ratings and founded assumed starts", cutoff_result["checks"])
     check_fixture_ingestion()
     check_nightly_safety()
+    check_freshness()
     check_nightly_backfill()
     check_player_sources(master)
     # Render the page's tables and charts headlessly and assert on the HTML. This is the only

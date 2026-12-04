@@ -1,0 +1,103 @@
+// Read-only accounting identities for Scenario Lab's offline points adjustments (stored marginals only).
+// Usage: node analysis/scenario_adjustments_audit.mjs [projection.json ...]   (default: newest retained snapshot)
+// Then mutates a private copy of the module five ways and requires every deliberate fault to be caught.
+import {readFileSync,readdirSync,existsSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {pathToFileURL,fileURLToPath} from 'node:url';
+import {tmpdir} from 'node:os';
+import path from 'node:path';
+
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),source=path.join(root,'scripts/webapp/scenario-lab.mjs');
+const SIMS=3000;
+function newestProjections(){
+ const dir=path.join(root,'data/snapshots');if(!existsSync(dir))return[];
+ for(const date of readdirSync(dir).filter(d=>/^\d{4}-\d\d-\d\d$/.test(d)).sort().reverse()){
+  const file=path.join(dir,date,'projection.json');if(!existsSync(file))continue;
+  const data=JSON.parse(readFileSync(file,'utf8'));
+  if((data.leagues||[]).some(b=>b.teams.every(t=>t.pts?.dist?.length)))return[file];
+ }
+ return[];
+}
+const files=process.argv.slice(2).length?process.argv.slice(2):newestProjections();
+if(!files.length){console.log('skip    scenario adjustment identities (no retained snapshot with stored points distributions)');process.exit(0);}
+const blocks=files.flatMap(f=>JSON.parse(readFileSync(f,'utf8')).leagues.filter(b=>b.teams.every(t=>t.pts?.dist?.length&&Array.isArray(t.dist))));
+if(!blocks.length)throw new Error('no league block carries stored points and position distributions');
+
+const lcg=seed=>()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
+const sum=a=>a.reduce((x,y)=>x+y,0);
+
+// Every check returns a list of failure strings; an empty list means the module satisfies it.
+function verify(mod){
+ const bad=[],note=(ok,message)=>{if(!ok&&bad.length<12)bad.push(message);return ok;};let checks=0;const check=(ok,message)=>{checks++;return note(ok,message);};
+ const rnd=lcg(20261204);
+ for(const block of blocks){
+  const name=block.competition,n=block.teams.length,lo=n-(block.relegated||0),stored=new Map(block.teams.map(t=>[t.team,t]));
+  // 1. no adjustment (or a zero one) reproduces the stored forecast bit for bit, with zero sampling error
+  for(const list of [[],[{team:block.teams[0].team,points:0}]]){
+   const r=mod.adjustmentImpact(block,list,{sims:SIMS});check(Boolean(r),name+': impact computed');
+   for(const row of r.rows){const t=stored.get(row.team);
+    const same=row.title.scenario===t.p_win&&row.top4.scenario===t.p_top4&&row.releg.scenario===t.p_releg&&(!row.ucl||row.ucl.scenario===t.p_ucl)&&row.position.scenario===t.mean_pos&&row.points.scenario===t.mean_pts&&row.dist.scenario.every((v,i)=>v===t.dist[i])&&row.title.se===0&&row.position.se===0;
+    check(same,name+': zero adjustment must reproduce the stored forecast exactly ('+row.team+')');check(!row.adjusted,name+': zero adjustment must not mark '+row.team);}
+  }
+  // 2. random multi-club adjustments keep every figure a valid probability / position, and conserve the league's margins
+  for(let rep=0;rep<8;rep++){
+   const count=1+Math.floor(rnd()*4),pool=block.teams.map(t=>t.team),list=[];
+   for(let k=0;k<count;k++)list.push({team:pool.splice(Math.floor(rnd()*pool.length),1)[0],points:(rnd()<.5?-1:1)*(1+Math.floor(rnd()*14))});
+   const r=mod.adjustmentImpact(block,list,{sims:SIMS,seed:1+rep}),label=name+' '+JSON.stringify(list.map(a=>a.team.slice(0,3)+a.points));
+   const unit=['title','top4','ucl','releg'].every(k=>r.rows.every(row=>!row[k]||[row[k].scenario,row[k].baseline].every(v=>Number.isFinite(v)&&v>=0&&v<=1)));
+   check(unit,label+': probabilities must lie in [0,1]');
+   check(r.rows.every(row=>row.dist.scenario.every(v=>v>=0&&Number.isFinite(v))&&row.position.scenario>=1&&row.position.scenario<=n&&row.title.se>=0),label+': distributions non-negative, positions within the table, errors non-negative');
+   check(Math.abs(sum(r.rows.map(x=>x.title.scenario))-sum(block.teams.map(t=>t.p_win)))<1e-6,label+': title probabilities across the league must still sum to the stored total (one champion)');
+   check(Math.abs(sum(r.rows.map(x=>x.top4.scenario))-sum(block.teams.map(t=>t.p_top4)))<1e-6,label+': top-four probabilities must still sum to the stored total (four places)');
+   check(Math.abs(sum(r.rows.map(x=>x.releg.scenario))-sum(block.teams.map(t=>t.p_releg)))<1e-6,label+': relegation probabilities must still sum to the stored total');
+   check(r.rows.every(row=>Math.abs(sum(row.dist.scenario)-sum(row.dist.baseline))<1e-6),label+': each club still finishes somewhere (row mass)');
+   const columns=Array.from({length:n},(_,c)=>[sum(r.rows.map(x=>x.dist.scenario[c])),sum(block.teams.map(t=>t.dist[c]))]);
+   check(columns.every(([a,b])=>Math.abs(a-b)<1e-6),label+': each finishing place still holds one club (column mass)');
+   check(r.rows.every(row=>{const d=row.dist.scenario;return Math.abs(row.title.scenario-d[0])<1e-4&&Math.abs(row.top4.scenario-sum(d.slice(0,4)))<1e-4&&Math.abs(row.releg.scenario-sum(d.slice(lo)))<1e-4;}),label+': headline chances must equal partial sums of the finishing distribution');
+   const net=new Map(r.adjustments.map(a=>[a.team,a.points]));
+   check(r.rows.every(row=>row.adjusted===((net.get(row.team)||0)!==0)&&row.points.scenario===row.points.baseline+(net.get(row.team)||0)),label+': mean points move by exactly the adjustment');
+  }
+  // 3. docking one club never helps it (and awarding never hurts it): common random numbers make this exact per world
+  const sample=[...block.teams].sort((a,b)=>a.mean_pos-b.mean_pos).filter((_,i)=>i%4===0).map(t=>t.team);
+  for(const team of sample)for(const points of [-1,-6,-12,3,9]){
+   const row=mod.adjustmentImpact(block,[{team,points}],{sims:SIMS}).rows.find(x=>x.team===team),dir=Math.sign(points),eps=1e-6;
+   const better=(row.title.scenario-row.title.baseline)*dir>=-eps&&(row.top4.scenario-row.top4.baseline)*dir>=-eps&&(row.releg.baseline-row.releg.scenario)*dir>=-eps&&(row.position.baseline-row.position.scenario)*dir>=-eps&&(!row.ucl||(row.ucl.scenario-row.ucl.baseline)*dir>=-eps);
+   check(better,name+': '+team+' '+points+' points moved the wrong way');
+  }
+  // 4. the effect is real: a heavy deduction on the best club must cost it at least a third of a place
+  const best=[...block.teams].sort((a,b)=>a.mean_pos-b.mean_pos)[0],hit=mod.adjustmentImpact(block,[{team:best.team,points:-15}],{sims:SIMS}).rows.find(x=>x.team===best.team);
+  check(hit.position.scenario-hit.position.baseline>.33&&hit.position.se>0,name+': a 15-point deduction on '+best.team+' must visibly change its position');
+  // 5. determinism, the old single-club entry point and the stored-worlds seam
+  const a=JSON.stringify(mod.adjustmentImpact(block,[{team:best.team,points:-6}],{sims:SIMS,seed:5})),b=JSON.stringify(mod.adjustmentImpact(block,[{team:best.team,points:-6}],{sims:SIMS,seed:5}));
+  check(a===b,name+': same inputs must give identical output');
+  const seam=JSON.stringify(mod.adjustmentImpact(block,[{team:best.team,points:-6}],{sims:SIMS,seed:5,sampler:mod.marginalSampler(block.teams,5)}));check(seam===a,name+': an explicit marginal sampler must equal the default');
+  const old=mod.deductionImpact(block,best.team,6,{sims:SIMS,seed:5}),now=mod.adjustmentImpact(block,[{team:best.team,points:-6}],{sims:SIMS,seed:5});
+  check(old.rows.length===n&&old.rows.filter(x=>x.target).length===1&&old.rows.find(x=>x.target).team===best.team&&old.rows.every((x,i)=>x.team===now.rows[i].team&&x.title.scenario===now.rows[i].title.scenario),name+': deductionImpact must delegate to the multi-club engine');
+  check(mod.adjustmentImpact(block,[{team:'No such club',points:-3}])===null&&mod.adjustmentImpact(block,[{team:best.team,points:NaN}])===null,name+': unknown club or non-numeric points must be refused');
+ }
+ return{bad,checks};
+}
+
+const mod=await import(pathToFileURL(source).href+'?real');
+const real=verify(mod);
+if(real.bad.length){console.error('FAIL scenario adjustment identities:\n  '+real.bad.join('\n  '));process.exit(1);}
+
+// Deliberate faults: each private mutation of the module must make at least one identity fail.
+const text=readFileSync(source,'utf8'),scratch=mkdtempSync(path.join(tmpdir(),'scenario-fault-'));
+const faults=[
+ ['adjustment applied with the wrong sign','(a?shift[i]:0)','(a?-shift[i]:0)'],
+ ['negative probabilities no longer clipped','if(x<0){clipped=true;return 0;}return x;','return x;'],
+ ['finishing margins no longer raked','pass<500','pass<0'],
+ ['relegation zone off by one place','lo=n-(block.relegated||0),','lo=n-(block.relegated||0)-1,'],
+ ['adjustment silently dropped','shift[i]+=p;','shift[i]+=p*0;'],
+];
+const caught=[];
+try{
+ for(const [label,from,to] of faults){
+  if(text.split(from).length!==2)throw new Error('fault anchor must occur exactly once: '+label);
+  const file=path.join(scratch,'fault-'+caught.length+'.mjs');writeFileSync(file,text.replace(from,to));
+  let result;try{result=verify(await import(pathToFileURL(file).href));}catch(error){result={bad:['threw '+error.message]};}
+  if(!result.bad.length){console.error('FAIL deliberate fault escaped: '+label);process.exit(1);}
+  caught.push(label);
+ }
+}finally{rmSync(scratch,{recursive:true,force:true});}
+console.log(`scenario adjustments: ${blocks.length} leagues, ${real.checks} identity checks passed; ${caught.length}/${faults.length} deliberate faults caught (${caught.join('; ')})`);
