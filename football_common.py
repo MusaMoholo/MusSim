@@ -248,6 +248,21 @@ FOTMOB_ALIASES: Dict[str, str] = {
 }
 
 
+# Namesakes: a different club that Fotmob spells identically to one we model. Keyed by Fotmob team
+# id, so the namesake keeps its own identity (and badge) instead of inheriting the modelled club's.
+FOTMOB_ID_NAMES: Dict[int, str] = {
+    571464: "Arsenal (Coupe de France)",   # amateur side in the Coupe de France, not Arsenal FC
+}
+
+
+def canonical_fotmob_team(team: Any, team_id: Any = None) -> str:
+    """`canonical_fotmob_team_name`, except a known namesake id keeps its own name."""
+    try:
+        return FOTMOB_ID_NAMES[int(team_id)]
+    except (KeyError, TypeError, ValueError):
+        return canonical_fotmob_team_name(team)
+
+
 def canonical_fotmob_team_name(team: Any) -> str:
     """Fotmob names are aliased first (FOTMOB_ALIASES), then run through the same TEAM_ALIASES
     normalisation everything else uses — so a Fotmob spelling that happens to already match a

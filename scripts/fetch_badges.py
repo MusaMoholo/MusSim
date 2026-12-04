@@ -27,7 +27,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from football_common import canonical_fotmob_team_name  # noqa: E402
+from football_common import canonical_fotmob_team  # noqa: E402
 from scripts.fetch_fotmob import USER_AGENT  # noqa: E402
 
 FOTMOB_DIR = ROOT / "data/fotmob"
@@ -48,7 +48,7 @@ def team_ids() -> Dict[str, int]:
         for name_col, id_col in (("Home Team", "home_id"), ("Away Team", "away_id")):
             for name, tid in zip(raw[name_col], pd.to_numeric(raw[id_col], errors="coerce")):
                 if pd.notna(name) and pd.notna(tid):
-                    out[canonical_fotmob_team_name(name)] = int(tid)
+                    out[canonical_fotmob_team(name, tid)] = int(tid)
     return out
 
 

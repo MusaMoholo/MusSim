@@ -36,9 +36,15 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from football_common import (  # noqa: E402
-    canonical_elo_team_name, canonical_fotmob_team_name, parse_score,
+    canonical_elo_team_name, canonical_fotmob_team, parse_score,
 )
 from scripts.ops_storage import atomic_write_files  # noqa: E402
+
+
+def _canonical_side(raw: pd.DataFrame, name_col: str, id_col: str) -> pd.Series:
+    ids = raw[id_col] if id_col in raw else pd.Series(None, index=raw.index, dtype="object")
+    return pd.Series([canonical_fotmob_team(n, i) for n, i in zip(raw[name_col], ids)],
+                     index=raw.index)
 
 FOTMOB_DIR = Path("data/fotmob")
 ELO_FILE = Path("data/external/elo_ratings.csv")
@@ -133,8 +139,8 @@ def load_fixtures(seasons: Optional[List[int]], include_unplayed: bool) -> pd.Da
                 # numeric round remains unchanged for league/phase table calculations.
                 "round_label": raw.get("Round Number", pd.Series(index=raw.index, dtype="object"))
                                   .astype("string"),
-                "home": raw["Home Team"].map(canonical_fotmob_team_name),
-                "away": raw["Away Team"].map(canonical_fotmob_team_name),
+                "home": _canonical_side(raw, "Home Team", "home_id"),
+                "away": _canonical_side(raw, "Away Team", "away_id"),
                 "played": played.to_numpy(dtype=bool),
                 "outcome": raw.get("outcome"),
                 # xG accumulates over the minutes actually played, so a tie settled in extra time
