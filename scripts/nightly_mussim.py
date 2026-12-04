@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Owner-run nightly followed by an incremental, read-only MusSim export, only on success.
 
-Defaults to iCloud Drive/MusSim/MusSim.mussim.gz (the base). The export writes only what that
-folder does not already hold: a small MusSim-update.mussim.gz beside the base; dates already
-exported are never recomputed. Remaining arguments go to nightly.py.
+Defaults to iCloud Drive/MusSim/MusSim.mussim.gz: one complete file, always the same name. The
+phone imports it as it is, and the exporter reads it to see which dates are already exported, so
+only new and changed dates are recomputed. Remaining arguments go to nightly.py.
 This wrapper never runs automatically and never changes scheduling or a running service.
 """
 import argparse
@@ -29,7 +29,8 @@ STALE_IF_FAILED = ('fotmob', 'opta', 'master', 'ratings', 'freshness')
 def check_output_access(output):
     """Fail before collection if the previous export cannot be read or replaced.
 
-    Never change the old files: the exporter still archives a replaced base first.
+    Never change the old files: the exporter still keeps the replaced file first. A leftover
+    MusSim-update.mussim.gz (from the small-update mode) is probed too, as the exporter removes it.
     A short read checks access without loading the complete historical bundle; an iCloud file
     that has not been downloaded is reported here rather than after four minutes of collection.
     """
@@ -92,8 +93,7 @@ def parse_arguments():
     parser.add_argument('--export-only', action='store_true',
                         help='Export completed snapshots without collection or simulation')
     parser.add_argument('--full-export', action='store_true',
-                        help='Also write a fresh MusSim.mussim.gz now (existing records are copied, not recomputed); '
-                             'phones then import it once')
+                        help='Rewrite MusSim.mussim.gz even if nothing changed (existing records are copied, not recomputed)')
     parser.add_argument('--recompute-export', action='store_true',
                         help='Recompute every date instead of reusing the export (slow); after repairing old data')
     args, nightly_args = parser.parse_known_args()
@@ -133,8 +133,7 @@ def export(output, args):
         print('MusSim export failed. Completed nightly snapshots remain on this laptop.\n'
               'Retry export without collection or simulation:\n' + retry_command(output), file=sys.stderr)
     else:
-        print(f'On the phone: import {update_path_for(output).name} (small). '
-              f'If the app asks for {output.name} first, import that once.', flush=True)
+        print(f'On the phone: import {output.name}.', flush=True)
     return status
 
 

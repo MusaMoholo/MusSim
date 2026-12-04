@@ -2,11 +2,13 @@
 """Export model-free MusSim browsing data and/or its data-free static PWA shell.
 
 No collection, simulation, snapshot replacement or production writes. The data export is
-incremental: it reads the files already in the destination (`MusSim.mussim.gz`, the base, and
-`MusSim-update.mussim.gz`) to see which dates they hold, recomputes only new, changed and the
-newest few dates, and publishes a small cumulative update. A fresh base is written only when no
-usable one exists, `--full` is given, or the update has grown large; even then existing records
-are copied across, not recomputed. See scripts/mussim_bundle.py for the format.
+one file, `MusSim.mussim.gz`, always complete: the phone imports it as it is, and it is also
+the record of what has been exported. Each run reads it (headers and record indexes only) to see
+which dates it holds, recomputes only new, changed and the newest few dates, copies every other
+record across from it, and publishes the result in its place. Nothing is written when nothing
+changed. The file being replaced is kept once outside the folder (`mussim_export_previous`
+under the archive root). `--updates` instead keeps a rarely rewritten base and writes a small
+cumulative `MusSim-update.mussim.gz` beside it. See scripts/mussim_bundle.py for the format.
 Files are staged, verified record by record, and published atomically; a source change during
 the export aborts it with the previous files untouched.
 """
@@ -51,6 +53,10 @@ EXPORT_WINDOW = 5
 # When more dates than this differ from the base, the update would rival a full file: write a
 # fresh base instead (by copying existing records, not recomputing them).
 REBASE_AFTER = 21
+# Where the one previous copy of a replaced export is kept, under the archive root.
+PREVIOUS_FOLDER = 'mussim_export_previous'
+# Retained facts are content-addressed and reached only through each date's fact index.
+FACTS, FACT_INDEX = '/material/facts/', '/material/fact-index/'
 
 
 def repack_bundle(source, output, archive_root=None):
@@ -425,12 +431,17 @@ def load_previous(output, update_path, state_dir):
 
 
 def export_bundle(output, source, dates=None, archive_root=None, *, window=EXPORT_WINDOW, full=False,
-                  recompute=False, rebase_after=REBASE_AFTER, state_dir=None):
-    """Write only what the files already in the destination do not hold.
+                  recompute=False, rebase_after=REBASE_AFTER, state_dir=None, updates=False):
+    """Write only what the file already in the destination does not hold.
 
-    The base (`MusSim.mussim.gz`) is complete and rewritten rarely; the update beside it
-    (`MusSim-update.mussim.gz`) carries everything that differs from it. Dates whose stored
-    files are unchanged and older than `window` are never recomputed. No production writes.
+    `MusSim.mussim.gz` is always complete and is the source of truth: the records of dates whose
+    stored files are unchanged and older than `window` are copied from the previous copy, never
+    recomputed, and nothing is written when nothing changed. A `MusSim-update.mussim.gz` left by
+    the small-update mode is folded in and removed. A recomputed date is replaced as a whole, and
+    facts that no date refers to are let go, whenever the file is rewritten. With `updates=True`
+    the full file is instead rewritten rarely and a small cumulative update beside it carries the
+    difference; until the next full file such an update keeps records a recomputed date no longer
+    produces, and unreferenced facts. No production writes.
     """
     source = Path(source).resolve()
     output = Path(output).expanduser().resolve()
@@ -477,7 +488,7 @@ def export_bundle(output, source, dates=None, archive_root=None, *, window=EXPOR
         drift = [d for d in listed_dates if base_dates.get(d) != revisions[d]]
     else:
         todo, drift = list(listed_dates), list(listed_dates)
-    rebase = base is None or full or len(drift) > rebase_after
+    rebase = base is None or full or len(drift) > rebase_after or not updates
     listed_set = set(listed_dates)
     # Removals are cumulative like the update itself: a device that imported an earlier update
     # may hold records that exist in no base, and must still drop them once their date is gone.
@@ -494,6 +505,7 @@ def export_bundle(output, source, dates=None, archive_root=None, *, window=EXPOR
     common = {'format': FORMAT, 'version': VERSION, 'schema': SCHEMA, 'latest': listed_dates[-1],
               'snapshots': listed_dates, 'dates': revisions}
     fresh = {}                      # key -> portable line, for records that differ from what is held
+    stale = set()                   # held records of a recomputed date that it no longer produces
     writer = None
     try:
         if base is None:
@@ -502,12 +514,31 @@ def export_bundle(output, source, dates=None, archive_root=None, *, window=EXPOR
             for record in generate_records(snaps, source, listed, listed, listed_dates, todo, ()):
                 writer.write_record(record)
         else:
+            generated = set()
             for record in generate_records(snaps, source, listed, listed, todo, todo, held):
+                generated.add(record['key'])
                 if held.get(record['key']) != signature(record):
                     fresh[record['key']] = packed(portable_record(record))
+            # A recomputed date is replaced as a whole: a record it used to have and no longer produces
+            # (a team that left its agenda, a file that is gone) must not survive beside the new ones.
+            recomputed = set(todo)
+            stale = {k for k in held if date_of_key(k) in recomputed and k not in generated}
         if before != inventory(source):
             raise ValueError('Data changed during the export. Retry after nightly finishes; the previous export is unchanged.')
         clock.lap('recompute')
+
+        # A file that is rewritten carries every record forward, so it must also let go of facts that
+        # no date refers to any more (a fact whose digest changed, or whose only dates were pruned).
+        dropped, orphans = {*removed, *stale}, set()
+        if base and rebase:
+            orphans = unreferenced_facts(kept_lines(output, update_path, update, fresh, dropped, listed_set))
+            clock.lap('check facts')
+
+        if (not updates and base and not full and not fresh and not dropped and not orphans and not update
+                and base_header.get('dates') == revisions and base_header.get('snapshots') == listed_dates):
+            print(f'Export done in {(datetime.now() - started).total_seconds():.0f}s ({clock.text()}) · '
+                  f'{output.name} is already current ({len(listed_dates)} dates, latest {listed_dates[-1]}); nothing written', flush=True)
+            return base_header
 
         if base is None:
             archive_replaced(output, archive_root)
@@ -515,34 +546,27 @@ def export_bundle(output, source, dates=None, archive_root=None, *, window=EXPOR
             writer = None
             full_header = {**common, 'kind': 'full', 'created': created}
             remember_index(output, full_header, keys, state_dir)
-            write_update(update_path, {**common, 'kind': 'update', 'base': created, 'created': now_iso()}, [], {}, keys, state_dir)
+            settle_update(update_path, updates, common, created, keys, state_dir, archive_root)
             clock.lap('write')
-            summarise(output, update_path, started, 'new base', clock)
+            summarise(output, update_path, started, f'new file, {len(keys)} records', clock)
             return full_header
 
         if rebase:
-            dropped = set(removed)
             writer = BundleWriter(output, {**common, 'kind': 'full', 'created': created})
-            update_keys = update[1] if update else {}
-            for key, line in iter_record_lines(output):
-                if key not in fresh and key not in update_keys and key not in dropped:
+            for key, line in kept_lines(output, update_path, update, fresh, dropped, listed_set):
+                if key not in orphans:
                     writer.write_line(key, line)
-            if update:
-                for key, line in iter_record_lines(update_path):
-                    if key not in fresh and date_gone(key, listed_set):
-                        continue
-                    if key not in fresh:
-                        writer.write_line(key, line)
-            for key, line in fresh.items():
-                writer.write_line(key, line)
-            archive_replaced(output, archive_root)
+            keep_previous(output, archive_root)
             keys = writer.finish(total=writer.count)
             writer = None
             full_header = {**common, 'kind': 'full', 'created': created}
             remember_index(output, full_header, keys, state_dir)
-            write_update(update_path, {**common, 'kind': 'update', 'base': created, 'created': now_iso()}, [], {}, keys, state_dir)
+            settle_update(update_path, updates, common, created, keys, state_dir, archive_root)
             clock.lap('write')
-            summarise(output, update_path, started, 'new base (existing records copied, not recomputed)', clock)
+            summarise(output, update_path, started,
+                      f'rewritten: {len(fresh)} records recomputed, {len(keys) - len(fresh)} copied from the previous file'
+                      + (f', {len(stale)} stale records dropped' if stale else '')
+                      + (f', {len(orphans)} unreferenced facts dropped' if orphans else ''), clock)
             return full_header
 
         # The usual night: a cumulative update over the unchanged base.
@@ -569,6 +593,31 @@ def date_gone(key, listed_set):
     return bool(day) and day not in listed_set
 
 
+def kept_lines(output, update_path, update, fresh, dropped, listed_set):
+    """(key, line) for every record the next full file holds: those of the previous file, then
+    of its update, that were not recomputed or dropped, then the recomputed ones."""
+    update_keys = update[1] if update else {}
+    for key, line in iter_record_lines(output):
+        if key not in fresh and key not in update_keys and key not in dropped:
+            yield key, line
+    if update:
+        for key, line in iter_record_lines(update_path):
+            if key not in fresh and key not in dropped and not date_gone(key, listed_set):
+                yield key, line
+    yield from fresh.items()
+
+
+def unreferenced_facts(lines):
+    """Keys of the retained-fact records that no date's fact index points to."""
+    present, referenced = set(), set()
+    for key, line in lines:
+        if key.startswith(FACTS):
+            present.add(key)
+        elif key.startswith(FACT_INDEX):
+            referenced.update(FACTS + digest for digest in json.loads(checked_body(json.loads(line))).values())
+    return present - referenced
+
+
 def write_update(path, header, removed, lines, base_keys, state_dir):
     """Publish an update. `header` names its base and creation time; `lines` maps each record
     key to its portable line. An update written beside a just-written base carries no records,
@@ -589,18 +638,49 @@ def write_update(path, header, removed, lines, base_keys, state_dir):
 
 
 def archive_replaced(path, archive_root):
-    """Keep the base being replaced outside the repo (verified). An update is never archived:
-    each one is cumulative, a superset of the one it replaces."""
+    """Keep a file about to be replaced outside the destination (verified), in an archive of its
+    own. For files that are not a usable previous export, which are rare and must never be lost."""
     if path.exists():
         from scripts.ops_storage import archive_paths
         archive_paths([path], archive_root)
 
 
+def keep_previous(path, archive_root):
+    """Keep the usable export about to be replaced, verified, outside the destination: a single
+    copy that the next export replaces, so a nightly rewrite does not add a 425 MB archive a night."""
+    from scripts.ops_storage import DEFAULT_ARCHIVE_ROOT
+    folder = Path(archive_root if archive_root is not None else DEFAULT_ARCHIVE_ROOT).expanduser() / PREVIOUS_FOLDER
+    folder.mkdir(parents=True, exist_ok=True)
+    staging = folder / (path.name + '.partial')
+    try:
+        shutil.copyfile(path, staging)
+        with open(path, 'rb') as original, open(staging, 'rb') as copy:
+            if hashlib.file_digest(original, 'sha256').digest() != hashlib.file_digest(copy, 'sha256').digest():
+                raise OSError(f'backup verification failed: {path.name}')
+        os.replace(staging, folder / path.name)
+    finally:
+        staging.unlink(missing_ok=True)
+
+
+def settle_update(update_path, updates, common, created, keys, state_dir, archive_root):
+    """Beside a file just written. With small updates, an empty update that names it, so devices
+    that import both end up with the same data as devices that import the file alone. Otherwise
+    nothing: an update left by that mode is archived (verified) and removed, because a stale
+    update beside a complete file would only confuse."""
+    if updates:
+        write_update(update_path, {**common, 'kind': 'update', 'base': created, 'created': now_iso()}, [], {}, keys, state_dir)
+    elif update_path.exists():
+        from scripts.ops_storage import archive_paths
+        archive, _ = archive_paths([update_path], archive_root)
+        update_path.unlink()
+        print(f'  note: {update_path.name} is folded into the file and removed (a verified copy is in {archive})', flush=True)
+
+
 def summarise(output, update_path, started, what, clock):
     seconds = (datetime.now() - started).total_seconds()
-    size = lambda p: p.stat().st_size / 1e6
+    files = [p for p in (output, update_path) if p.exists()]
     print(f'Export done in {seconds:.0f}s ({clock.text()}) · {what} · '
-          f'{output.name} {size(output):.1f} MB · {update_path.name} {size(update_path):.1f} MB', flush=True)
+          + ' · '.join(f'{p.name} {p.stat().st_size / 1e6:.1f} MB' for p in files), flush=True)
 
 
 def export_selected(output, source, snaps, listed, dates, before, archive_root):
@@ -631,23 +711,24 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--shell', type=Path, help='Build data-free PWA into a new/empty directory')
     parser.add_argument('--base-path', default='/', help='Hosting directory, e.g. /MusSim/ for GitHub Pages')
-    parser.add_argument('--output', type=Path, help='The base bundle, a .mussim.gz file; its -update sibling is written beside it. iCloud Drive is supported')
+    parser.add_argument('--output', type=Path, help='The export, a .mussim.gz file, always complete (with --updates, the base). iCloud Drive is supported')
     parser.add_argument('--repack', type=Path, help='Upgrade an existing export for phone import; requires --output, reads no production data')
     parser.add_argument('--source', type=Path, default=ROOT)
     parser.add_argument('--archive-root', type=Path, help='Override archive root (tests/review only)')
     parser.add_argument('--state-dir', type=Path, help='Override the index cache directory (tests/review only)')
     parser.add_argument('--date', action='append', help='Write a complete bundle that browses only these dates (review use; history stays available)')
     parser.add_argument('--window', type=int, default=EXPORT_WINDOW, help=f'Newest dates recomputed every export (default {EXPORT_WINDOW})')
-    parser.add_argument('--full', action='store_true', help='Write a fresh base now, copying existing records (devices then import it once)')
+    parser.add_argument('--full', action='store_true', help='Rewrite the file even if nothing changed, copying existing records (with --updates, a fresh base that devices import once)')
     parser.add_argument('--recompute', action='store_true', help='Ignore the existing export and recompute every date (slow); needed after repairing old data')
-    parser.add_argument('--rebase-after', type=int, default=REBASE_AFTER, help=f'Write a fresh base when more than this many dates differ from it (default {REBASE_AFTER})')
+    parser.add_argument('--updates', action='store_true', help='Keep the file as a rarely rewritten base and write a small cumulative -update file beside it (the phone then imports whichever is newer)')
+    parser.add_argument('--rebase-after', type=int, default=REBASE_AFTER, help=f'With --updates: write a fresh base when more than this many dates differ from it (default {REBASE_AFTER})')
     args = parser.parse_args()
     if args.repack and (not args.output or args.date):
         parser.error('--repack requires --output and cannot use --date')
     if not args.shell and not args.output:
         parser.error('Provide --shell and/or --output')
-    if args.date and (args.full or args.recompute):
-        parser.error('--date writes a complete selected bundle; --full/--recompute do not apply')
+    if args.date and (args.full or args.recompute or args.updates):
+        parser.error('--date writes a complete selected bundle; --full/--recompute/--updates do not apply')
     if args.shell:
         build_shell(args.shell, args.archive_root, args.base_path)
     if args.output:
@@ -655,7 +736,8 @@ def main():
             repack_bundle(args.repack, args.output, args.archive_root)
         else:
             export_bundle(args.output, args.source, args.date, args.archive_root, window=args.window, full=args.full,
-                          recompute=args.recompute, rebase_after=args.rebase_after, state_dir=args.state_dir)
+                          recompute=args.recompute, rebase_after=args.rebase_after, state_dir=args.state_dir,
+                          updates=args.updates)
 
 
 if __name__ == '__main__':

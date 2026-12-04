@@ -65,28 +65,25 @@ This runs the normal nightly pipeline (catch up every missing date, then project
 export/copy step, and no scheduler is installed by this command. Usual nightly options can follow
 the command; `--output` optionally chooses another export destination. Failed/dry runs preserve the last export.
 
-| File | Holds | Changes |
-|---|---|---|
-| `MusSim-update.mussim.gz` | everything newer than the base (a few MB) | every night |
-| `MusSim.mussim.gz` | the complete data, the base | rarely: first run, `--full-export`, or when many dates differ from it |
+The export is one file, **`MusSim.mussim.gz`**: always complete, always the same name. In the PWA
+choose **Import data** and select it from Files → iCloud Drive → MusSim after each nightly. The
+phone reads the whole file but stores only records it does not already hold. Update the app itself
+first when asked (Offline data & installation → Update app).
 
-In each PWA choose **Import data** and select `MusSim-update.mussim.gz`: it is merged over what the
-device already holds, so only the newest dates are read. Each update is cumulative, so a device
-that missed several nights still needs only the newest one. If the app says it needs the full file
-first (a new device, or a new base was written), import `MusSim.mussim.gz` once, then the update.
-Update the app itself first (Offline data & installation → Update app) so it understands update files.
-
-The exporter does not recompute dates it has already exported. It reads the files in that folder
-(the source of truth, not a hidden cache) to see which dates they hold, then recomputes only the
-newest five dates (late results/xG revise the last few days) plus any date whose stored files, or
-those of an earlier date of its season, changed, and publishes the difference. A normal night's
-export takes about a minute and writes a few MB; rebuilding every date took many minutes and
-rewrote 425 MB. When more than 21 dates differ from the base, the next export writes a fresh base
-by copying existing records (still not recomputing). `nightly_mussim.py --full-export` does that
-on demand; `--recompute-export` ignores the folder and recomputes every date (slow; only after
-repairing old data). The first run after upgrading treats the existing `MusSim.mussim.gz` as the
-base, verifying its stored-file records once (about 45 s), so phones that already imported it need
-only the update.
+The same file is how the exporter knows what has been exported. It reads the file in that folder
+(the source of truth, not a hidden cache) to see which dates it holds, recomputes only the newest
+five dates (late results/xG revise the last few days) plus any date whose stored files, or those
+of an earlier date of its season, changed, copies every other record across from the previous file
+and publishes the result in its place. Nothing is written when nothing changed. Rebuilding every
+date took about 18 minutes; the usual night's export is about a minute and a half (a minute when
+nothing is new) and rewrites the 425 MB file (iCloud re-syncs it). The file being replaced is kept once, verified, in
+`~/Football_archive_ops/mussim_export_previous/`, and the next export replaces that copy.
+`nightly_mussim.py --full-export` rewrites the file even if nothing changed; `--recompute-export`
+ignores it and recomputes every date (slow; only after repairing old data). A
+`MusSim-update.mussim.gz` left by the earlier small-update mode is archived and removed on the
+first export. `scripts/export_mussim.py --updates` keeps that mode (a rarely rewritten base plus a
+small cumulative update) for anyone who prefers smaller nightly files; its updates keep records
+that a recomputed date no longer produces until the next full file.
 
 If a source step fails (for example the FotMob fetch), nightly still projects from the last good
 inputs; the wrapper ends with a `!!` summary naming the failed steps so it cannot scroll past unseen.
@@ -107,8 +104,7 @@ To retry a failed export using completed snapshots, without collection or simula
 
 Exports retain source revisions and historical availability. Every file is staged, verified record
 by record and published atomically; a source change during the export aborts it with the previous
-files untouched. A replaced base is archived under `~/Football_archive_ops/`; updates are cumulative
-and are simply replaced. The laptop retains working inputs for subsequent collection/model runs.
+files untouched. The laptop retains working inputs for subsequent collection/model runs.
 
 Latest documentation archive: `/private/tmp/Football_archive_incremental_export_dsAa3XkP`.
 

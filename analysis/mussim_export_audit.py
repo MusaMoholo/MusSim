@@ -1,12 +1,14 @@
-"""Incremental MusSim export audit: base + update must equal a full recompute.
+"""Incremental MusSim export audit: what is exported must equal a full recompute.
 
 Reads production snapshots, the master CSV and the match cache; writes only into a temporary
 directory (exports, index cache and archive root all redirected). The newest SNAPSHOTS dates are
 copied into a throw-away source and exported with a 2-date window, then the source is changed in
 the ways a real night changes it (a new date, an edited old date, a pruned date) and every result
-is compared with a from-scratch export of the same source.
+is compared with a from-scratch export of the same source. Both modes are covered: the default
+single complete file (including folding in the update an earlier version left behind) and the
+opt-in base + small update.
 
-Run: .venv/bin/python analysis/mussim_export_audit.py        (about 5 minutes)
+Run: .venv/bin/python analysis/mussim_export_audit.py        (about 8 minutes)
 """
 import contextlib
 import hashlib
@@ -59,6 +61,13 @@ def held(base_path):
             state.pop(key, None)
         state.update(lines_of(update))
     return state
+
+
+def unreferenced(state):
+    """Keys of retained facts that no date's fact index in this {key: line} state points to."""
+    facts = {k for k in state if k.startswith('/material/facts/')}
+    used = {'/material/facts/' + d for k, v in state.items() if k.startswith('/material/fact-index/') for d in body(v).values()}
+    return facts - used
 
 
 def after_import(device, update_path):
@@ -136,28 +145,34 @@ class Audit(unittest.TestCase):
         cls.state, cls.archive = tmp / 'state', tmp / 'archive'
         cls.log = io.StringIO()
 
-    def run_export(self, output=None, source=None, **options):
+    def run_export(self, output=None, source=None, archive=None, **options):
         console = io.StringIO()
         with contextlib.redirect_stdout(console):
             header = ex.export_bundle(output or self.output, (source or self.source).root, window=WINDOW,
-                                      archive_root=self.archive, state_dir=self.state, **options)
+                                      archive_root=archive or self.archive, state_dir=self.state, **options)
         self.log.write(console.getvalue())
         return header, console.getvalue()
 
-    def reference(self, name):
+    def reference(self, name, source=None):
         """A from-scratch export of the current source, as a {key: line} state."""
         output = self.tmp_path / name / 'MusSim.mussim.gz'
-        self.run_export(output, recompute=True)
+        self.run_export(output, source, recompute=True)
         return held(output)
 
     def leftovers(self):
-        return [p.name for p in self.cloud.iterdir() if p.name.endswith('.partial')]
+        return self.leftovers_in(self.cloud)
+
+    @staticmethod
+    def leftovers_in(folder):
+        return [p.name for p in folder.iterdir() if p.name.endswith('.partial')]
 
     # The steps depend on each other, so they run in order inside one test.
-    def test_incremental_export_lifecycle(self):
+    def test_small_update_mode_lifecycle(self):
+        """`updates=True`: a rarely rewritten base and a small cumulative update beside it."""
         src, days = self.source, self.real
+        export = lambda *a, **o: self.run_export(*a, updates=True, **o)
         # 1. first export: a complete base and an update that adds nothing
-        header, out = self.run_export()
+        header, out = export()
         self.assertIn('no usable previous export', out)
         base_header = bundle.read_header(self.output)
         self.assertEqual((base_header['kind'], base_header['version']), ('full', bundle.VERSION))
@@ -172,7 +187,7 @@ class Audit(unittest.TestCase):
         devices = [(base_header['created'], held(self.output))]      # what a phone holds after each import
 
         # 2. nothing changed: the base is byte-identical, the update still empty, only the window recomputed
-        _, out = self.run_export()
+        _, out = export()
         self.assertEqual(self.output.read_bytes(), first_base)
         self.assertIn(f'recomputing {WINDOW}: {", ".join(src.days[-WINDOW:])}', out)
         self.assertEqual(lines_of(self.update), {})
@@ -180,7 +195,7 @@ class Audit(unittest.TestCase):
         # 3. the index cache is only an optimisation: without it the destination files give the same answer
         shutil.rmtree(self.state)
         with patch.object(bundle, 'index_bundle', wraps=bundle.index_bundle) as rebuilt:
-            self.run_export()
+            export()
         self.assertGreaterEqual(rebuilt.call_count, 1, 'a missing cache is rebuilt from the files')
         real_index = bundle.index_bundle
 
@@ -189,12 +204,12 @@ class Audit(unittest.TestCase):
                 raise AssertionError('read ' + Path(path).name + ' despite a valid cache')
             return real_index(path, **options)               # the staged file is still verified
         with patch.object(bundle, 'index_bundle', never_the_base):
-            self.run_export()
+            export()
         self.assertEqual(self.output.read_bytes(), first_base)
 
         # 4. a new date: only it and the window change; older dates are neither recomputed nor re-sent
         src.add(days[-2])
-        _, out = self.run_export()
+        _, out = export()
         self.assertEqual(self.output.read_bytes(), first_base, 'the base is not rewritten for a new date')
         sent = lines_of(self.update)
         newest = set(src.days[-WINDOW:])
@@ -212,7 +227,7 @@ class Audit(unittest.TestCase):
         #    Lab read all earlier forecasts), earlier dates are not, and nothing differs from a recompute
         edited = src.days[2]
         src.edit_matches(edited)
-        _, out = self.run_export()
+        _, out = export()
         self.assertIn(f'recomputing {len(src.days) - 2}: {", ".join(src.days[2:])}', out)
         sent = lines_of(self.update)
         self.assertEqual(body(sent[f'/api/matches?date={edited}'])['audit_marker'], edited)
@@ -231,13 +246,14 @@ class Audit(unittest.TestCase):
         owned = sorted(k for k in held(self.output) if bundle.date_of_key(k) == gone)
         self.assertTrue(owned and not set(owned) <= base_keys, 'the date exists only in the update')
         src.drop(gone)
-        self.run_export()
+        export()
         self.assertEqual(bundle.read_header(self.update)['removed'], owned)
         self.assertFalse([k for k in held(self.output) if bundle.date_of_key(k) == gone])
-        problems, _ = compare(held(self.output), self.reference('full-c'))
+        now = held(self.output)
+        orphans = unreferenced(now)          # small updates keep facts nothing refers to until the next full file
+        problems, _ = compare({k: v for k, v in now.items() if k not in orphans}, self.reference('full-c'))
         self.assertEqual(problems, [])
         # every phone that imported any earlier update (or only the base) ends with exactly the same records
-        now = held(self.output)
         for created, device in devices:
             self.assertEqual(created, bundle.read_header(self.output)['created'])
             merged = after_import(device, self.update)
@@ -250,16 +266,129 @@ class Audit(unittest.TestCase):
         #    and the new update names the new base
         old_created, old_bytes = bundle.read_header(self.output)['created'], self.output.read_bytes()
         src.add(days[-1])
-        _, out = self.run_export(rebase_after=0)
-        self.assertIn('new base', out)
+        _, out = export(rebase_after=0)
+        self.assertIn('rewritten', out)
         new_header = bundle.read_header(self.output)
         self.assertNotEqual(new_header['created'], old_created)
         self.assertEqual(bundle.read_header(self.update)['base'], new_header['created'])
         self.assertEqual(lines_of(self.update), {})
-        self.assertTrue(any(p.read_bytes() == old_bytes for p in self.archive.rglob('*MusSim.mussim.gz')), 'the replaced base is archived')
+        self.assertEqual((self.archive / ex.PREVIOUS_FOLDER / 'MusSim.mussim.gz').read_bytes(), old_bytes, 'the replaced base is kept')
         problems, _ = compare(held(self.output), self.reference('full-d'))
-        self.assertEqual(problems, [])
+        self.assertEqual(problems, [], 'a new base equals a recompute exactly, with no unreferenced facts left')
+        self.assertEqual(unreferenced(held(self.output)), set())
         self.assertEqual(self.leftovers(), [])
+
+    def test_single_file_lifecycle(self):
+        """The default: one complete file that is both what the phone imports and what the next
+        export reads. Starts from the base + update an earlier version left in the folder."""
+        cloud = self.tmp_path / 'single'
+        output = cloud / 'MusSim.mussim.gz'
+        update = bundle.update_path_for(output)
+        archive = self.tmp_path / 'archive-single'
+        previous = archive / ex.PREVIOUS_FOLDER / 'MusSim.mussim.gz'
+        src, days = Source(self.tmp_path / 'src-single', self.real[:-2]), self.real
+        export = lambda **options: self.run_export(output, src, archive, **options)
+        revision_kinds = ('/api/performance?', '/api/forecast-lab?')
+
+        # 1. the starting point: a base plus an update that holds records the base lacks
+        export(updates=True)
+        src.add(days[-2])
+        export(updates=True)
+        self.assertTrue(update.exists() and lines_of(update), 'the update carries the new date')
+        base_bytes, update_bytes = output.read_bytes(), update.read_bytes()
+        phone = held(output)                                     # what a phone that imported both holds
+        _, out = export()
+        self.assertFalse(update.exists(), 'the update is folded in and removed')
+        self.assertIn('folded into the file', out)
+        self.assertTrue(any(p.read_bytes() == update_bytes for p in archive.rglob('*MusSim-update.mussim.gz')), 'and archived first')
+        self.assertEqual(previous.read_bytes(), base_bytes)
+        header = bundle.read_header(output)
+        self.assertEqual((header['kind'], header['version'], sorted(header['dates'])), ('full', bundle.VERSION, src.days))
+        self.assertEqual({k: sig(v) for k, v in lines_of(output).items()}, {k: sig(v) for k, v in phone.items()},
+                         'the file holds exactly what base + update held')
+        problems, revision_only = compare(lines_of(output), self.reference('single-a', src))
+        self.assertEqual(problems, [])
+        self.assertTrue(all(k.startswith(revision_kinds) for k in revision_only), revision_only[:3])
+        archives = sorted(p.name for p in archive.glob('archive_*'))
+
+        # 2. nothing changed: nothing is written, and the backup is not disturbed
+        first = output.read_bytes()
+        _, out = export()
+        self.assertIn('already current', out)
+        self.assertEqual(output.read_bytes(), first)
+        self.assertEqual(previous.read_bytes(), base_bytes)
+
+        # 3. a new date: the file is rewritten, the file it replaced is the one backup, and it equals a recompute
+        src.add(days[-1])
+        _, out = export()
+        self.assertNotEqual(output.read_bytes(), first)
+        self.assertEqual(previous.read_bytes(), first)
+        self.assertIn(f'/api/snapshot?date={days[-1]}', lines_of(output))
+        problems, revision_only = compare(lines_of(output), self.reference('single-b', src))
+        self.assertEqual(problems, [])
+        self.assertTrue(all(k.startswith(revision_kinds) for k in revision_only), revision_only[:3])
+        self.assertEqual(unreferenced(lines_of(output)), set())
+
+        # 3b. a record that nothing needs is not carried forward, and alone is reason enough to rewrite: a
+        #     retained fact no date refers to (its digest changed, or its dates were pruned), and a record a
+        #     recomputed date no longer produces (a team that left its agenda); the file returns to what it was
+        orphan, leftover = '/material/facts/' + '0' * 64, f'/api/team-fixtures?date={src.days[-1]}&team=Planted+FC'
+        kept = {k: sig(v) for k, v in lines_of(output).items()}
+        writer = bundle.BundleWriter(output, bundle.read_header(output))
+        for key, line in bundle.iter_record_lines(output):
+            writer.write_line(key, line)
+        writer.write_record(ex.make_record(orphan, {'planted': 'a fact that nothing refers to'}))
+        writer.write_record(ex.make_record(leftover, {'team': 'Planted FC', 'fixtures': []}))
+        writer.finish(total=writer.count)
+        self.assertEqual(unreferenced(lines_of(output)), {orphan})
+        _, out = export()
+        self.assertNotIn('already current', out)
+        self.assertIn('1 stale records dropped', out)
+        self.assertIn('1 unreferenced facts dropped', out)
+        self.assertEqual({k: sig(v) for k, v in lines_of(output).items()}, kept)
+
+        # 4. an edited date in the middle and a pruned date together
+        edited, gone = src.days[2], src.days[-1]
+        src.edit_matches(edited)
+        src.drop(gone)
+        _, out = export()
+        self.assertIn(f'recomputing {len(src.days) - 2}: {", ".join(src.days[2:])}', out)
+        state = lines_of(output)
+        self.assertEqual(body(state[f'/api/matches?date={edited}'])['audit_marker'], edited)
+        self.assertEqual([k for k in state if bundle.date_of_key(k) == gone], [], 'a pruned date leaves nothing behind')
+        problems, _ = compare(state, self.reference('single-c', src))
+        self.assertEqual(problems, [])
+
+        # 5. --full rewrites an unchanged file: a new identity, the same records, the old file kept
+        before, created = output.read_bytes(), bundle.read_header(output)['created']
+        _, out = export(full=True)
+        self.assertNotIn('already current', out)
+        self.assertNotEqual(bundle.read_header(output)['created'], created)
+        self.assertEqual({k: sig(v) for k, v in lines_of(output).items()}, {k: sig(v) for k, v in state.items()})
+        self.assertEqual(previous.read_bytes(), before)
+
+        # 6. a backup that does not match the file aborts the export with everything untouched
+        src.add(gone)
+        untouched = {p.name: p.read_bytes() for p in cloud.iterdir()}
+        backup = previous.read_bytes()
+        real_copy = shutil.copyfile
+
+        def damaged_copy(origin, target, **options):
+            real_copy(origin, target, **options)
+            with open(target, 'r+b') as handle:
+                handle.seek(64)
+                handle.write(b'\xff')
+            return target
+        with patch.object(ex.shutil, 'copyfile', damaged_copy), self.assertRaisesRegex(OSError, 'backup verification failed'):
+            export()
+        self.assertEqual({p.name: p.read_bytes() for p in cloud.iterdir()}, untouched)
+        self.assertEqual(previous.read_bytes(), backup)
+        self.assertEqual(sorted(p.name for p in previous.parent.iterdir()), ['MusSim.mussim.gz'], 'no partial copy is left')
+
+        # 7. every rewrite above reused the one backup: no further archive directory was created
+        export()
+        self.assertEqual(sorted(p.name for p in archive.glob('archive_*')), archives)
+        self.assertEqual(self.leftovers_in(cloud), [])
 
     def test_unusable_previous_files_are_replaced_not_trusted(self):
         cloud = self.tmp_path / 'broken'
@@ -267,9 +396,13 @@ class Audit(unittest.TestCase):
         cloud.mkdir()
         output.write_bytes(b'not a gzip file')
         source = Source(self.tmp_path / 'src-broken', self.real[-2:])
+        backup = self.archive / ex.PREVIOUS_FOLDER / 'MusSim.mussim.gz'
+        good_backup = backup.read_bytes() if backup.exists() else None
         _, out = self.run_export(output, source)
         self.assertIn('cannot be used as a starting point', out)
         self.assertEqual(bundle.read_header(output)['kind'], 'full')
+        self.assertTrue(any(p.read_bytes() == b'not a gzip file' for p in self.archive.rglob('*MusSim.mussim.gz')), 'the unusable file is archived')
+        self.assertEqual(backup.read_bytes() if backup.exists() else None, good_backup, 'a file that was not a usable export never replaces the backup')
         # another schema is also ignored rather than extended
         with patch.object(bundle, 'SCHEMA', 2), patch.object(ex, 'SCHEMA', 2):
             header, out = self.run_export(output, source)

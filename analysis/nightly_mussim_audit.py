@@ -40,6 +40,12 @@ class WrapperChecks(unittest.TestCase):
             [sys.executable, str(wrapper.ROOT / 'scripts/nightly.py'), '--worlds', '10000'],
             [sys.executable, str(wrapper.ROOT / 'scripts/export_mussim.py'), '--output', str(self.output)]])
 
+    def test_success_names_the_one_file_to_import(self):
+        with patch.object(wrapper, 'failed_steps', return_value=[]):
+            _, _, message = self.invoke(statuses=(0, 0))
+        self.assertIn('On the phone: import MusSim.mussim.gz.', message)
+        self.assertNotIn('update', message)
+
     def test_export_retry_never_runs_nightly(self):
         status, calls, _ = self.invoke(['--export-only'])
         self.assertEqual(status, 0)
