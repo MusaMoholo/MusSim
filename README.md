@@ -60,24 +60,57 @@ On a Mac with iCloud Drive enabled, run:
 .venv/bin/python scripts/nightly_mussim.py
 ```
 
-This runs the normal nightly pipeline and, after success, exports a complete browsing bundle to
-**iCloud Drive/MusSim/MusSim.mussim.gz**. macOS syncs the file to your other devices. Choose that
-file using **Import data** in each PWA. There is no separate manual export/copy step, and no
-scheduler is installed by this command. Usual nightly options can follow the command;
-`--output` optionally chooses another export destination. Failed/dry runs preserve the last export.
+This runs the normal nightly pipeline (catch up every missing date, then project today) and, after success, exports to
+**iCloud Drive/MusSim/**. macOS syncs the folder to your other devices. There is no separate manual
+export/copy step, and no scheduler is installed by this command. Usual nightly options can follow
+the command; `--output` optionally chooses another export destination. Failed/dry runs preserve the last export.
 
-The iCloud file stays complete so devices can catch up after missing nights. Its transfer/read
-size grows with retained history; only the app's new/changed payload writes are incremental.
+| File | Holds | Changes |
+|---|---|---|
+| `MusSim-update.mussim.gz` | everything newer than the base (a few MB) | every night |
+| `MusSim.mussim.gz` | the complete data, the base | rarely: first run, `--full-export`, or when many dates differ from it |
 
-To export existing retained data without running collection or simulation:
+In each PWA choose **Import data** and select `MusSim-update.mussim.gz`: it is merged over what the
+device already holds, so only the newest dates are read. Each update is cumulative, so a device
+that missed several nights still needs only the newest one. If the app says it needs the full file
+first (a new device, or a new base was written), import `MusSim.mussim.gz` once, then the update.
+Update the app itself first (Offline data & installation → Update app) so it understands update files.
+
+The exporter does not recompute dates it has already exported. It reads the files in that folder
+(the source of truth, not a hidden cache) to see which dates they hold, then recomputes only the
+newest five dates (late results/xG revise the last few days) plus any date whose stored files, or
+those of an earlier date of its season, changed, and publishes the difference. A normal night's
+export takes about a minute and writes a few MB; rebuilding every date took many minutes and
+rewrote 425 MB. When more than 21 dates differ from the base, the next export writes a fresh base
+by copying existing records (still not recomputing). `nightly_mussim.py --full-export` does that
+on demand; `--recompute-export` ignores the folder and recomputes every date (slow; only after
+repairing old data). The first run after upgrading treats the existing `MusSim.mussim.gz` as the
+base, verifying its stored-file records once (about 45 s), so phones that already imported it need
+only the update.
+
+If a source step fails (for example the FotMob fetch), nightly still projects from the last good
+inputs; the wrapper ends with a `!!` summary naming the failed steps so it cannot scroll past unseen.
+
+The wrapper checks destination access before starting nightly. If macOS denies access to the
+existing iCloud bundle, allow your terminal app access in System Settings → Privacy & Security
+and make the file available locally in Finder. It never deletes an unreadable previous export.
+The freshness check can report overdue results while projections continue; the warning remains
+in the exported pipeline report. A fixture still without a result 14 days after kickoff (the
+source never publishes some lower-league ties) is named in that report instead of counted, so the
+step fails only for staleness that a rerun can fix.
+
+To retry a failed export using completed snapshots, without collection or simulation:
 
 ```sh
-.venv/bin/python scripts/export_mussim.py --output "$HOME/Library/Mobile Documents/com~apple~CloudDocs/MusSim/MusSim.mussim.gz"
+.venv/bin/python scripts/nightly_mussim.py --export-only
 ```
 
-Exports retain source revisions and historical availability. They stage and verify the complete
-bundle before replacement. Previous exports are archived under `~/Football_archive_ops/`.
-The laptop retains working inputs for subsequent collection/model runs.
+Exports retain source revisions and historical availability. Every file is staged, verified record
+by record and published atomically; a source change during the export aborts it with the previous
+files untouched. A replaced base is archived under `~/Football_archive_ops/`; updates are cumulative
+and are simply replaced. The laptop retains working inputs for subsequent collection/model runs.
+
+Latest documentation archive: `/private/tmp/Football_archive_incremental_export_dsAa3XkP`.
 
 ## Build and publish the static PWA
 

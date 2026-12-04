@@ -64,6 +64,9 @@ SNAP_DIR = ROOT / "data/snapshots"
 # 10,000 worlds -> sqrt(p(1-p)/n) <= 0.005, i.e. every probability good to half a point. That is
 # the whole reason to move the compute off the page: a number you can trust day-to-day.
 NIGHTLY_WORLDS = 10_000
+# A fixture the source has still not resolved this long after kickoff is not "the scrape is behind"
+# (a lagging scrape misses yesterday's fixtures too); the freshness step names it instead of counting it.
+ORPHAN_AFTER = pd.Timedelta(days=14)
 MASTER_CSV = ROOT / "data/master_fixtures.csv"
 MASTER_PKL = ROOT / "data/master_fixtures.pkl"
 # Override in isolated checks; production archives are unique directories outside the repo.
@@ -298,6 +301,11 @@ def step_freshness(run: Run) -> None:
     is named rather than counted. Counting it failed this step every night from Rayo v Athletic
     (abandoned 10 Oct 2026) until a replay date was set, and a step that always fails is one
     nobody reads, which buries the very failure it exists to raise.
+
+    The same goes for a fixture still unresolved `ORPHAN_AFTER` after kickoff (two Coupe de France
+    round-6 ties from 28 Oct 2026 never received a result): it is named every night, not counted, so
+    the step fails only for staleness someone can act on. A lagging scrape still fails it, because
+    the fixtures of the last two weeks stay counted.
     """
     if not run.wants("freshness"):
         run.record("freshness", "skipped", "not selected")
@@ -313,6 +321,8 @@ def step_freshness(run: Run) -> None:
         late = m[(m.season == season) & (m.kickoff < cutoff) & ~m.played]
         abandoned = late[late.outcome.eq("aborted")]
         overdue = late.drop(index=abandoned.index)
+        orphaned = overdue[overdue.kickoff < pd.Timestamp.now() - ORPHAN_AFTER]
+        overdue = overdue.drop(index=orphaned.index)
     except Exception as error:                                      # noqa: BLE001
         run.record("freshness", "failed", f"could not check: {error}")
         return
@@ -320,16 +330,21 @@ def step_freshness(run: Run) -> None:
     owed = "" if abandoned.empty else (
         "; abandoned, awaiting a new date: " + ", ".join(
             f"{r.home} v {r.away} ({r.kickoff:%Y-%m-%d})" for r in abandoned.itertuples()))
+    if not orphaned.empty:
+        shown = orphaned.sort_values("kickoff").head(4)
+        owed += (f"; {len(orphaned)} with no result after {ORPHAN_AFTER.days} days (not counted): "
+                 + ", ".join(f"{r.home} v {r.away} ({r.kickoff:%Y-%m-%d})" for r in shown.itertuples())
+                 + (f" and {len(orphaned) - len(shown)} more" if len(orphaned) > len(shown) else ""))
+    counts = {"abandoned": int(len(abandoned)), "orphaned": int(len(orphaned))}
     if overdue.empty:
         run.record("freshness", "ok", f"results complete to {played_to:%Y-%m-%d}{owed}",
-                   overdue=0, abandoned=int(len(abandoned)))
+                   overdue=0, **counts)
         return
     first = overdue.kickoff.min()
     run.record("freshness", "failed",
                f"{len(overdue)} fixture(s) past kickoff still unplayed, oldest {first:%Y-%m-%d}; "
-               f"results complete to {played_to:%Y-%m-%d}",
-               overdue=int(len(overdue)), oldest=f"{first:%Y-%m-%d}",
-               abandoned=int(len(abandoned)))
+               f"results complete to {played_to:%Y-%m-%d}{owed}",
+               overdue=int(len(overdue)), oldest=f"{first:%Y-%m-%d}", **counts)
 
 
 def _write_compressed_json(out_dir: Path, stem: str, payload: Any) -> Path:
