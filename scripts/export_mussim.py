@@ -1,8 +1,14 @@
 #!/usr/bin/env python3
 """Export model-free MusSim browsing data and/or its data-free static PWA shell.
 
-No collection, simulation, snapshot replacement or production writes. An export freezes
-its read inputs first and publishes one complete gzip/NDJSON bundle atomically.
+No collection, simulation, snapshot replacement or production writes. The data export is
+incremental: it reads the files already in the destination (`MusSim.mussim.gz`, the base, and
+`MusSim-update.mussim.gz`) to see which dates they hold, recomputes only new, changed and the
+newest few dates, and publishes a small cumulative update. A fresh base is written only when no
+usable one exists, `--full` is given, or the update has grown large; even then existing records
+are copied across, not recomputed. See scripts/mussim_bundle.py for the format.
+Files are staged, verified record by record, and published atomically; a source change during
+the export aborts it with the previous files untouched.
 """
 from __future__ import annotations
 
@@ -16,9 +22,10 @@ import os
 import re
 from pathlib import Path
 import shutil
-import stat
 import sys
 import tempfile
+import time
+import zlib
 from datetime import datetime, timezone
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -29,44 +36,21 @@ from scripts.time_machine import TimeMachine
 from scripts.performance_studio import PerformanceStudio
 from scripts.forecast_lab import ForecastLab
 from scripts.explore_visuals import ExploreVisuals
+from scripts.mussim_bundle import (  # noqa: F401  (re-exported: other tools import these names)
+    FORMAT, SCHEMA, STATE_DIR, VERSION, BundleWriter, apply_update, cached_index, checked_body,
+    date_of_key, index_bundle, iter_record_lines, packed, portable_record, publish_file,
+    remember_index, update_path_for,
+)
 
 WEB = ROOT / 'scripts/webapp'
+publish_export = publish_file
 
-
-def packed(value):
-    return json.dumps(value, ensure_ascii=False, separators=(',', ':'), allow_nan=False)
-
-
-def publish_export(staging, output):
-    """Atomically publish the bundle and keep it visible in macOS file pickers."""
-    os.replace(staging, output)
-    # iCloud may retain the hidden flag from a dot-prefixed staging file on rename.
-    flags = getattr(output.stat(), 'st_flags', 0)
-    if hasattr(os, 'chflags') and flags & stat.UF_HIDDEN:
-        os.chflags(output, flags & ~stat.UF_HIDDEN)
-
-
-def portable_record(record):
-    """Compress large records on the laptop so phones need not unpack/repack them."""
-    body = record['body'].encode()
-    assert hashlib.sha256(body).hexdigest() == record['sha256']
-    if len(body) <= 1024:
-        return record
-    compressed = gzip.compress(body, compresslevel=6, mtime=0)
-    return {**{k: v for k, v in record.items() if k != 'body'},
-            'body_gzip': base64.b64encode(compressed).decode(),
-            'packed_sha256': hashlib.sha256(compressed).hexdigest()}
-
-
-def checked_body(record):
-    if 'body_gzip' in record:
-        compressed = base64.b64decode(record['body_gzip'], validate=True)
-        assert hashlib.sha256(compressed).hexdigest() == record['packed_sha256']
-        body = gzip.decompress(compressed)
-    else:
-        body = record['body'].encode()
-    assert hashlib.sha256(body).hexdigest() == record['sha256']
-    return body
+# Dates recomputed on every export, however old their files: late results and late xG revise
+# the evidence of the last few days. Anything older is reused from the files already exported.
+EXPORT_WINDOW = 5
+# When more dates than this differ from the base, the update would rival a full file: write a
+# fresh base instead (by copying existing records, not recomputing them).
+REBASE_AFTER = 21
 
 
 def repack_bundle(source, output, archive_root=None):
@@ -195,6 +179,13 @@ class FrozenSnapshots(Snapshots):
     def __init__(self, root, master):
         super().__init__(root, master)
         self.memo = {}
+        self._listed = None
+
+    def list(self):
+        # services ask for the catalogue constantly (~100k reads in a full export)
+        if self._listed is None:
+            self._listed = super().list()
+        return self._listed
 
     def cached(self, name, day, read):
         day = day or self.list()[-1]['date']
@@ -213,8 +204,234 @@ class FrozenSnapshots(Snapshots):
         return self.cached('gw', day, super().gw)
 
 
-def export_bundle(output, source, dates=None, archive_root=None):
-    """Use a private source copy: never certify a mixture while nightly replaces files."""
+# --------------------------------------------------------------------------- records
+def make_record(key, value, status=200, content_type='application/json', binary=False):
+    body = base64.b64encode(value).decode() if binary else packed(value)
+    return {'key': key, 'body': body, 'status': status, 'type': content_type, 'binary': binary,
+            'sha256': hashlib.sha256(body.encode()).hexdigest()}
+
+
+def optional_record(key, value):
+    return make_record(key, value if value is not None else {'error': 'This detail was not retained for this snapshot.'},
+                       200 if value is not None else 404)
+
+
+def signature(record):
+    return record['sha256'], record['status'], record['type']
+
+
+def file_records(snaps, day):
+    """The records read straight from a date's stored files (no service computation)."""
+    return [optional_record(f'/api/{endpoint}?date={day}', value) for endpoint, value in
+            [('snapshot', snaps.load(day)), ('matches', snaps.matches(day)), ('gw', snaps.gw(day)),
+             ('paths', snaps.paths(day)), ('players', snaps.players(day)), ('pipeline', snaps.pipeline(day))]]
+
+
+def date_revision(folder):
+    """Content revision of everything stored for one snapshot date."""
+    digest = hashlib.sha256()
+    for path in sorted(Path(folder).iterdir()):
+        if path.is_file() and not path.name.startswith('.') and not path.name.endswith('.partial'):
+            digest.update(path.name.encode())
+            digest.update(hashlib.sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
+def chain_revisions(listed, own):
+    """The revision that decides whether a date's exported records may be reused.
+
+    It covers the date's own files and those of every earlier date of its season, because
+    Performance and Forecast Lab read every earlier forecast: replacing or inserting an old date
+    changes what the later dates say. A date of another season, or a later one, does not.
+    """
+    running, out = {}, {}
+    for row in sorted(listed, key=lambda r: r['date']):
+        digest = running.setdefault(row.get('season'), hashlib.sha256())
+        digest.update(row['date'].encode())
+        digest.update(own[row['date']].encode())
+        out[row['date']] = digest.copy().hexdigest()
+    return out
+
+
+def generate_records(snaps, source, listed, selected, material_dates, api_dates, held_keys=()):
+    """Yield every record for the global families and for the given dates.
+
+    `material_dates` get the compact cross-date material; `api_dates` get the full per-date
+    endpoints. A content-addressed retained-facts record is skipped when `held_keys` has it.
+    """
+    centre = MatchCentre(snaps, source / 'data/fotmob/matches')
+    tm, performance, lab, explore = TimeMachine(snaps), PerformanceStudio(snaps), ForecastLab(snaps), ExploreVisuals(snaps)
+    seen = set()
+
+    def emit(key, value, **kw):
+        record = make_record(key, value, **kw)
+        if key in seen:
+            raise ValueError('Duplicate export key: ' + key)
+        seen.add(key)
+        return record
+
+    def optional(key, value):
+        record = optional_record(key, value)
+        if key in seen:
+            raise ValueError('Duplicate export key: ' + key)
+        seen.add(key)
+        return record
+
+    yield emit('/api/meta', {'defaults': {}, 'snapshots': selected, 'pipeline': snaps.pipeline(), 'model_loaded': False, 'static': True})
+    yield emit('/material/index', listed)
+    badges = source / 'data/badges'
+    yield emit('/api/badges', json.loads((badges / 'index.json').read_text()) if (badges / 'index.json').exists() else {})
+    for file in sorted(badges.glob('*.png')):
+        if file.stem.isdigit():
+            yield emit('/badges/' + file.name, file.read_bytes(), content_type='image/png', binary=True)
+    seasons = sorted({r['season'] if 'season' in r else snaps.load(r['date'])['params']['season'] for r in listed})
+    for season in seasons:
+        yield emit(f'/api/history?season={season}', snaps.history(season))
+        yield optional(f'/api/track?season={season}', snaps.track(season))
+    # Historical projections/round ledgers stay available for arbitrary date pairs and
+    # retained pre-match contexts, whichever dates a bundle browses.
+    for day in material_dates:
+        projection = snaps.load(day)
+        yield emit('/material/projection/' + day, context_projection(projection))
+        yield optional('/material/matches/' + day, snaps.matches(day))
+        yield optional('/material/gw/' + day, context_rounds(snaps.gw(day)))
+        yield emit('/material/compact/' + day, tm._archive(day, projection['source']['projection_sha256'])[0][day])
+    with snaps.master_csv.open(encoding='utf-8-sig', newline='') as handle:
+        master = list(csv.DictReader(handle))
+    yield emit('/material/master', [{k: r.get(k) for k in ('season', 'played', 'tbd', 'competition', 'home', 'away', 'kickoff', 'home_goals', 'away_goals', 'home_xg', 'away_xg', 'outcome')} for r in master])
+    emitted_facts = {k[len('/material/facts/'):] for k in held_keys if k.startswith('/material/facts/')}
+    from urllib.parse import urlencode
+    for i, day in enumerate(api_dates, 1):
+        p = snaps.load(day)
+        revision = p['source']['projection_sha256']
+        print(f'Export {i}/{len(api_dates)} · {day}', flush=True)
+        for record in file_records(snaps, day):
+            if record['key'] in seen:
+                raise ValueError('Duplicate export key: ' + record['key'])
+            seen.add(record['key'])
+            yield record
+        agenda = centre.agenda(day)
+        yield emit(f'/api/agenda?date={day}', agenda)
+        for name, service in [('performance', lambda: performance.read(day, revision)),
+                              ('performance-all', lambda: performance.read(day, revision, all_competitions=True)),
+                              ('forecast-lab', lambda: lab.read(day, revision)),
+                              ('explore-visuals', lambda: explore.read(day, revision))]:
+            endpoint = 'performance' if name == 'performance-all' else name
+            key = f'/api/{endpoint}?date={day}' + ('&scope=all' if name == 'performance-all' else '')
+            try:
+                yield emit(key, portable_revision(service()))
+            except ValueError as error:
+                yield emit(key, {'error': str(error)}, status=getattr(error, 'status', 409))
+        facts = {}
+        for f in agenda['fixtures']:
+            if not f.get('result') or f['kickoff'][:10] > agenda['as_of']:
+                continue
+            value = centre.retained_facts(agenda, f)
+            digest = hashlib.sha256(packed(value).encode()).hexdigest()
+            if digest not in emitted_facts:
+                yield emit('/material/facts/' + digest, value)
+                emitted_facts.add(digest)
+            facts[fixture_key(f)] = digest
+        yield emit('/material/fact-index/' + day, facts)
+        for team in sorted({f[s] for f in agenda['fixtures'] for s in ('home', 'away')}):
+            # URLSearchParams-compatible canonical keys are also used by the browser.
+            yield optional('/api/team-fixtures?' + urlencode({'date': day, 'team': team}), snaps.team_fixtures(team, day))
+
+
+# --------------------------------------------------------------------------- export
+def inventory(source):
+    files = [source / 'data/master_fixtures.csv']
+    for rel in ('data/snapshots', 'data/fotmob/matches', 'data/badges'):
+        if (source / rel).exists():
+            files.extend(p for p in (source / rel).rglob('*') if p.is_file())
+    return {str(p.relative_to(source)): (p.stat().st_size, p.stat().st_mtime_ns) for p in files}
+
+
+def now_iso():
+    return datetime.now(timezone.utc).isoformat()
+
+
+class Stopwatch:
+    """Seconds spent in each phase of one export, shown on the closing line."""
+
+    def __init__(self):
+        self.last = time.monotonic()
+        self.laps = []
+
+    def lap(self, name):
+        now = time.monotonic()
+        self.laps.append((name, now - self.last))
+        self.last = now
+
+    def text(self):
+        return ' · '.join(f'{name} {seconds:.0f}s' for name, seconds in self.laps if seconds >= 0.5)
+
+
+def legacy_revisions(snaps, listed, base_header, held, revisions):
+    """Dates of an older base (no per-date revisions recorded) whose stored-file records are
+    unchanged since it was exported, and so are those of every earlier date of their season.
+    Slow (re-reads each date's files), so done once: the next export keeps the result."""
+    exported = set(base_header['snapshots'])
+    listed = sorted(listed, key=lambda r: r['date'])
+    plain = Snapshots(snaps.root, snaps.master_csv)      # not memoised: this reads every date once
+    gone = sorted(exported - {r['date'] for r in listed})
+    broken, unchanged = set(), {}
+    for row in listed:
+        day, season = row['date'], row.get('season')
+        if gone and day > gone[0]:
+            broken.add(season)                           # a date it was built with has since vanished
+        if season in broken:
+            continue
+        if day in exported and all(held.get(r['key']) == signature(r) for r in file_records(plain, day)):
+            unchanged[day] = revisions[day]
+        else:
+            broken.add(season)
+    return unchanged
+
+
+def unusable(error, what):
+    if isinstance(error, PermissionError):
+        raise error
+    print(f'  ! {what} cannot be used as a starting point ({type(error).__name__}: {error}); recomputing every date', flush=True)
+
+
+def load_previous(output, update_path, state_dir):
+    """Header and record index of the base and of its update, as the files in the destination
+    folder stand. Anything unreadable, foreign or written under another schema is ignored
+    (and so replaced), never silently trusted."""
+    placeholder = output.with_name('.' + output.name + '.icloud')
+    if placeholder.exists():
+        raise OSError(f'The existing export is not downloaded from iCloud yet: {output.name}. Open the folder in Finder and let it download, then retry.')
+    base = update = None
+    if output.exists():
+        try:
+            header, keys = cached_index(output, state_dir)
+            if header.get('kind', 'full') != 'full' or header.get('schema', SCHEMA) != SCHEMA:
+                raise ValueError('a different kind or schema of bundle')
+            base = (header, keys)
+        except (OSError, ValueError, EOFError, zlib.error, KeyError, TypeError) as error:
+            unusable(error, output.name)
+    if base and update_path.exists():
+        try:
+            header, keys = cached_index(update_path, state_dir)
+            if header.get('kind') != 'update' or header.get('base') != base[0]['created'] or header.get('schema', SCHEMA) != SCHEMA:
+                raise ValueError('it does not belong to the current base')
+            update = (header, keys)
+        except (OSError, ValueError, EOFError, zlib.error, KeyError, TypeError) as error:
+            if isinstance(error, PermissionError):
+                raise
+            print(f'  note: {update_path.name} is replaced ({error})', flush=True)
+    return base, update
+
+
+def export_bundle(output, source, dates=None, archive_root=None, *, window=EXPORT_WINDOW, full=False,
+                  recompute=False, rebase_after=REBASE_AFTER, state_dir=None):
+    """Write only what the files already in the destination do not hold.
+
+    The base (`MusSim.mussim.gz`) is complete and rewritten rarely; the update beside it
+    (`MusSim-update.mussim.gz`) carries everything that differs from it. Dates whose stored
+    files are unchanged and older than `window` are never recomputed. No production writes.
+    """
     source = Path(source).resolve()
     output = Path(output).expanduser().resolve()
     if output.is_relative_to(source / 'data'):
@@ -222,158 +439,223 @@ def export_bundle(output, source, dates=None, archive_root=None):
     if not output.name.endswith('.mussim.gz'):
         raise ValueError('Use a .mussim.gz export filename.')
     output.parent.mkdir(parents=True, exist_ok=True)
-    if output.exists():
-        # Runtime replacements retain the prior complete file outside the repo.
-        from scripts.ops_storage import archive_paths
-        archive_paths([output], archive_root)
-    with tempfile.TemporaryDirectory(prefix='mussim-export-') as tmp:
-        frozen = Path(tmp)
-        def inventory():
-            files = [source / 'data/master_fixtures.csv']
-            for rel in ('data/snapshots', 'data/fotmob/matches', 'data/badges'):
-                if (source / rel).exists():
-                    files.extend(p for p in (source / rel).rglob('*') if p.is_file())
-            return {str(p.relative_to(source)): (p.stat().st_size, p.stat().st_mtime_ns) for p in files}
-        before = inventory()
-        for rel in ('data/snapshots', 'data/fotmob/matches', 'data/badges'):
-            if (source / rel).exists():
-                shutil.copytree(source / rel, frozen / rel)
-        shutil.copy2(source / 'data/master_fixtures.csv', frozen / 'data/master_fixtures.csv')
-        if before != inventory():
-            raise ValueError('Data changed during the export copy. Retry after nightly finishes; the previous export is unchanged.')
-        return write_bundle(output, frozen, dates)
-
-
-def write_bundle(output, source, dates=None):
+    state_dir = Path(state_dir) if state_dir is not None else STATE_DIR
+    started = datetime.now()
+    clock = Stopwatch()
+    before = inventory(source)
     snaps = FrozenSnapshots(source / 'data/snapshots', source / 'data/master_fixtures.csv')
     listed = snaps.list()
-    if dates:
-        if set(dates) - {r['date'] for r in listed}:
-            raise ValueError('Requested snapshot is unavailable.')
-        selected = [r for r in listed if r['date'] in dates]
-    else:
-        selected = listed
-    if not selected:
+    if not listed:
         raise ValueError('No snapshots to export.')
-    centre = MatchCentre(snaps, source / 'data/fotmob/matches')
-    tm, performance, lab, explore = TimeMachine(snaps), PerformanceStudio(snaps), ForecastLab(snaps), ExploreVisuals(snaps)
-    count, seen = 0, set()
-    descriptor, staging = tempfile.mkstemp(prefix='.mussim-', suffix='.partial', dir=output.parent)
-    os.close(descriptor)
-    header = {'format': 'mussim', 'version': 2, 'created': datetime.now(timezone.utc).isoformat(),
-              'latest': selected[-1]['date'], 'snapshots': [r['date'] for r in selected]}
+    listed_dates = [r['date'] for r in listed]
+    if dates:
+        if set(dates) - set(listed_dates):
+            raise ValueError('Requested snapshot is unavailable.')
+        return export_selected(output, source, snaps, listed, dates, before, archive_root)
+    revisions = chain_revisions(listed, {d: date_revision(snaps.root / d) for d in listed_dates})
+    clock.lap('hash dates')
+    update_path = update_path_for(output)
+    base, update = (None, None) if recompute else load_previous(output, update_path, state_dir)
+    clock.lap('read previous')
+
+    base_header = base_keys = held = held_dates = base_dates = None
+    if base:
+        base_header, base_keys = base
+        held = apply_update(base_keys, update[0], update[1]) if update else dict(base_keys)
+        base_dates = base_header.get('dates')
+        if base_dates is None and update:
+            base_dates = update[0].get('base_dates')        # recorded by the export that verified it
+        if base_dates is None:
+            print('  note: the existing export predates per-date revisions; verifying its stored-file records once', flush=True)
+            base_dates = legacy_revisions(snaps, listed, base_header, base_keys, revisions)
+            clock.lap('verify old base')
+        held_dates = update[0]['dates'] if update else base_dates
+    newest = set(listed_dates[-window:]) if window else set()
+    if base:
+        todo = [d for d in listed_dates
+                if d in newest or held_dates.get(d) != revisions[d] or f'/api/snapshot?date={d}' not in held]
+        drift = [d for d in listed_dates if base_dates.get(d) != revisions[d]]
+    else:
+        todo, drift = list(listed_dates), list(listed_dates)
+    rebase = base is None or full or len(drift) > rebase_after
+    listed_set = set(listed_dates)
+    # Removals are cumulative like the update itself: a device that imported an earlier update
+    # may hold records that exist in no base, and must still drop them once their date is gone.
+    candidates = {*(base_keys or ()), *(update[1] if update else ()), *(update[0].get('removed', ()) if update else ())}
+    removed = sorted(k for k in candidates if date_gone(k, listed_set))
+
+    if base:
+        print(f'Export: {len(listed_dates) - len(todo)} of {len(listed_dates)} dates reused from {output.name}; '
+              f'recomputing {len(todo)}: {", ".join(todo[:6])}{" …" if len(todo) > 6 else ""}', flush=True)
+    else:
+        print(f'Export: no usable previous export; computing all {len(todo)} dates (one-off, slow)', flush=True)
+
+    created = now_iso()
+    common = {'format': FORMAT, 'version': VERSION, 'schema': SCHEMA, 'latest': listed_dates[-1],
+              'snapshots': listed_dates, 'dates': revisions}
+    fresh = {}                      # key -> portable line, for records that differ from what is held
+    writer = None
     try:
-        with gzip.open(staging, 'wt', encoding='utf-8', compresslevel=6) as stream:
-            stream.write(packed(header) + '\n')
+        if base is None:
+            # No starting point: stream everything straight into the new base.
+            writer = BundleWriter(output, {**common, 'kind': 'full', 'created': created})
+            for record in generate_records(snaps, source, listed, listed, listed_dates, todo, ()):
+                writer.write_record(record)
+        else:
+            for record in generate_records(snaps, source, listed, listed, todo, todo, held):
+                if held.get(record['key']) != signature(record):
+                    fresh[record['key']] = packed(portable_record(record))
+        if before != inventory(source):
+            raise ValueError('Data changed during the export. Retry after nightly finishes; the previous export is unchanged.')
+        clock.lap('recompute')
 
-            def emit(key, value, status=200, content_type='application/json', binary=False):
-                nonlocal count
-                if key in seen:
-                    raise ValueError('Duplicate export key: ' + key)
-                seen.add(key)
-                body = base64.b64encode(value).decode() if binary else packed(value)
-                record = {'key': key, 'body': body, 'status': status, 'type': content_type, 'binary': binary,
-                          'sha256': hashlib.sha256(body.encode()).hexdigest()}
-                stream.write(packed(portable_record(record)) + '\n')
-                count += 1
+        if base is None:
+            archive_replaced(output, archive_root)
+            keys = writer.finish(total=writer.count)
+            writer = None
+            full_header = {**common, 'kind': 'full', 'created': created}
+            remember_index(output, full_header, keys, state_dir)
+            write_update(update_path, {**common, 'kind': 'update', 'base': created, 'created': now_iso()}, [], {}, keys, state_dir)
+            clock.lap('write')
+            summarise(output, update_path, started, 'new base', clock)
+            return full_header
 
-            def optional(key, value):
-                emit(key, value if value is not None else {'error': 'This detail was not retained for this snapshot.'}, 200 if value is not None else 404)
-
-            emit('/api/meta', {'defaults': {}, 'snapshots': selected, 'pipeline': snaps.pipeline(), 'model_loaded': False, 'static': True})
-            emit('/material/index', listed)
-            badges = source / 'data/badges'
-            emit('/api/badges', json.loads((badges / 'index.json').read_text()) if (badges / 'index.json').exists() else {})
-            for file in sorted(badges.glob('*.png')):
-                if file.stem.isdigit():
-                    emit('/badges/' + file.name, file.read_bytes(), content_type='image/png', binary=True)
-            seasons = sorted({snaps.load(r['date'])['params']['season'] for r in listed})
-            for season in seasons:
-                emit(f'/api/history?season={season}', snaps.history(season))
-                optional(f'/api/track?season={season}', snaps.track(season))
-            # All historical projections/round ledgers remain available for arbitrary date pairs
-            # and retained pre-match contexts, even in a selected-date browsing bundle.
-            for row in listed:
-                day = row['date']; projection = snaps.load(day)
-                emit('/material/projection/' + day, context_projection(projection))
-                optional('/material/matches/' + day, snaps.matches(day))
-                optional('/material/gw/' + day, context_rounds(snaps.gw(day)))
-                emit('/material/compact/' + day, tm._archive(day, projection['source']['projection_sha256'])[0][day])
-            master = list(csv.DictReader(snaps.master_csv.open(encoding='utf-8-sig', newline='')))
-            emit('/material/master', [{k: r.get(k) for k in ('season','played','tbd','competition','home','away','kickoff','home_goals','away_goals','home_xg','away_xg','outcome')} for r in master])
-            emitted_facts = set()
-            for i, row in enumerate(selected, 1):
-                day = row['date']; p = snaps.load(day); revision = p['source']['projection_sha256']
-                print(f'Export {i}/{len(selected)} · {day}', flush=True)
-                for endpoint, value in [('snapshot', p), ('matches', snaps.matches(day)), ('gw', snaps.gw(day)),
-                                        ('paths', snaps.paths(day)), ('players', snaps.players(day)), ('pipeline', snaps.pipeline(day))]:
-                    optional(f'/api/{endpoint}?date={day}', value)
-                agenda = centre.agenda(day)
-                emit(f'/api/agenda?date={day}', agenda)
-                for name, service in [('performance', lambda: performance.read(day, revision)),
-                                      ('performance-all', lambda: performance.read(day, revision, all_competitions=True)),
-                                      ('forecast-lab', lambda: lab.read(day, revision)),
-                                      ('explore-visuals', lambda: explore.read(day, revision))]:
-                    endpoint = 'performance' if name == 'performance-all' else name
-                    key = f'/api/{endpoint}?date={day}' + ('&scope=all' if name == 'performance-all' else '')
-                    try:
-                        emit(key, portable_revision(service()))
-                    except ValueError as error:
-                        emit(key, {'error': str(error)}, getattr(error, 'status', 409))
-                facts = {}
-                for f in agenda['fixtures']:
-                    if not f.get('result') or f['kickoff'][:10] > agenda['as_of']:
+        if rebase:
+            dropped = set(removed)
+            writer = BundleWriter(output, {**common, 'kind': 'full', 'created': created})
+            update_keys = update[1] if update else {}
+            for key, line in iter_record_lines(output):
+                if key not in fresh and key not in update_keys and key not in dropped:
+                    writer.write_line(key, line)
+            if update:
+                for key, line in iter_record_lines(update_path):
+                    if key not in fresh and date_gone(key, listed_set):
                         continue
-                    value = centre.retained_facts(agenda, f)
-                    digest = hashlib.sha256(packed(value).encode()).hexdigest()
-                    if digest not in emitted_facts:
-                        emit('/material/facts/' + digest, value); emitted_facts.add(digest)
-                    facts[fixture_key(f)] = digest
-                emit('/material/fact-index/' + day, facts)
-                teams = sorted({f[s] for f in agenda['fixtures'] for s in ('home','away')})
-                for team in teams:
-                    # URLSearchParams-compatible canonical keys are also used by the browser.
-                    from urllib.parse import urlencode
-                    optional('/api/team-fixtures?' + urlencode({'date': day, 'team': team}), snaps.team_fixtures(team, day))
-            stream.write(packed({'end': True, 'records': count}) + '\n')
-        # Validate the complete gzip and record checksums before publication.
-        with gzip.open(staging, 'rt', encoding='utf-8') as check:
-            assert json.loads(next(check)) == header
-            actual = 0
-            for line in check:
-                item = json.loads(line)
-                if item.get('end'):
-                    assert item['records'] == actual == count
-                else:
-                    checked_body(item); actual += 1
-        publish_export(staging, output)
-        print(f'Bundle: {output} · {count:,} records · {output.stat().st_size / 1e6:.1f} MB', flush=True)
+                    if key not in fresh:
+                        writer.write_line(key, line)
+            for key, line in fresh.items():
+                writer.write_line(key, line)
+            archive_replaced(output, archive_root)
+            keys = writer.finish(total=writer.count)
+            writer = None
+            full_header = {**common, 'kind': 'full', 'created': created}
+            remember_index(output, full_header, keys, state_dir)
+            write_update(update_path, {**common, 'kind': 'update', 'base': created, 'created': now_iso()}, [], {}, keys, state_dir)
+            clock.lap('write')
+            summarise(output, update_path, started, 'new base (existing records copied, not recomputed)', clock)
+            return full_header
+
+        # The usual night: a cumulative update over the unchanged base.
+        carried = {}
+        if update:
+            for key, line in iter_record_lines(update_path):
+                if key not in fresh and not date_gone(key, listed_set):
+                    carried[key] = line
+        lines = {**carried, **fresh}
+        # an old base has no per-date revisions of its own: keep the verified ones with the update
+        old_base = {} if base_header.get('dates') is not None else {'base_dates': base_dates}
+        header = write_update(update_path, {**common, **old_base, 'kind': 'update', 'base': base_header['created'], 'created': created},
+                              removed, lines, base_keys, state_dir)
+        clock.lap('write')
+        summarise(output, update_path, started, f'{len(fresh)} changed records over the base of {base_header["latest"]}', clock)
         return header
     finally:
-        Path(staging).unlink(missing_ok=True)
+        if writer is not None:
+            writer.abort()
+
+
+def date_gone(key, listed_set):
+    day = date_of_key(key)
+    return bool(day) and day not in listed_set
+
+
+def write_update(path, header, removed, lines, base_keys, state_dir):
+    """Publish an update. `header` names its base and creation time; `lines` maps each record
+    key to its portable line. An update written beside a just-written base carries no records,
+    so a device that imports both ends up with the same data as one that imports the base."""
+    header = {**header, 'removed': removed}
+    writer = BundleWriter(path, header)
+    try:
+        for key, line in lines.items():
+            writer.write_line(key, line)
+        state = apply_update(base_keys, header, writer.keys)
+        keys = writer.finish(total=len(state))
+        writer = None
+        remember_index(path, header, keys, state_dir)
+    finally:
+        if writer is not None:
+            writer.abort()
+    return header
+
+
+def archive_replaced(path, archive_root):
+    """Keep the base being replaced outside the repo (verified). An update is never archived:
+    each one is cumulative, a superset of the one it replaces."""
+    if path.exists():
+        from scripts.ops_storage import archive_paths
+        archive_paths([path], archive_root)
+
+
+def summarise(output, update_path, started, what, clock):
+    seconds = (datetime.now() - started).total_seconds()
+    size = lambda p: p.stat().st_size / 1e6
+    print(f'Export done in {seconds:.0f}s ({clock.text()}) · {what} · '
+          f'{output.name} {size(output):.1f} MB · {update_path.name} {size(update_path):.1f} MB', flush=True)
+
+
+def export_selected(output, source, snaps, listed, dates, before, archive_root):
+    """A complete bundle that browses only the chosen dates (review use). Always computed afresh."""
+    selected = [r for r in listed if r['date'] in dates]
+    listed_dates = [r['date'] for r in listed]
+    revisions = chain_revisions(listed, {d: date_revision(snaps.root / d) for d in listed_dates})
+    header = {'format': FORMAT, 'version': VERSION, 'schema': SCHEMA, 'kind': 'full', 'created': now_iso(),
+              'latest': selected[-1]['date'], 'snapshots': [r['date'] for r in selected],
+              'dates': {r['date']: revisions[r['date']] for r in selected}}
+    writer = BundleWriter(output, header)
+    try:
+        for record in generate_records(snaps, source, listed, selected, listed_dates, [r['date'] for r in selected], ()):
+            writer.write_record(record)
+        if before != inventory(source):
+            raise ValueError('Data changed during the export. Retry after nightly finishes; the previous export is unchanged.')
+        archive_replaced(output, archive_root)
+        writer.finish(total=writer.count)
+        writer = None
+        print(f'Bundle: {output} · {output.stat().st_size / 1e6:.1f} MB', flush=True)
+        return header
+    finally:
+        if writer is not None:
+            writer.abort()
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--shell', type=Path, help='Build data-free PWA into a new/empty directory')
     parser.add_argument('--base-path', default='/', help='Hosting directory, e.g. /MusSim/ for GitHub Pages')
-    parser.add_argument('--output', type=Path, help='Write .mussim.gz data bundle; iCloud Drive is supported')
+    parser.add_argument('--output', type=Path, help='The base bundle, a .mussim.gz file; its -update sibling is written beside it. iCloud Drive is supported')
     parser.add_argument('--repack', type=Path, help='Upgrade an existing export for phone import; requires --output, reads no production data')
     parser.add_argument('--source', type=Path, default=ROOT)
     parser.add_argument('--archive-root', type=Path, help='Override archive root (tests/review only)')
-    parser.add_argument('--date', action='append', help='Limit browsing dates; all history remains available')
+    parser.add_argument('--state-dir', type=Path, help='Override the index cache directory (tests/review only)')
+    parser.add_argument('--date', action='append', help='Write a complete bundle that browses only these dates (review use; history stays available)')
+    parser.add_argument('--window', type=int, default=EXPORT_WINDOW, help=f'Newest dates recomputed every export (default {EXPORT_WINDOW})')
+    parser.add_argument('--full', action='store_true', help='Write a fresh base now, copying existing records (devices then import it once)')
+    parser.add_argument('--recompute', action='store_true', help='Ignore the existing export and recompute every date (slow); needed after repairing old data')
+    parser.add_argument('--rebase-after', type=int, default=REBASE_AFTER, help=f'Write a fresh base when more than this many dates differ from it (default {REBASE_AFTER})')
     args = parser.parse_args()
     if args.repack and (not args.output or args.date):
         parser.error('--repack requires --output and cannot use --date')
     if not args.shell and not args.output:
         parser.error('Provide --shell and/or --output')
+    if args.date and (args.full or args.recompute):
+        parser.error('--date writes a complete selected bundle; --full/--recompute do not apply')
     if args.shell:
         build_shell(args.shell, args.archive_root, args.base_path)
     if args.output:
         if args.repack:
             repack_bundle(args.repack, args.output, args.archive_root)
         else:
-            export_bundle(args.output, args.source, args.date, args.archive_root)
+            export_bundle(args.output, args.source, args.date, args.archive_root, window=args.window, full=args.full,
+                          recompute=args.recompute, rebase_after=args.rebase_after, state_dir=args.state_dir)
 
 
 if __name__ == '__main__':
