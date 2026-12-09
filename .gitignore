@@ -32,8 +32,7 @@ __pycache__/
 # Local owner handoffs, measured logs and machine-specific scheduling configuration
 /AGENTS.md
 /HANDOFF_NEXT.md
-/DASHBOARD_ROADMAP.md
-/DASHBOARD_PLAN.md
+/PLAN.md
 /FINDINGS.md
 /analysis/README.md
 /analysis/logs/
