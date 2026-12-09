@@ -497,6 +497,8 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
   .vs-bar .half i{width:calc(var(--p,0) * 1%);background:var(--pc,var(--accent))}.vs-bar .half.h i.h{background:var(--pc,var(--accent))}.vs-bar .half.a i.a{background:var(--pc,var(--mid))}
   .hda{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;margin:10px 0 4px;background:var(--panel2)}
   .hda i{display:block;height:100%}.hda i.h{background:var(--accent)}.hda i.d{background:var(--line)}.hda i.a{background:var(--mid)}
+  .hda i.on{box-shadow:inset 0 0 0 2px var(--ink)}
+  .vs-bar.empty{opacity:.5}.stat-note{margin:2px 0 0}.rtg{display:inline-block;min-width:34px;text-align:center;font-size:12px;font-weight:700;border-radius:11px;padding:2px 6px;background:var(--rc,var(--panel2));color:var(--on-accent);font-variant-numeric:tabular-nums}
   .hda-key{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
   .pbar-pair{display:grid;grid-template-columns:44px 36px minmax(60px,1fr) 36px 44px;grid-template-areas:"name name name name name" "hv hp bar ap av";gap:3px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
   .pbar-pair:last-child{border-bottom:0}.pbar-pair .pbar-name{grid-area:name;text-align:center;color:var(--dim);font-size:13px}
@@ -707,6 +709,50 @@ function centreContextHtml(data){
  const context=data.pre_match?.context;if(!context)return '<p class="note">Pre-match form and strength unavailable in this response.</p>';
  return `<details class="match-support"><summary>Pre-match form, strength & next fixtures</summary><p class="note">Through ${esc(data.pre_match.as_of)} · last five across competitions · strength against ${esc(label(data.fixture.competition))}’s average side · — unavailable</p><div class="grid2">${Object.entries(context).map(([team,c])=>`<div><h3>${esc(team)}</h3><p class="note">Elo ${c.rating?.elo==null?'—':Math.round(c.rating.elo)} · ATT ${c.rating?.att==null?'—':c.rating.att.toFixed(2)} · DEF ${c.rating?.def==null?'—':c.rating.def.toFixed(2)}</p><h4>Last five</h4>${c.form.length?`<ul class="fixture-list">${c.form.map(f=>`<li data-centre-form="${esc(f.kickoff)}">${WORKSPACE.fixtureHtml(f,label(f.competition),{badge:centreBadge})}</li>`).join('')}</ul>`:'<p class="note">No earlier results recorded.</p>'}<h4>After this match</h4>${c.next.length?`<ul class="fixture-list">${c.next.map(f=>`<li>${WORKSPACE.fixtureHtml(f,label(f.competition),{badge:centreBadge})}</li>`).join('')}</ul>`:'<p class="note">No subsequent confirmed fixture stored.</p>'}</div>`).join('')}</div>${data.mode==='preview'?matchH2hHtml({f:data.pre_match.fixture,competition:data.fixture.competition}):''}</details>`;
 }
+// ---- Resulted game: FotMob team statistics exactly as published, plus the stored forecast beside what happened. ----
+const ratingColor = (rating) => pctColor(Math.max(0, Math.min(100, (rating - 5) / 3 * 100)));
+const statLead = (v) => Array.isArray(v) ? v[0] : v;
+function statShown(v, format, key) {
+  const n = statLead(v);
+  if (!Number.isFinite(n)) return "—";
+  let text = format === "double" ? n.toFixed(2) : format === "distance" ? (n / 1000).toFixed(1) + " km" : Number.isInteger(n) ? String(n) : n.toFixed(2);
+  if (key === "BallPossesion") text += "%";
+  return Array.isArray(v) && Number.isFinite(v[1]) ? `${text} (${v[1]}%)` : text;
+}
+function statRowHtml([key, title, home, away, format]) {
+  const h = statLead(home), a = statLead(away), known = [h, a].every(v => Number.isFinite(v) && v >= 0), total = known ? h + a : 0;
+  const hs = total > 0 ? 100 * h / total : 50;
+  const bar = known && total > 0 ? `<span class="vs-bar"><i class="h" style="width:${hs.toFixed(1)}%"></i><i class="a" style="width:${(100 - hs).toFixed(1)}%"></i></span>` : `<span class="vs-bar empty"></span>`;
+  const shown = [statShown(home, format, key), statShown(away, format, key)];
+  return `<div class="vs-row" data-stat-key="${esc(key)}" data-home="${Number.isFinite(h) ? h : ""}" data-away="${Number.isFinite(a) ? a : ""}" role="group" aria-label="${esc(`${title}: home ${shown[0]}, away ${shown[1]}`)}"><span class="vs-val h">${shown[0]}</span><span class="vs-name">${esc(title)}</span><span class="vs-val a">${shown[1]}</span>${bar}</div>`;
+}
+function centreFvaHtml(data) {
+  const f = data.pre_match?.fixture, result = data.fixture.result;
+  if (!f || !result) return "";
+  const realised = MC.realisedForecast(data), extra = ["afterextratime", "penalties"].includes(data.fixture.outcome);
+  const score = realised?.score || (!extra ? result : null), L = f.ladder;
+  const provider = (data.facts?.team_stats || []).flatMap(g => g.rows).find(r => r[0] === "expected_goals");
+  const summary = data.facts?.summary, shotXg = summary && !summary.home.unknown_xg && !summary.away.unknown_xg && data.facts.coverage.shotmap ? [summary.home.shot_xg, summary.away.shot_xg] : null;
+  const xg = provider && Number.isFinite(provider[2]) && Number.isFinite(provider[3]) ? [provider[2], provider[3]] : shotXg;
+  const goalRows = [vsRowHtml("fva_expected", "Expected before kickoff", f.mean_h, f.mean_a, {dp: 2}), xg ? vsRowHtml("fva_xg", "Chances created (xG)", xg[0], xg[1], {dp: 2}) : "", score ? vsRowHtml("fva_goals", extra ? "Goals after 90 minutes" : "Goals", score[0], score[1], {dp: 0}) : ""].join("");
+  const strip = L && [L.h1, L.d, L.a1].every(v => Number.isFinite(v) && v >= 0) ? `<div class="hda" data-hda="${[L.h1, L.d, L.a1].join("|")}" data-actual="${realised?.score ? ["h", "d", "a"][realised.index] : ""}" role="img" aria-label="${esc(`Win chance before kickoff: ${f.home} ${pct(L.h1)}, draw ${pct(L.d)}, ${f.away} ${pct(L.a1)}${realised?.score ? "; actual result " + realised.outcome.label : ""}`)}">${[["h", L.h1], ["d", L.d], ["a", L.a1]].map(([c, v], i) => `<i class="${c}${realised?.score && realised.index === i ? " on" : ""}" style="width:${(100 * v).toFixed(2)}%"></i>`).join("")}</div>
+    <div class="hda-key"><span>${esc(WORKSPACE.shortTeamName(f.home))} ${pct(L.h1)}</span><span>Draw ${pct(L.d)}</span><span>${esc(WORKSPACE.shortTeamName(f.away))} ${pct(L.a1)}</span></div>` : "";
+  const side = (team, cls) => `<span>${cls === "h" ? '<i class="dot h"></i>' : ""}${esc(WORKSPACE.shortTeamName(team))}${cls === "a" ? '<i class="dot a"></i>' : ""}</span>`;
+  return `<div class="panel" data-centre-fva="1"><h2>Forecast versus actual</h2><p class="note"><b>Stored before kickoff</b> (snapshot ${esc(data.pre_match.snapshot)}) beside the recorded match · ${realised?.score ? `outlined segment is the actual 90-minute result (${esc(realised.outcome.label)})` : "90-minute result unavailable for the win chances"}${xg ? " · xG from the provider’s full-match totals" : ""}</p>${strip}${goalRows ? `<div class="vs-head">${side(f.home, "h")}${side(f.away, "a")}</div>${goalRows}` : ""}</div>`;
+}
+function centreStatsHtml(data) {
+  const fva = centreFvaHtml(data), f = data.fixture;
+  if (!data.facts) return fva + '<div class="panel"><h2>Match statistics</h2><p class="note">Statistics appear once the result is recorded.</p></div>';
+  const groups = data.facts.team_stats;
+  if (!groups) return fva + `<div class="panel"><h2>Match statistics</h2><p class="note">${"team_stats" in data.facts ? "The provider published no team statistics for this match." : "This saved copy was made before team statistics were added."} Nothing is estimated in their place.</p></div>`;
+  const side = (team, cls) => `<span>${cls === "h" ? '<i class="dot h"></i>' : ""}${esc(WORKSPACE.shortTeamName(team))}${cls === "a" ? '<i class="dot a"></i>' : ""}</span>`;
+  const [top, ...rest] = groups, total = groups.reduce((n, g) => n + g.rows.length, 0);
+  return fva + `<div class="panel" data-centre-stats="1"><h2>Match statistics</h2><p class="note"><b>Full match, all periods</b> · as published by FotMob · bar is each side’s share of the combined count · percentages are the provider’s · — not provided</p>
+    <div class="vs-head">${side(f.home, "h")}${side(f.away, "a")}</div>
+    <div data-stat-group="${esc(top.key)}"><h3>${esc(top.title)}</h3>${top.rows.map(statRowHtml).join("")}</div>
+    ${rest.map(g => `<details class="match-support" data-stat-group="${esc(g.key)}"><summary>${esc(g.title)} · ${g.rows.length}</summary>${g.rows.map(statRowHtml).join("")}</details>`).join("")}
+    <p class="note stat-note">${total} statistics in ${groups.length} groups · some appear in more than one group, as published</p></div>`;
+}
 function centreImpactHtml(data){
  const bridge=data.forecast_change,rows=bridge?.rows||[],pre=data.pre_match;
  // Observed update pairs are not a rolling-window delta or a causal match effect.
@@ -728,7 +774,7 @@ async function drawMatchCentre(){
  const data=MATCH_CENTRE_CACHE.get(key);if(!MATCH_PAGE)return;
  if(data.mode==='preview'&&!['preview','impact'].includes(MATCH_TAB))MATCH_TAB='preview';
  const frames=MC.replayFrames(data.facts);if(ATLAS_SHOT_TARGET?.key===MC.fixtureKey(data.fixture)&&ATLAS_SHOT_TARGET.competition===data.fixture.competition){MATCH_TAB='timeline';MATCH_REPLAY=Math.max(0,frames.findIndex(f=>f.order===ATLAS_SHOT_TARGET.order));ATLAS_SHOT_TARGET=null;}if(MATCH_REPLAY<0)MATCH_REPLAY=frames.length-1;MATCH_REPLAY=Math.min(MATCH_REPLAY,frames.length-1);
- const body=MATCH_TAB==='preview'?centrePreviewHtml(data):MATCH_TAB==='timeline'?MC.timelineHtml(data,MATCH_REPLAY,PALETTE):MATCH_TAB==='chances'?centreChancesHtml(data):centreImpactHtml(data);
+ const body=MATCH_TAB==='preview'?centrePreviewHtml(data):MATCH_TAB==='timeline'?MC.timelineHtml(data,MATCH_REPLAY,PALETTE,{ratingColor}):MATCH_TAB==='chances'?centreChancesHtml(data):MATCH_TAB==='stats'?centreStatsHtml(data):centreImpactHtml(data);
  $('view').innerHTML=MC.headerHtml(data,MATCH_TAB,{label,badge:centreBadge})+(data.unavailable?`<div class="panel"><p class="note zbad">${esc(data.unavailable)}</p></div>`:'')+body+`<details class="panel"><summary>Evidence coverage</summary><p class="note">${esc(data.facts?.revised_source_notice||'Only forecasts stored before kickoff are eligible for Preview. Match facts appear only after the selected cutoff records a result.')}</p>${data.facts?`<p class="note">${data.facts.events.length} events · ${data.facts.shots.length} shots · ${data.facts.coverage.excluded_shootout_shots} shootout shots excluded · ${data.facts.coverage.unusable_shots} unusable shots · ${data.facts.coverage.duplicate_shots} duplicate shots removed</p>`:''}${data.evidence?`<p class="note evidence-id">Provider match ${esc(data.evidence.provider_id)} · evidence ${esc(data.evidence.sha256)}</p>`:''}</details>`;
  if(data.mode==='preview'&&kindOf(data.fixture.competition)==='league'){const panel=document.createElement('div');panel.className='panel';panel.innerHTML='<h3>Try a combination of results</h3><p class="note">Add this future fixture to Scenario Lab and compare the season with other assumptions.</p><button id="centre-scenario" class="ghost">Open Scenario Lab</button>';$('view').append(panel);$('centre-scenario').onclick=()=>{SCENARIO_DEFINITION={};SCENARIO_JOB='';SCENARIO_FIXTURE=data.fixture;TAB=data.fixture.competition;VIEWSEL.league='scenarios';WORKSPACE_SECTION='races';MATCH_PAGE=false;MATCH_FOCUS=null;TEAM_PAGE=false;render(true);};}
  $('centre-back').onclick=leaveMatchCentre;$('centre-section').onchange=()=>{MATCH_TAB=$('centre-section').value;writeHash(true);drawMatchCentre();$('centre-section')?.focus({preventScroll:true});};
@@ -1409,7 +1455,7 @@ function overviewColumns(block, kind) {
         `Change in ${name} entry chance ${moveOver()}. Positive is an increase; missing comparable history is unavailable.`, "percentage points");
     }
     if ((world || eu) && block.teams.some(t => europeOf(block, t) != null)) {
-      const def = `Play in any UEFA competition next season: ${world ? "UCL, UEL and UECL entry chances added together (a side enters at most one in any simulated season)" : "the fixed places that this older snapshot reserves for UCL, UEL and UECL"}.`;
+      const def = `Play in any UEFA competition next season: ${world ? "UCL, UEL and UECL entry chances added together (a side enters at most one in any simulated season), including cup-winner, European Performance Spot and UEFA-winner routes, so it is not the chance of finishing in the top places" : "the fixed places that this older snapshot reserves for UCL, UEL and UECL"}.`;
       add("europe", "EUROPE", `<th class="zgood" title="${esc(def)}">EUROPE</th>`, t => {
         const value = europeOf(block, t);
         return `<td data-europe-total="${value ?? ""}">${value == null ? "—" : pct(value)}</td>`;
@@ -2541,7 +2587,7 @@ function league(l) {
     <div class="legend">
       <span>${COLUMN_PROFILE === "next" ? "<b>PL/PTS</b> real table" : `${now ? `<b>PTS</b> points so far${places ? " · <b>POS</b> place now" : ""} · ` : ""}<b>XPTS</b> expected final points${["forecast", "all"].includes(COLUMN_PROFILE) ? " · <b>XPOS</b> expected place" : ""} · <b>TITLE</b> (${moveKey(", in points")})`}</span>
       ${["forecast", "all"].includes(COLUMN_PROFILE) ? `<span>${world ? qualificationNote(l) : `<b>UCL</b> ${range(1, u)}${eu ? ` · <b>UEL</b> ${range(u + 1, u + e)} · <b>UECL</b> ${range(u + e + 1, u + e + c)}` : ""}`}
-        · <b>EUROPE</b> UCL+UEL+UECL · <b>REL</b> bottom ${l.relegated} · <b>TOP HALF</b> places 1–${Math.floor((l.size ?? l.teams.length) / 2)}${!world && l.places_from ? " (places as last season's table sent them)" : ""}</span>` : ""}
+        · <b>EUROPE</b> UCL+UEL+UECL ${world ? "entry, not a finishing position" : "fixed places"} · <b>REL</b> bottom ${l.relegated} · <b>TOP HALF</b> places 1–${Math.floor((l.size ?? l.teams.length) / 2)}${!world && l.places_from ? " (places as last season's table sent them)" : ""}</span>` : ""}
       ${next5 && ["next", "all"].includes(COLUMN_PROFILE) ? `<span><b>Next 5</b> <i class="fdrk b1"></i> hard → <i class="fdrk b5"></i> easy, for an
         average side · hover a block</span>` : ""}
       ${["next", "all"].includes(COLUMN_PROFILE) ? `<span>Next fixture: ${NEXT_KEY}</span>` : ""}
