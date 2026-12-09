@@ -3317,7 +3317,7 @@ if(centrePath&&centrePath!=='-'){
    // Resulted game: RTG cells, team statistics and the forecast-versus-actual panel, each recomputed from the stored payload.
    const ratingOK=rows=>rows.length===f.players.length&&rows.every(m=>{const p=f.players.find(p=>Workspace.esc(p.id)===m[1]),v=m[2].match(/data-match-player-rating="([^"]*)"/)?.[1],text=m[2].match(/class="rtg"[^>]*>([^<]*)</)?.[1];return p&&(v===''?null:+v)===(p.rating??null)&&(p.rating==null?text===undefined:p.rating>=0&&p.rating<=10&&text===p.rating.toFixed(1));});
    const rated=f.players.filter(p=>p.rating!=null).length;
-   check(ratingOK(playerRows)&&ph.includes('<th title="FotMob match rating, 0–10">RTG</th>'),`Match RTG ${d.fixture.id}:${rated} rated players show exact 0–10 provider ratings; unrated stay blank`);
+   check(ratingOK(playerRows)&&ph.includes('<th class="team">Player</th><th title="FotMob match rating, 0–10">RTG</th><th>MIN</th>'),`Match RTG ${d.fixture.id}:${rated} rated players show exact 0–10 provider ratings; unrated stay blank`);
    if(rated){const brokenRatings=playerRows.map(m=>[...m]),at=brokenRatings.findIndex(m=>/data-match-player-rating="[^"]+"/.test(m[2]));brokenRatings[at][2]=brokenRatings[at][2].replace(/(data-match-player-rating=")([^"]+)"/,(_,a,b)=>a+(+b+.5)+'"');check(!ratingOK(brokenRatings),'Match RTG fault:1 shifted rating rejected');}
    const stats=X.centreStatsHtml(d),lead=v=>Array.isArray(v)?v[0]:v;
    if(Array.isArray(f.team_stats)){
