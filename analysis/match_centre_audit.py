@@ -100,6 +100,17 @@ def audit(master=None,cache=None):
             if rating is not None:
                 counts['player_ratings']+=1
                 if player.get('rating')!=rating or not 0<=rating<=10:problems.append(mid+':player rating '+player['id'])
+        raw_lineup=((raw.get('content') or {}).get('lineup')) or {}
+        for lside in ['home','away']:
+            for starter in (raw_lineup.get(lside+'Team') or {}).get('starters') or []:
+                layout=starter.get('horizontalLayout') or {};pid=str(starter.get('id'))
+                if pid in ('0','None'):counts['placeholder_starters']+=1;continue
+                if isinstance(layout.get('x'),(int,float)) and isinstance(layout.get('y'),(int,float)):
+                    counts['lineup_slots']+=1;got=next((q for q in result['players'] if q['id']==pid and q['side']==lside),None)
+                    if not got or got.get('at')!=[round(layout['x'],3),round(layout['y'],3)] or got.get('slot')!=starter.get('positionId') or not got.get('starter'):problems.append(mid+':lineup slot '+pid)
+                else:
+                    got=next((q for q in result['players'] if q['id']==pid and q['side']==lside),None)
+                    if got and 'at' in got:problems.append(mid+':invented lineup place '+pid)
         raw_by_id={}
         for event in raw_events:
             eid=event.get('eventId')

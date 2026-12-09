@@ -597,6 +597,7 @@ export function routeHash(state) {
     if(state.PLAYER_DISCOVERY_MIN!=null&&state.PLAYER_DISCOVERY_MIN!==180)h.set('pfloor',state.PLAYER_DISCOVERY_MIN);
     if(state.PLAYER_OVERVIEW_SORT&&state.PLAYER_OVERVIEW_SORT!=='goals')h.set('psort',state.PLAYER_OVERVIEW_SORT);
     if(state.PLAYER_QUERY)h.set('pquery',state.PLAYER_QUERY);
+    if(state.PLAYER_POSITION&&state.PLAYER_POSITION!=='all')h.set('ppos',state.PLAYER_POSITION);
     if(state.PLAYER_SQUAD_TEAM)h.set('squad',state.PLAYER_SQUAD_TEAM);
     if(state.PLAYER_SQUAD_METRIC&&state.PLAYER_SQUAD_METRIC!=='xa')h.set('smetric',state.PLAYER_SQUAD_METRIC);
   }
@@ -772,15 +773,16 @@ export function contributionRate(parts,metric){
  const value=contributionEvidence(parts,metric),minutes=contributionEvidence(parts,'minutes');
  return {value:value.complete&&minutes.complete&&minutes.total>0?90*value.total/minutes.total:null,numerator:value.total,minutes:minutes.total,appearances:value.appearances};
 }
-export function creatorDiscovery(result,players,{competition='all',team='all',metric='xa',unit='total',minimum=180,query='',limit=50}={}){
+export function creatorDiscovery(result,players,{competition='all',team='all',metric='xa',unit='total',minimum=180,query='',limit=50,position='all',positions=null}={}){
  const index=playerEvidenceIndex(result,players),valid=SCOUT_METRICS.some(([key])=>key===metric);if(!index.available||!valid)return {available:index.available,rows:[],total:0,eligible:0,unknown:0,belowFloor:0,omitted:0};
- const q=searchText(query).trim(),source=index.entities.flatMap(entity=>{
+ const q=searchText(query).trim(),filter=positionFilterOf(positions,position);let unplaced=0;const source=index.entities.flatMap(entity=>{
   const parts=playerEvidenceParts(entity,{competition,team});if(!parts.length||q&&!searchText([entity.name,...entity.aliases,...parts.map(p=>p.team||'')].join(' ')).includes(q))return [];
+  if(filter&&!filter.keep(entity.id)){if(!filter.known(entity.id))unplaced++;return [];}
   const evidence=contributionEvidence(parts,metric),minutes=contributionEvidence(parts,'minutes'),rate=contributionRate(parts,metric);
   return [{id:entity.id,name:entity.name,teams:[...new Set(parts.map(p=>p.team).filter(Boolean))],parts,evidence,minutes,rate,value:unit==='rate'?rate.value:evidence.total}];
  });
  const known=source.filter(r=>finite(r.value)),eligible=known.filter(r=>minimum===0||finite(r.minutes.total)&&r.minutes.total>=minimum).sort((a,b)=>b.value-a.value||(b.minutes.total??-1)-(a.minutes.total??-1)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
- return {available:true,rows:eligible.slice(0,limit),total:source.length,eligible:eligible.length,unknown:source.length-known.length,belowFloor:known.length-eligible.length,omitted:Math.max(0,eligible.length-limit)};
+ return {available:true,rows:eligible.slice(0,limit),total:source.length,eligible:eligible.length,unknown:source.length-known.length,belowFloor:known.length-eligible.length,omitted:Math.max(0,eligible.length-limit),filtered:Boolean(filter),unplaced};
 }
 export function playerProfileEvidence(result,players,id,options={}){
  const index=playerEvidenceIndex(result,players),entity=index.byId.get(id),parts=playerEvidenceParts(entity,options);
@@ -797,17 +799,18 @@ export function squadContributionEvidence(result,players,team,{competition='all'
 
 // Overview keeps every scoped player; an unavailable statistic never removes their row.
 export const OVERVIEW_METRICS=[['goals','Goals'],['xg','xG'],['assists','Assists'],['xa','xA'],['ga','G/A'],['xga','xG/A']];
-export function playerOverview(result,players,{competition='all',team='all',sort='goals',query='',limit=50}={}){
- const index=playerEvidenceIndex(result,players),q=searchText(query).trim(),metric=OVERVIEW_METRICS.some(([k])=>k===sort)||sort==='minutes'?sort:'goals';
+export function playerOverview(result,players,{competition='all',team='all',sort='goals',query='',limit=50,position='all',positions=null}={}){
+ const index=playerEvidenceIndex(result,players),q=searchText(query).trim(),metric=OVERVIEW_METRICS.some(([k])=>k===sort)||sort==='minutes'?sort:'goals',filter=positionFilterOf(positions,position);let unplaced=0;
  const rows=index.entities.flatMap(e=>{
   const parts=playerEvidenceParts(e,{competition,team});
   if(!parts.length||q&&!searchText([e.name,...e.aliases,...parts.map(p=>p.team||'')].join(' ')).includes(q))return [];
+  if(filter&&!filter.keep(e.id)){if(!filter.known(e.id))unplaced++;return [];}
   const metrics=Object.fromEntries(['minutes','goals','xg','assists','xa'].map(k=>[k,contributionEvidence(parts,k).total]));
   metrics.ga=finite(metrics.goals)&&finite(metrics.assists)?metrics.goals+metrics.assists:null;
   metrics.xga=finite(metrics.xg)&&finite(metrics.xa)?metrics.xg+metrics.xa:null;
   return [{id:e.id,name:e.name,teams:[...new Set(parts.map(p=>p.team).filter(Boolean))],parts,metrics,appearances:contributionEvidence(parts,'minutes').appearances}];
  }).sort((a,b)=>Number(b.metrics[metric]!=null)-Number(a.metrics[metric]!=null)||(b.metrics[metric]??0)-(a.metrics[metric]??0)||(b.metrics.minutes??-1)-(a.metrics.minutes??-1)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
- return {available:index.available,rows:rows.slice(0,limit),total:rows.length,sort:metric};
+ return {available:index.available,rows:rows.slice(0,limit),total:rows.length,sort:metric,filtered:Boolean(filter),unplaced};
 }
 
 export const COMPARISON_METRICS=[...OVERVIEW_METRICS,['shots','Shots'],['chances_created','Chances created']];
@@ -994,6 +997,16 @@ export function positionLookup(ledger,asOf){
 export const positionOfPlayerId=(lookup,id)=>lookup?lookup(String(id).replace(/^player:fotmob:/,''))?.code??null:null;
 export const roleOfPlayerId=(lookup,id)=>lookup?lookup(String(id).replace(/^player:fotmob:/,''))?.role??null:null;
 export const positionTitle=(code,role)=>code?POSITION_NAMES[code]+(role&&role!==code?' · '+ROLE_NAMES[role].toLowerCase():''):'';
+// The Players-tab filter: a position group (GK, DF, MF, FW) or an inferred role (CB, FB, DM, CM, AM, W, ST). `known` separates a player
+// with no listing yet from one with a different position, so the page can say how many it left out.
+const upperFirst=s=>s.charAt(0).toUpperCase()+s.slice(1);
+export const POSITION_FILTER_CHOICES=[['all','Every position'],...POSITION_CODES.map(c=>[c,upperFirst(POSITION_PLURAL[c])]),...ROLE_CODES.filter(c=>c!=='GK').map(c=>[c,'Role · '+ROLE_PLURAL[c]])];
+export function positionFilterOf(positions,choice){
+ if(!positions||!choice||choice==='all')return null;
+ if(POSITION_CODES.includes(choice))return {keep:id=>positionOfPlayerId(positions,id)===choice,known:id=>positionOfPlayerId(positions,id)!=null};
+ if(ROLE_CODES.includes(choice))return {keep:id=>roleOfPlayerId(positions,id)===choice,known:id=>roleOfPlayerId(positions,id)!=null};
+ return null;
+}
 
 const playerProfileCohorts=new WeakMap();
 const isKeeperParts=parts=>contributionEvidence(parts,'saves').known>0;

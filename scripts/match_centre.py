@@ -209,6 +209,11 @@ def normalise(fixture, detail):
                     existing = {'id': str(p.get('id') or ''), 'name': p.get('name') or '', 'side': side,
                                 'minutes': None, 'xg': None, 'assists': None, 'xa': None, 'shots': None, 'goals': None, 'rating': None};players.append(existing)
                 existing['starter'] = group == 'starters'
+                layout = p.get('horizontalLayout') if group == 'starters' and existing['id'] not in ('', '0') else None
+                if isinstance(layout, dict) and all(isinstance(layout.get(k), (int, float)) and not isinstance(layout.get(k), bool) and 0 <= layout[k] <= 1 for k in ('x', 'y')):
+                    # The starter's formation slot and place on the pitch from their own team's view (x: own goal 0 to opposing goal 1; y: their left 0 to right 1)
+                    existing['slot'] = p.get('positionId') if isinstance(p.get('positionId'), int) else None
+                    existing['at'] = [round(layout['x'], 3), round(layout['y'], 3)]
                 if existing.get('rating') is None:
                     existing['rating'] = number((p.get('performance') or {}).get('rating'))
     status = (detail.get('header') or {}).get('status') or {};pens = (status.get('reason') or {}).get('penalties')

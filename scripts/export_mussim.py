@@ -226,7 +226,7 @@ def optional_record(key, value):
 
 # Bump when what an export derives from the same stored files changes (a new field in a record): every
 # date is then recomputed once by the next export, so older games gain it without a manual flag.
-CONTENT_REVISION = 'positions-profile-stats-2026-12-09'
+CONTENT_REVISION = 'positions-profile-stats-lineups-2026-12-09'
 
 
 def signature(record):

@@ -88,7 +88,7 @@ await import("data:text/javascript;base64," + Buffer.from(js +
   " get STUDIO_STATE(){return STUDIO_STATE;}, get MATCH_FOCUS(){return MATCH_FOCUS;}, set MATCH_FOCUS(v){MATCH_FOCUS=v;}, get KEYBOARD_MODE(){return KEYBOARD_MODE;}, set KEYBOARD_MODE(v){KEYBOARD_MODE=v;}," +
   " get LAST_FOCUS(){return LAST_FOCUS;}, set LAST_FOCUS(v){LAST_FOCUS=v;}, get REQUESTED_FOCUS(){return REQUESTED_FOCUS;}, set REQUESTED_FOCUS(v){REQUESTED_FOCUS=v;}," +
   " get TEAM_OPENER(){return TEAM_OPENER;}, set TEAM_OPENER(v){TEAM_OPENER=v;}, get MATCH_OPENER(){return MATCH_OPENER;}, set MATCH_OPENER(v){MATCH_OPENER=v;}," +
-  " moversHtml, drawMovers, fillMovers, moveCell, modelName, moversData, chooseMover, MOVERS_CATEGORIES, MOVERS_LIMIT, clubProfileHtml, percentileBarsHtml, percentileRowHtml, uefaSeedBandsHtml, overviewRows, centreForecastHtml, centreStatsHtml, centreFvaHtml, positionsLookup, posBadge, set POSITIONS(v){POSITIONS=v;POSITION_LOOKUP=null;POSITION_LOOKUP_FOR='';}, playerPercentilePanelHtml, playerSimilarPanelHtml, set PLAYER_PERCENTILE_COMP(v){PLAYER_PERCENTILE_COMP=v;}," +
+  " moversHtml, drawMovers, fillMovers, moveCell, modelName, moversData, chooseMover, MOVERS_CATEGORIES, MOVERS_LIMIT, clubProfileHtml, percentileBarsHtml, percentileRowHtml, uefaSeedBandsHtml, overviewRows, centreForecastHtml, centreStatsHtml, centreFvaHtml, positionsLookup, posBadge, set POSITIONS(v){POSITIONS=v;POSITION_LOOKUP=null;POSITION_LOOKUP_FOR='';}, playerPercentilePanelHtml, playerSimilarPanelHtml, set PLAYER_PERCENTILE_COMP(v){PLAYER_PERCENTILE_COMP=v;}, playerDiscoveryHtml, set PLAYER_POSITION(v){PLAYER_POSITION=v;}," +
   " get MOVERSEL(){return MOVERSEL;}, set MOVERSEL(v){MOVERSEL=v;}, applyHash, writeHash, get DRAW_MOVERS(){return drawMovers;}, set DRAW_MOVERS(v){drawMovers=v;}," +
   " lineChart, LC," +
   " teamPageHtml, teamFixtures, teamHistoryData, teamHistoryCharts, teamRunIn, teamFormData, teamNextStakes, fixtureRow, vizRI, runInCell," +
@@ -3311,6 +3311,20 @@ if(centrePath&&centrePath!=='-'){
   const playerRows=[...ph.matchAll(/<tr data-match-player="([^"]*)">([\s\S]*?)<\/tr>/g)];
   const valuesOK=rows=>rows.length===f.players.length&&rows.every(m=>{const p=f.players.find(p=>Workspace.esc(p.id)===m[1]),cells=[...m[2].matchAll(/data-match-player-stat="([^"]+)" data-value="([^"]*)"/g)];return p&&cells.length===6&&cells.every(c=>(c[2]===''?null:+c[2])===(p[c[1]]??null));});
   check(valuesOK(playerRows)&&ph.includes('<th>MIN</th><th>Goals</th><th>xG</th><th>Assists</th><th>xA</th><th>Shots</th>'),`Match player columns:${playerRows.length} rows preserve six exact metrics in requested order`);
+  {// Formation pitch: one dot per starter that has a place, at exactly the listed place (x depth over 105, y over 68), none invented.
+   const withPlace=side=>f.players.filter(p=>p.side===side&&p.starter&&Array.isArray(p.at)),html=MatchCentre.formationHtml(d,{});
+   for(const side of ['home','away']){
+    const mine=withPlace(side),board=(html.match(new RegExp(`<figure class="fpitch" data-formation-side="${side}">([\\s\\S]*?)</figure>`))||[])[1]||'';
+    const dots=[...board.matchAll(/<g data-pitch-player="([^"]*)" data-slot="([^"]*)">[\s\S]*?<circle class="fp-dot" cx="([\d.]+)" cy="([\d.]+)"/g)];
+    if(mine.length<7){check(board==='','Formation pitch '+d.fixture.id+'/'+side+': fewer than seven placed starters draws no pitch');continue;}
+    const exact=dots.length===mine.length&&mine.every(p=>{const m=dots.find(x=>x[1]===Workspace.esc(p.id));return m&&Math.abs(+m[3]-p.at[0]*105)<.006&&Math.abs(+m[4]-p.at[1]*68)<.006&&m[2]===String(p.slot??'');});
+    check(exact&&board.includes('rating')===(mine.some(p=>Number.isFinite(p.rating))),`Formation pitch ${d.fixture.id}/${side}:${dots.length} starters sit at their listed places`);
+    const goals=(board.match(/class="fp-goal"/g)||[]).length;check(goals===mine.filter(p=>p.goals>0).length,`Formation pitch ${d.fixture.id}/${side}:goal markers equal scorers among the starters`);
+    if(side==='home'){const moved=JSON.parse(JSON.stringify(d));const q=moved.facts.players.find(p=>p.side==='home'&&p.starter&&Array.isArray(p.at));q.at=[1-q.at[0],q.at[1]];
+     const mh=MatchCentre.formationHtml(moved,{}),m2=[...mh.matchAll(/<g data-pitch-player="([^"]*)" data-slot="[^"]*">[\s\S]*?cx="([\d.]+)"/g)].find(x=>x[1]===Workspace.esc(q.id));
+     const orig=dots.find(x=>x[1]===Workspace.esc(q.id));check(m2&&orig&&Math.abs(+m2[2]-+orig[3])>.01||Math.abs(q.at[0]-.5)<1e-9,'Formation pitch fault:1 starter mirrored along the pitch moves its dot, so the exact-place comparison would fail');}
+   }
+  }
   const brokenPlayers=playerRows.map(m=>[...m]);brokenPlayers[0][2]=brokenPlayers[0][2].replace(/(data-match-player-stat="xa" data-value=")[^"]*"/,'$1999"');
   check(!valuesOK(brokenPlayers),'Match xA fault:1 shifted value rejected');
   {
@@ -3605,6 +3619,31 @@ if(centrePath&&centrePath!=='-'){
   }
   X.PLAYER_PERCENTILE_COMP=null;
   check(groups.size>=4&&ranked>=8&&controls>=1&&!off.length,`Player percentile cohorts by position: ${ranked} statistics over ${groups.size} position groups equal independent same-position cohorts`,off.slice(0,3).join('; '));
+  {// Players filter: Overview and Creators keep exactly the players whose reference position (or role) equals the choice, in the
+   // unfiltered order; players with no listing are counted as left out, never shown under another group.
+   const pidOf=id=>id.replace(/^player:fotmob:/,''),refPos=pid=>fixture.expected[asOf][pid]?.[0]??null,refRole=pid=>refPos(pid)===null?null:fixture.expected_roles[asOf]?.[pid]?.[0]??null;
+   const lookup=Workspace.positionLookup(ledger,asOf),everyone=Workspace.playerOverview(RESULT,PLAYERS,{limit:Infinity}).rows.map(r=>r.id);
+   const allCreators=Workspace.creatorDiscovery(RESULT,PLAYERS,{minimum:0,limit:Infinity,metric:'xa'}).rows.map(r=>r.id);
+   const off=[];let choices=0,rowsSeen=0,creatorsSeen=0;
+   for(const [choice] of Workspace.POSITION_FILTER_CHOICES){
+    if(choice==='all')continue;
+    const ref=Workspace.POSITION_CODES.includes(choice)?refPos:refRole,want=everyone.filter(id=>ref(pidOf(id))===choice),unplaced=everyone.filter(id=>ref(pidOf(id))===null).length;
+    const got=Workspace.playerOverview(RESULT,PLAYERS,{limit:Infinity,position:choice,positions:lookup});
+    if(got.total!==want.length||got.unplaced!==unplaced||got.rows.some(r=>ref(pidOf(r.id))!==choice))off.push(`${choice}: ${got.total}/${got.unplaced} v ${want.length}/${unplaced}`);
+    X.PLAYER_POSITION=choice;
+    const html=X.playerOverviewHtml(),rows=[...html.matchAll(/data-overview-player="([^"]+)"/g)].map(m=>m[1]);
+    if(!html.includes(`data-overview-count="${want.length}"`)||rows.length!==Math.min(50,want.length)||rows.some(id=>ref(pidOf(id))!==choice)||!html.includes(`<option value="${choice}" selected>`))off.push(`${choice}: page shows ${rows.length} rows, count ${html.match(/data-overview-count="(\d+)"/)?.[1]}`);
+    const creators=Workspace.creatorDiscovery(RESULT,PLAYERS,{minimum:0,limit:Infinity,metric:'xa',position:choice,positions:lookup}).rows.map(r=>r.id),wantCreators=allCreators.filter(id=>ref(pidOf(id))===choice);
+    if(JSON.stringify(creators)!==JSON.stringify(wantCreators))off.push(`${choice}: creators ${creators.length} v ${wantCreators.length}`);
+    choices++;rowsSeen+=rows.length;creatorsSeen+=creators.length;
+   }
+   X.PLAYER_POSITION='DF';const dfPage=X.playerOverviewHtml(),dfCreators=X.playerDiscoveryHtml();X.PLAYER_POSITION='all';
+   check(choices===Workspace.POSITION_FILTER_CHOICES.length-1&&rowsSeen>0&&creatorsSeen>0&&!off.length&&/data-creator-position="DF"/.test(dfCreators)&&/with no listed position left out|data-overview-count/.test(dfPage),`Players filter: ${choices} position and role choices keep exactly the reference players on Overview (${rowsSeen} rows) and Creators (${creatorsSeen} rows)`,off.slice(0,3).join('; '));
+   const mover=everyone.find(id=>refPos(pidOf(id))==='DF'),bent=pid=>pid===pidOf(mover)?{code:'FW',role:'ST',starts:1,listings:1}:lookup(pid);
+   check(Workspace.playerOverview(RESULT,PLAYERS,{limit:Infinity,position:'DF',positions:bent}).total!==Workspace.playerOverview(RESULT,PLAYERS,{limit:Infinity,position:'DF',positions:lookup}).total,'Players filter fault:1 defender reassigned to forward changes the defender list, so the comparison would fail');
+   X.POSITIONS=null;X.PLAYER_POSITION='GK';const unfiltered=X.playerOverviewHtml();X.PLAYER_POSITION='all';X.POSITIONS=ledger;
+   check(unfiltered.includes(`data-overview-count="${everyone.length}"`)&&!/id="player-position"/.test(unfiltered),'Players filter: without a positions record nobody is hidden and the control is not offered');
+  }
   const badge=X.posBadge('player:fotmob:'+Object.keys(fixture.expected[asOf])[0]);
   check(badge.includes('class="pos"')&&badge.includes('title="')&&X.posBadge('player:fotmob:0')==='','Position badges: known players show their code with the full name on hover; unknown players show nothing');
   X.POSITIONS=null;
