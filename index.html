@@ -499,6 +499,9 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
   .hda i{display:block;height:100%}.hda i.h{background:var(--accent)}.hda i.d{background:var(--line)}.hda i.a{background:var(--mid)}
   .hda i.on{box-shadow:inset 0 0 0 2px var(--ink)}
   abbr.pos{display:inline-block;margin-left:6px;padding:0 5px;border:1px solid var(--line);border-radius:8px;font-size:10px;font-weight:700;letter-spacing:.04em;line-height:15px;color:var(--dim);text-decoration:none;vertical-align:middle;cursor:default}
+  /* A player cell wraps, so the position badge and the starter/bench note never fall into the ellipsis (phones cap sticky cells at 112px). */
+  td.team:has(abbr.pos){white-space:normal;overflow:visible;text-overflow:clip;max-width:280px}
+  @media (max-width:640px){td.team:has(abbr.pos){width:144px;min-width:144px;max-width:144px!important}.centre-player-grid td.team small.note{display:block}.centre-player-grid td.team small.note .sep{display:none}}
   .vs-bar.empty{opacity:.5}.stat-note{margin:2px 0 0}.rtg{display:inline-block;min-width:34px;text-align:center;font-size:12px;font-weight:700;border-radius:11px;padding:2px 6px;background:var(--rc,var(--panel2));color:var(--on-accent);font-variant-numeric:tabular-nums}
   .hda-key{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
   .pbar-pair{display:grid;grid-template-columns:44px 36px minmax(60px,1fr) 36px 44px;grid-template-areas:"name name name name name" "hv hp bar ap av";gap:3px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
