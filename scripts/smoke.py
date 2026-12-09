@@ -2940,7 +2940,7 @@ def main() -> int:
             from scripts.match_centre import MatchCentre
             centre = MatchCentre(live0);day=payload['source']['date'];agenda=centre.agenda(day)
             selected=[]
-            for mid in ['5840306','5840303','5750700']:
+            for mid in ['5840306','5840303','5750700','5795522']:
                 item=next((f for f in agenda['fixtures'] if f.get('match_id')==mid),None)
                 if item:selected.append(item)
             preview=next((f for f in agenda['fixtures'] if not f.get('result') and f.get('ladder') and f['kickoff'][:10]>payload['as_of']),None)

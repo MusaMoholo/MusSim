@@ -5,6 +5,7 @@ import gzip
 import hashlib
 import json
 import math
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -73,6 +74,38 @@ def identity(raw, kind):
     if explicit not in (None, '', 0):
         return f'{kind}:{explicit}'
     return kind + ':' + str(raw.get('reactKey') or hashlib.sha256(json.dumps(raw, sort_keys=True).encode()).hexdigest()[:24])
+
+
+def stat_value(raw):
+    """One provider team-stat cell: a number, a [count, percent] pair for "201 (72%)", or None."""
+    def plain(text):
+        value = None if isinstance(text, bool) else number(text)
+        return int(value) if value is not None and value.is_integer() else value
+    found = re.fullmatch(r'\s*(-?\d+(?:\.\d+)?)\s*\((\d+(?:\.\d+)?)%\)\s*', raw) if isinstance(raw, str) else None
+    return [plain(found.group(1)), plain(found.group(2))] if found else plain(raw)
+
+
+def team_stats(content):
+    """Provider full-match team statistics, groups and order as published. Unknown stays None; None when absent."""
+    periods = (content.get('stats') or {}).get('Periods')
+    rows = ((periods or {}).get('All') or {}).get('stats') if isinstance(periods, dict) else None
+    if not isinstance(rows, list):
+        return None
+    groups = []
+    for group in rows:
+        if not isinstance(group, dict) or not isinstance(group.get('stats'), list):
+            continue
+        entries = []
+        for row in group['stats']:
+            if not isinstance(row, dict) or row.get('type') == 'title':
+                continue
+            pair = row.get('stats')
+            if not isinstance(pair, list) or len(pair) != 2 or not row.get('key') or not row.get('title'):
+                continue
+            entries.append([str(row['key']), str(row['title']), stat_value(pair[0]), stat_value(pair[1]), row.get('format')])
+        if entries:
+            groups.append({'key': str(group.get('key') or ''), 'title': str(group.get('title') or ''), 'rows': entries})
+    return groups or None
 
 
 def normalise(fixture, detail):
@@ -153,7 +186,7 @@ def normalise(fixture, detail):
                     values[stat.get('key')] = number((stat.get('stat') or {}).get('value'))
         players.append({'id': str(pid), 'name': row.get('name') or '', 'side': side,
                         'goals': sum(sh['goal'] and not sh['own_goal'] and sh['player_id'] == str(pid) for sh in shots) if raw_shots else values.get('goals'),
-                        **{key: values.get(source) for key, source in [('minutes', 'minutes_played'), ('xg', 'expected_goals'), ('assists', 'assists'), ('xa', 'expected_assists'), ('shots', 'total_shots')]}})
+                        **{key: values.get(source) for key, source in [('minutes', 'minutes_played'), ('xg', 'expected_goals'), ('assists', 'assists'), ('xa', 'expected_assists'), ('shots', 'total_shots'), ('rating', 'rating_title')]}})
     lineup = content.get('lineup') or {}
     formations = {}
     for side in ['home', 'away']:
@@ -163,8 +196,10 @@ def normalise(fixture, detail):
                 existing = next((r for r in players if r['id'] == str(p.get('id'))), None)
                 if existing is None:
                     existing = {'id': str(p.get('id') or ''), 'name': p.get('name') or '', 'side': side,
-                                'minutes': None, 'xg': None, 'assists': None, 'xa': None, 'shots': None, 'goals': None};players.append(existing)
+                                'minutes': None, 'xg': None, 'assists': None, 'xa': None, 'shots': None, 'goals': None, 'rating': None};players.append(existing)
                 existing['starter'] = group == 'starters'
+                if existing.get('rating') is None:
+                    existing['rating'] = number((p.get('performance') or {}).get('rating'))
     status = (detail.get('header') or {}).get('status') or {};pens = (status.get('reason') or {}).get('penalties')
     provider_kickoff = general.get('matchTimeUTCDate') or status.get('utcTime')
     return {'events': events, 'shots': shots, 'shootout_excluded': shootout, 'players': players,
@@ -172,7 +207,7 @@ def normalise(fixture, detail):
             'coverage': {**counts, 'timeline': isinstance(raw_events, list), 'shotmap': isinstance(raw_shots, list) and bool(raw_shots),
                          'lineup': bool(lineup), 'players': bool(players), 'goals_reconcile': goal_ok,
                          'shot_goals_reconcile': [shot_goals['home'], shot_goals['away']] == fixture.get('result') if raw_shots else None},
-            'summary': summaries, 'issues': issues, 'provider_kickoff': provider_kickoff,
+            'summary': summaries, 'team_stats': team_stats(content), 'issues': issues, 'provider_kickoff': provider_kickoff,
             'revised_source_notice': 'Retained finished-match response; original retrieval time/revisions unavailable.'}
 
 

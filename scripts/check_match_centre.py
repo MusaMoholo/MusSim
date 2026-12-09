@@ -26,6 +26,7 @@ def run():
     assert not source['errors'], source['errors'][:10]
     counts = source['counts']
     assert counts['matches'] > 0 and counts['own_goals'] > 0 and counts['shootout_shots_excluded'] > 0 and counts['known_player_xa'] > 0 and counts['named_goal_assists'] > 0
+    assert counts['team_stat_matches'] > 0 and counts['shot_partitions'] > 0 and counts['possession_pairs'] > 0 and counts['pass_accuracy_cells'] > 0 and counts['player_ratings'] > 0
     assert counts['goal_score_disagreements'] == counts['shot_goal_score_disagreements'] == 0
     print('source reconciliation:', json.dumps(counts, sort_keys=True))
     assert clock({'time':45,'overloadTime':10})['order'] < clock({'time':46})['order']
@@ -56,6 +57,12 @@ def run():
                 result['events'].append({'id':'event:injected-future','type':'Goal','side':'home','order':150000})
             elif kind == 'xa':
                 result['players'][0]['xa'] = 999
+            elif kind == 'stat':
+                row = next((r for g in result['team_stats'] or [] for r in g['rows'] if r[0] == 'total_shots'), None)
+                if row:row[2] = row[2] + 1
+            elif kind == 'rating':
+                rated = next((p for p in result['players'] if p.get('rating') is not None), None)
+                if rated:rated['rating'] = round(rated['rating'] + 0.5, 2)
             elif kind == 'assist':
                 goal = next((e for e in result['events'] if e.get('assist')), None)
                 if goal:goal['assist'] = {'id':'wrong', 'name':'Wrong assister'}
@@ -67,7 +74,7 @@ def run():
         return mutate
     import analysis.match_centre_audit as audit_module
     original = audit_module.normalise
-    for kind in ['future','shootout','xa','assist']:
+    for kind in ['future','shootout','xa','assist','stat','rating']:
         try:
             audit_module.normalise = damaged(kind)
             rejected = audit_module.audit()['errors']

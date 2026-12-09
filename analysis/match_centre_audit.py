@@ -60,6 +60,46 @@ def audit(master=None,cache=None):
             expected=values.get('expected_assists')
             if player.get('xa')!=expected:problems.append(mid+':player xA '+player['id'])
             counts['player_xa_cells']+=1;counts['known_player_xa']+=expected is not None
+        # Team statistics: every provider row and cell is accounted for, then the provider's own identities are re-checked.
+        raw_groups=((((raw.get('content') or {}).get('stats') or {}).get('Periods') or {}).get('All') or {}).get('stats') or []
+        expected_rows=[(g.get('title'),r['key'],r['stats']) for g in raw_groups if isinstance(g.get('stats'),list) for r in g['stats'] if r.get('type')!='title' and isinstance(r.get('stats'),list) and len(r['stats'])==2]
+        got_rows=[(g['title'],r[0],[r[2],r[3]]) for g in (result['team_stats'] or []) for r in g['rows']]
+        if len(expected_rows)!=len(got_rows):problems.append(mid+':team stat rows')
+        for (title,key,cells),(gtitle,gkey,values) in zip(expected_rows,got_rows):
+            if (title,key)!=(gtitle,gkey):problems.append(mid+':team stat order '+str(key));continue
+            for cell,value in zip(cells,values):
+                counts['team_stat_cells']+=1
+                lead=value[0] if isinstance(value,list) else value
+                want=None if cell is None else float(str(cell).split(' ')[0])
+                if (lead is None)!=(want is None) or want is not None and abs(lead-want)>1e-9:problems.append(mid+':team stat cell '+str(key))
+                if isinstance(value,list) and not str(cell).endswith('%)'):problems.append(mid+':team stat percentage '+str(key))
+        if result['team_stats']:
+            table={r[0]:r for g in result['team_stats'] for r in g['rows']}
+            counts['team_stat_matches']+=1
+            if 'BallPossesion' in table:
+                counts['possession_pairs']+=1
+                if table['BallPossesion'][2]+table['BallPossesion'][3]!=100:problems.append(mid+':possession total')
+            keys=['ShotsOnTarget','ShotsOffTarget','blocked_shots','total_shots']
+            if all(k in table and all(isinstance(table[k][i],(int,float)) for i in (2,3)) for k in keys):
+                for i in (2,3):
+                    counts['shot_partitions']+=1
+                    if sum(table[k][i] for k in keys[:3])!=table['total_shots'][i]:problems.append(mid+':shot partition')
+            if 'accurate_passes' in table and 'passes' in table:
+                for i in (2,3):
+                    accurate,passes=table['accurate_passes'][i],table['passes'][i]
+                    if isinstance(accurate,list) and passes:
+                        counts['pass_accuracy_cells']+=1
+                        if abs(100*accurate[0]/passes-accurate[1])>1:problems.append(mid+':pass accuracy')
+        elif expected_rows:problems.append(mid+':team stats dropped')
+        for player in result['players']:
+            source=raw_stats.get(player['id']) or {};rating=None
+            for group in source.get('stats') or []:
+                entries=group.get('stats') or {}
+                for stat in entries.values() if isinstance(entries,dict) else entries:
+                    if isinstance(stat,dict) and stat.get('key')=='rating_title':rating=(stat.get('stat') or {}).get('value')
+            if rating is not None:
+                counts['player_ratings']+=1
+                if player.get('rating')!=rating or not 0<=rating<=10:problems.append(mid+':player rating '+player['id'])
         raw_by_id={}
         for event in raw_events:
             eid=event.get('eventId')

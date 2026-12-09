@@ -88,7 +88,7 @@ await import("data:text/javascript;base64," + Buffer.from(js +
   " get STUDIO_STATE(){return STUDIO_STATE;}, get MATCH_FOCUS(){return MATCH_FOCUS;}, set MATCH_FOCUS(v){MATCH_FOCUS=v;}, get KEYBOARD_MODE(){return KEYBOARD_MODE;}, set KEYBOARD_MODE(v){KEYBOARD_MODE=v;}," +
   " get LAST_FOCUS(){return LAST_FOCUS;}, set LAST_FOCUS(v){LAST_FOCUS=v;}, get REQUESTED_FOCUS(){return REQUESTED_FOCUS;}, set REQUESTED_FOCUS(v){REQUESTED_FOCUS=v;}," +
   " get TEAM_OPENER(){return TEAM_OPENER;}, set TEAM_OPENER(v){TEAM_OPENER=v;}, get MATCH_OPENER(){return MATCH_OPENER;}, set MATCH_OPENER(v){MATCH_OPENER=v;}," +
-  " moversHtml, drawMovers, fillMovers, moveCell, modelName, moversData, chooseMover, MOVERS_CATEGORIES, MOVERS_LIMIT, clubProfileHtml, percentileBarsHtml, percentileRowHtml, uefaSeedBandsHtml, overviewRows, centreForecastHtml, playerPercentilePanelHtml, set PLAYER_PERCENTILE_COMP(v){PLAYER_PERCENTILE_COMP=v;}," +
+  " moversHtml, drawMovers, fillMovers, moveCell, modelName, moversData, chooseMover, MOVERS_CATEGORIES, MOVERS_LIMIT, clubProfileHtml, percentileBarsHtml, percentileRowHtml, uefaSeedBandsHtml, overviewRows, centreForecastHtml, centreStatsHtml, centreFvaHtml, playerPercentilePanelHtml, set PLAYER_PERCENTILE_COMP(v){PLAYER_PERCENTILE_COMP=v;}," +
   " get MOVERSEL(){return MOVERSEL;}, set MOVERSEL(v){MOVERSEL=v;}, applyHash, writeHash, get DRAW_MOVERS(){return drawMovers;}, set DRAW_MOVERS(v){drawMovers=v;}," +
   " lineChart, LC," +
   " teamPageHtml, teamFixtures, teamHistoryData, teamHistoryCharts, teamRunIn, teamFormData, teamNextStakes, fixtureRow, vizRI, runInCell," +
@@ -3296,7 +3296,7 @@ if(centrePath&&centrePath!=='-'){
   const broken=plotted.map(m=>[...m]);broken[0][2]=String(+broken[0][2]+1);
   check(!coordinatesOK(broken),`Match Centre orientation ${d.fixture.id}:1 deliberate wrong-y marker rejected`);
   const timeline=MatchCentre.timelineHtml(d,frames.length-1,['red','blue']);
-  check(timeline.indexOf('data-match-replay=')<timeline.indexOf('id="centre-players"')&&timeline.includes('Full-match stats')&&!MatchCentre.SECTIONS.some(([id])=>id==='players'),`Match Centre layout ${d.fixture.id}:${f.players.length} players below Timeline;4 sections`);
+  check(timeline.indexOf('data-match-replay=')<timeline.indexOf('id="centre-players"')&&timeline.includes('Full-match stats')&&!MatchCentre.SECTIONS.some(([id])=>id==='players'),`Match Centre layout ${d.fixture.id}:${f.players.length} players below Timeline;5 sections`);
   const header=MatchCentre.headerHtml({...d,facts:{...f,provider_kickoff:'2026-10-21T20:00:00Z'}},'timeline');
   check(header.includes(Workspace.kickoffLabel(d.fixture.kickoff,d.fixture.competition))&&!header.includes('London')&&!header.includes('Kickoff differs'),`Match Centre header ${d.fixture.id}:1 UK-time kickoff without source-disagreement banner`);
   const replay=MatchCentre.replayHtml(d,frames.length-1,['red','blue']),eventIds=[...replay.matchAll(/data-event="([^"]+)"/g)].map(m=>m[1]);
@@ -3313,6 +3313,40 @@ if(centrePath&&centrePath!=='-'){
   check(valuesOK(playerRows)&&ph.includes('<th>MIN</th><th>Goals</th><th>xG</th><th>Assists</th><th>xA</th><th>Shots</th>'),`Match player columns:${playerRows.length} rows preserve six exact metrics in requested order`);
   const brokenPlayers=playerRows.map(m=>[...m]);brokenPlayers[0][2]=brokenPlayers[0][2].replace(/(data-match-player-stat="xa" data-value=")[^"]*"/,'$1999"');
   check(!valuesOK(brokenPlayers),'Match xA fault:1 shifted value rejected');
+  {
+   // Resulted game: RTG cells, team statistics and the forecast-versus-actual panel, each recomputed from the stored payload.
+   const ratingOK=rows=>rows.length===f.players.length&&rows.every(m=>{const p=f.players.find(p=>Workspace.esc(p.id)===m[1]),v=m[2].match(/data-match-player-rating="([^"]*)"/)?.[1],text=m[2].match(/class="rtg"[^>]*>([^<]*)</)?.[1];return p&&(v===''?null:+v)===(p.rating??null)&&(p.rating==null?text===undefined:p.rating>=0&&p.rating<=10&&text===p.rating.toFixed(1));});
+   const rated=f.players.filter(p=>p.rating!=null).length;
+   check(ratingOK(playerRows)&&ph.includes('<th title="FotMob match rating, 0–10">RTG</th>'),`Match RTG ${d.fixture.id}:${rated} rated players show exact 0–10 provider ratings; unrated stay blank`);
+   if(rated){const brokenRatings=playerRows.map(m=>[...m]),at=brokenRatings.findIndex(m=>/data-match-player-rating="[^"]+"/.test(m[2]));brokenRatings[at][2]=brokenRatings[at][2].replace(/(data-match-player-rating=")([^"]+)"/,(_,a,b)=>a+(+b+.5)+'"');check(!ratingOK(brokenRatings),'Match RTG fault:1 shifted rating rejected');}
+   const stats=X.centreStatsHtml(d),lead=v=>Array.isArray(v)?v[0]:v;
+   if(Array.isArray(f.team_stats)){
+    const all=f.team_stats.flatMap(g=>g.rows),drawn=[...stats.matchAll(/<div class="vs-row" data-stat-key="([^"]*)" data-home="([^"]*)" data-away="([^"]*)"/g)];
+    const drawnOK=list=>list.length===all.length&&list.every((m,i)=>m[1]===Workspace.esc(all[i][0])&&(m[2]===''?null:+m[2])===(lead(all[i][2])??null)&&(m[3]===''?null:+m[3])===(lead(all[i][3])??null));
+    check(drawn.length>0&&drawnOK(drawn),`Match statistics ${d.fixture.id}:${drawn.length} provider rows drawn in published order with exact home/away values`);
+    const broken=drawn.map(m=>[...m]);broken[0][2]=String(+broken[0][2]+1);check(!drawnOK(broken),`Match statistics ${d.fixture.id}:1 shifted value rejected`);
+    const by=Object.fromEntries(all.map(r=>[r[0],r])),finite=(...k)=>k.every(key=>by[key]&&[2,3].every(i=>Number.isFinite(lead(by[key][i]))));
+    const identities=[];
+    if(finite('BallPossesion'))identities.push(['possession',lead(by.BallPossesion[2])+lead(by.BallPossesion[3])===100]);
+    if(finite('ShotsOnTarget','ShotsOffTarget','blocked_shots','total_shots'))for(const i of [2,3])identities.push(['shots',lead(by.ShotsOnTarget[i])+lead(by.ShotsOffTarget[i])+lead(by.blocked_shots[i])===lead(by.total_shots[i])]);
+    if(finite('accurate_passes','passes'))for(const i of [2,3])if(Array.isArray(by.accurate_passes[i])&&lead(by.passes[i]))identities.push(['passes',Math.abs(100*by.accurate_passes[i][0]/lead(by.passes[i])-by.accurate_passes[i][1])<=1]);
+    check(identities.length>0&&identities.every(([,ok])=>ok),`Match statistics ${d.fixture.id}:${identities.length} provider identities (possession 100, shots partition, pass accuracy) hold`,identities.filter(([,ok])=>!ok).map(([k])=>k).join(','));
+    check(stats.includes('data-stat-group="top_stats"')&&(f.team_stats.length<2||stats.includes('<details class="match-support" data-stat-group=')),`Match statistics ${d.fixture.id}: top group visible, remaining groups collapsible`);
+   } else check(stats.includes(f.team_stats===null?'published no team statistics':'before team statistics were added')&&!stats.includes('data-stat-key='),`Match statistics ${d.fixture.id}: absent statistics are stated, not drawn`);
+   check(X.centreStatsHtml({...d,facts:{...f,team_stats:null}}).includes('published no team statistics')&&(()=>{const old={...f};delete old.team_stats;return X.centreStatsHtml({...d,facts:old}).includes('before team statistics were added');})()&&X.centreStatsHtml({...d,facts:null}).includes('once the result is recorded'),`Match statistics ${d.fixture.id}:3 absence states (published none, older copy, no facts) are worded differently`);
+   const fva=X.centreFvaHtml(d),pre=d.pre_match?.fixture,realised=MatchCentre.realisedForecast(d);
+   if(!pre)check(fva==='',`Forecast versus actual ${d.fixture.id}: no stored pre-match forecast draws nothing`);
+   else{
+    const row=key=>fva.match(new RegExp('<div class="vs-row" data-vs-metric="'+key+'" data-home="([^"]*)" data-away="([^"]*)"'));
+    const exp=row('fva_expected'),goals=row('fva_goals'),xgRow=row('fva_xg'),strip=fva.match(/data-hda="([^"]*)" data-actual="([^"]*)"/);
+    const provider=Array.isArray(f.team_stats)?f.team_stats.flatMap(g=>g.rows).find(r=>r[0]==='expected_goals'):null;
+    const want=d.fixture.outcome&&!['afterextratime','penalties'].includes(d.fixture.outcome)?d.fixture.result:realised?.score||null;
+    const fvaOK=html=>{const g=html.match(/<div class="vs-row" data-vs-metric="fva_goals" data-home="([^"]*)" data-away="([^"]*)"/);return (!pre.ladder||html.includes('data-hda="'+[pre.ladder.h1,pre.ladder.d,pre.ladder.a1].join('|')+'"'))&&(!Number.isFinite(pre.mean_h)||html.includes('data-vs-metric="fva_expected" data-home="'+pre.mean_h+'" data-away="'+pre.mean_a+'"'))&&(want?g&&+g[1]===want[0]&&+g[2]===want[1]:!g);};
+    check(fvaOK(fva)&&(!realised?.score||strip?.[2]==='hda'[realised.index])&&(!provider||!Number.isFinite(provider[2])||xgRow&&+xgRow[1]===provider[2]&&+xgRow[2]===provider[3]),`Forecast versus actual ${d.fixture.id}: stored means, win chances, provider xG and recorded score line up`,String(want));
+    if(want&&goals)check(!fvaOK(fva.replace(/(data-vs-metric="fva_goals" data-home=")(\d+)"/,(_,a,b)=>a+(+b+1)+'"')),`Forecast versus actual ${d.fixture.id}:1 shifted goal total rejected`);
+   }
+   check(MatchCentre.SECTIONS.map(([id])=>id).join()==='preview,timeline,chances,stats,impact'&&MatchCentre.headerHtml({...d,mode:'preview'},'preview').includes('<option value="stats" disabled>'),'Match Centre sections: Stats added after Chances and unavailable before kickoff');
+  }
   const assists=f.events.filter(e=>e.type==='Goal'&&!e.own_goal&&e.assist?.name&&f.shots.some(s=>s.id===e.shot_id&&s.goal&&!s.own_goal&&s.side===e.side&&s.x!=null&&s.y!=null));
   check(assists.every(e=>{const mark=pitch.match(new RegExp('data-shot="'+e.shot_id+'"[\\s\\S]*?</g>'))?.[0];return mark?.includes('Assist · '+Workspace.esc(Workspace.esc(e.assist.name)));}),`Pitch assists:${assists.length} explicitly linked goal-shot tooltips preserve named assist`);
   const codedCurve=MatchCentre.curveData(d,{code:Workspace.teamCode});
