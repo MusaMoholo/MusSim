@@ -73,6 +73,24 @@ SNAP_DIR = ROOT / "data/snapshots"
 BADGE_DIR = ROOT / "data/badges"
 
 
+_POSITIONS = {"key": None, "value": None}
+_POSITIONS_LOCK = threading.Lock()
+
+
+def positions_ledger(snaps) -> Dict[str, Any]:
+    """The dated position ledger, read from the retained raw matches and kept in memory until they (or the master
+    fixtures) change. The first request after a restart reads every match (about 90 s); nothing is written to disk."""
+    matches = ROOT / "data/fotmob/matches"
+    with os.scandir(matches) as entries:
+        files = [(e.name, e.stat().st_mtime_ns) for e in entries if e.name.endswith(".json.gz")]
+    key = (len(files), max((m for _, m in files), default=0), Path(snaps.master_csv).stat().st_mtime_ns)
+    with _POSITIONS_LOCK:
+        if _POSITIONS["key"] != key:
+            _POSITIONS["value"] = player_positions.ledger(snaps.master_csv, matches)
+            _POSITIONS["key"] = key
+        return _POSITIONS["value"]
+
+
 def accepts_gzip(value: str) -> bool:
     """Accept an explicit gzip preference while respecting a zero quality value."""
     for entry in value.lower().split(","):
@@ -93,6 +111,7 @@ def accepts_gzip(value: str) -> bool:
 # Read services have no dependency on the optional live runner. Keep the public alias.
 from scripts.dashboard_store import Snapshots  # noqa: E402
 from scripts.match_centre import MatchCentre  # noqa: E402
+from scripts import player_positions  # noqa: E402
 from scripts.performance_studio import PerformanceStudio, PerformanceError  # noqa: E402
 from scripts.time_machine import TimeMachine, TimeMachineError  # noqa: E402
 from scripts.forecast_lab import ForecastLab, ForecastError  # noqa: E402
@@ -304,6 +323,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/matches":
                 p = self.snaps.matches(q.get("date", [None])[0])
                 return self._json(p) if p else self._json({"error": "no match detail"}, 404)
+            if url.path == "/api/positions":
+                return self._json(positions_ledger(self.snaps))
             if url.path == "/api/players":
                 compressed = accepts_gzip(self.headers.get("Accept-Encoding", ""))
                 body = self.snaps.players_bytes(q.get("date", [None])[0], compressed)

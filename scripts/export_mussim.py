@@ -33,6 +33,7 @@ from datetime import datetime, timezone
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from scripts.dashboard_store import Snapshots
+from scripts import player_positions
 from scripts.match_centre import MatchCentre, key as fixture_key, profile_table
 from scripts.time_machine import TimeMachine
 from scripts.performance_studio import PerformanceStudio
@@ -265,7 +266,7 @@ def chain_revisions(listed, own):
     return out
 
 
-def generate_records(snaps, source, listed, selected, material_dates, api_dates, held_keys=()):
+def generate_records(snaps, source, listed, selected, material_dates, api_dates, held_keys=(), state_dir=None):
     """Yield every record for the global families and for the given dates.
 
     `material_dates` get the compact cross-date material; `api_dates` get the full per-date
@@ -291,6 +292,9 @@ def generate_records(snaps, source, listed, selected, material_dates, api_dates,
 
     yield emit('/api/meta', {'defaults': {}, 'snapshots': selected, 'pipeline': snaps.pipeline(), 'model_loaded': False, 'static': True})
     yield emit('/material/index', listed)
+    # One global record: every squad listing's position, dated, so any browsing date reads only matches played by then.
+    yield emit('/api/positions', player_positions.ledger(
+        snaps.master_csv, source / 'data/fotmob/matches', (Path(state_dir) if state_dir is not None else STATE_DIR) / 'positions.json.gz'))
     badges = source / 'data/badges'
     yield emit('/api/badges', json.loads((badges / 'index.json').read_text()) if (badges / 'index.json').exists() else {})
     for file in sorted(badges.glob('*.png')):
@@ -468,7 +472,7 @@ def export_bundle(output, source, dates=None, archive_root=None, *, window=EXPOR
     if dates:
         if set(dates) - set(listed_dates):
             raise ValueError('Requested snapshot is unavailable.')
-        return export_selected(output, source, snaps, listed, dates, before, archive_root)
+        return export_selected(output, source, snaps, listed, dates, before, archive_root, state_dir)
     revisions = chain_revisions(listed, {d: date_revision(snaps.root / d) for d in listed_dates})
     clock.lap('hash dates')
     update_path = update_path_for(output)
@@ -517,11 +521,11 @@ def export_bundle(output, source, dates=None, archive_root=None, *, window=EXPOR
         if base is None:
             # No starting point: stream everything straight into the new base.
             writer = BundleWriter(output, {**common, 'kind': 'full', 'created': created})
-            for record in generate_records(snaps, source, listed, listed, listed_dates, todo, ()):
+            for record in generate_records(snaps, source, listed, listed, listed_dates, todo, (), state_dir):
                 writer.write_record(record)
         else:
             generated = set()
-            for record in generate_records(snaps, source, listed, listed, todo, todo, held):
+            for record in generate_records(snaps, source, listed, listed, todo, todo, held, state_dir):
                 generated.add(record['key'])
                 if held.get(record['key']) != signature(record):
                     fresh[record['key']] = packed(portable_record(record))
@@ -689,7 +693,7 @@ def summarise(output, update_path, started, what, clock):
           + ' · '.join(f'{p.name} {p.stat().st_size / 1e6:.1f} MB' for p in files), flush=True)
 
 
-def export_selected(output, source, snaps, listed, dates, before, archive_root):
+def export_selected(output, source, snaps, listed, dates, before, archive_root, state_dir=None):
     """A complete bundle that browses only the chosen dates (review use). Always computed afresh."""
     selected = [r for r in listed if r['date'] in dates]
     listed_dates = [r['date'] for r in listed]
@@ -699,7 +703,7 @@ def export_selected(output, source, snaps, listed, dates, before, archive_root):
               'dates': {r['date']: revisions[r['date']] for r in selected}}
     writer = BundleWriter(output, header)
     try:
-        for record in generate_records(snaps, source, listed, selected, listed_dates, [r['date'] for r in selected], ()):
+        for record in generate_records(snaps, source, listed, selected, listed_dates, [r['date'] for r in selected], (), state_dir):
             writer.write_record(record)
         if before != inventory(source):
             raise ValueError('Data changed during the export. Retry after nightly finishes; the previous export is unchanged.')
