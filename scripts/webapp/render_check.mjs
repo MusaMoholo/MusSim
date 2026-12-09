@@ -38,6 +38,10 @@
 // the Python stack stays numpy/pandas-only, so this must never become a hard dependency.
 import {readFileSync} from "fs";
 import * as Workspace from "./workspace.mjs";
+// Independent statements of the outlook identities: Europe is the three entry chances summed
+// (100% only within four-decimal rounding error), top half the first floor(n/2) stored places.
+const europeSource=(b,r)=>b.qualification?.mode==='per_world'&&['p_ucl','p_uel','p_uecl'].every(k=>Number.isFinite(r[k]))?Math.min(1,r.p_ucl+r.p_uel+r.p_uecl):null;
+const topHalfSource=(b,r)=>Array.isArray(r.dist)?Math.min(1,r.dist.slice(0,Math.floor((b.size??b.teams.length)/2)).reduce((a,v)=>a+v,0)):null;
 import * as MatchCentre from "./match-centre.mjs";
 import * as CompetitionEvidence from "./competition-evidence.mjs";
 
@@ -84,7 +88,7 @@ await import("data:text/javascript;base64," + Buffer.from(js +
   " get STUDIO_STATE(){return STUDIO_STATE;}, get MATCH_FOCUS(){return MATCH_FOCUS;}, set MATCH_FOCUS(v){MATCH_FOCUS=v;}, get KEYBOARD_MODE(){return KEYBOARD_MODE;}, set KEYBOARD_MODE(v){KEYBOARD_MODE=v;}," +
   " get LAST_FOCUS(){return LAST_FOCUS;}, set LAST_FOCUS(v){LAST_FOCUS=v;}, get REQUESTED_FOCUS(){return REQUESTED_FOCUS;}, set REQUESTED_FOCUS(v){REQUESTED_FOCUS=v;}," +
   " get TEAM_OPENER(){return TEAM_OPENER;}, set TEAM_OPENER(v){TEAM_OPENER=v;}, get MATCH_OPENER(){return MATCH_OPENER;}, set MATCH_OPENER(v){MATCH_OPENER=v;}," +
-  " moversHtml, drawMovers, fillMovers, moveCell, modelName, moversData, chooseMover, MOVERS_CATEGORIES, MOVERS_LIMIT," +
+  " moversHtml, drawMovers, fillMovers, moveCell, modelName, moversData, chooseMover, MOVERS_CATEGORIES, MOVERS_LIMIT, clubProfileHtml, percentileBarsHtml, percentileRowHtml, uefaSeedBandsHtml, overviewRows, centreForecastHtml, playerPercentilePanelHtml, set PLAYER_PERCENTILE_COMP(v){PLAYER_PERCENTILE_COMP=v;}," +
   " get MOVERSEL(){return MOVERSEL;}, set MOVERSEL(v){MOVERSEL=v;}, applyHash, writeHash, get DRAW_MOVERS(){return drawMovers;}, set DRAW_MOVERS(v){drawMovers=v;}," +
   " lineChart, LC," +
   " teamPageHtml, teamFixtures, teamHistoryData, teamHistoryCharts, teamRunIn, teamFormData, teamNextStakes, fixtureRow, vizRI, runInCell," +
@@ -3007,7 +3011,7 @@ if (RESULT.trophies) {
       const markup=draw(block), heads=cells(markup.match(/<thead>([\s\S]*?)<\/thead>/)[1],'th'), rows=tableRows(markup);
       profilesOK &&= rows.length===all.length && heads.length===keys.length && ['pos','rank'].includes(heads[0].key) && heads[1].key==='team' && !heads[0].hidden && !heads[1].hidden;
       const expected=profile==='all'?keys:kind==='league'?{
-        forecast:['team','pts','pos','xpts','xpos','p_win','delta','ucl','ucl_delta','uel','uel_delta','uecl','uecl_delta','rel','rel_delta'], next:['team','pos','pl','pts','next5','next_opponent','next_w','next_d','next_l','next_cs']
+        forecast:['team','pts','pos','xpts','xpos','p_win','delta','ucl','ucl_delta','uel','uel_delta','uecl','uecl_delta','europe','europe_delta','rel','rel_delta','top_half','exp_gd','exp_wdl'], next:['team','pos','pl','pts','next5','next_opponent','next_w','next_d','next_l','next_cs']
       }[profile]:{
         forecast:['team','pts','pos','xpts','xpos','top8','mid','out','p_r16','p_qf','p_sf','p_f','p_win','delta'], next:['team','pos','pl','pts','next5','next_opponent','next_w','next_d','next_l','next_cs']
       }[profile];
@@ -3019,9 +3023,9 @@ if (RESULT.trophies) {
         const source=block.teams.find(t=>t.team===team);
         for(const c of rows[i].filter(c=>!c.hidden)) {
           visible++;
-          const value=({pts:source.now?.pts,pl:source.now?.pl,xpts:source.mean_pts,xpos:source.mean_pos??source.mean_seed,p_win:source.p_win,top8:source.p_top8,out:source.p_out,mid:source.p_mid??(source.p_top8==null||source.p_out==null?null:1-source.p_top8-source.p_out),ucl:source.p_ucl??(!X.perWorldQualification(block)?source.p_top4:null),uel:source.p_uel,uecl:source.p_uecl,rel:source.p_releg,p_r16:source.p_r16,p_qf:source.p_qf,p_sf:source.p_sf,p_f:source.p_f})[c.key];
+          const value=({pts:source.now?.pts,pl:source.now?.pl,xpts:source.mean_pts,xpos:source.mean_pos??source.mean_seed,p_win:source.p_win,top8:source.p_top8,out:source.p_out,mid:source.p_mid??(source.p_top8==null||source.p_out==null?null:1-source.p_top8-source.p_out),ucl:source.p_ucl??(!X.perWorldQualification(block)?source.p_top4:null),uel:source.p_uel,uecl:source.p_uecl,rel:source.p_releg,p_r16:source.p_r16,p_qf:source.p_qf,p_sf:source.p_sf,p_f:source.p_f,europe:europeSource(block,source),top_half:topHalfSource(block,source),exp_gd:source.gd?.mean})[c.key];
           if(Number.isFinite(value)) {
-            const isPct=!['pts','pl','xpts','xpos'].includes(c.key), shown=c.text==='·'?0:Number.parseFloat(c.text);
+            const isPct=!['pts','pl','xpts','xpos','exp_gd'].includes(c.key), shown=c.text==='·'?0:Number.parseFloat(c.text.replace('−','-'));
             // UEFA's heat renderer omits numbers below 0.05%; blank remains a valid tiny value.
             payloadOK &&= c.text===''&&isPct ? value*100<.05 : Math.abs(shown-value*(isPct?100:1)) <= .050001;
             numeric++;
@@ -3053,7 +3057,7 @@ if (RESULT.trophies) {
   const originalResult=RESULT;X.RESULT={...RESULT,as_of:null,fitted_through:null,params:{...RESULT.params,as_of:null},worlds:null};
   const unavailable=X.metricEvidenceHtml(missing,oldColumns.find(c=>c.key==='xpts'));
   X.RESULT=originalResult;
-  check(!oldColumns.some(c=>['pts','pos','pl','uel','uecl','next5'].includes(c.key)) && oldHeads.filter(c=>!c.hidden).map(c=>c.key).join(',')==='rank,team,xpts,xpos,p_win,delta,ucl,ucl_delta,rel,rel_delta'
+  check(!oldColumns.some(c=>['pts','pos','pl','uel','uecl','next5'].includes(c.key)) && oldHeads.filter(c=>!c.hidden).map(c=>c.key).join(',')==='rank,team,xpts,xpos,p_win,delta,ucl,ucl_delta,rel,rel_delta,top_half,exp_gd,exp_wdl'
     && evidence.includes(`data-evidence-unknown="1"`) && unavailable.includes('unavailable') && !oldHtml.includes('NaN'),
     `overview field guards: ${old.teams.length} older-shape rows omit absent groups; 1 unknown XPTS stays unknown and missing cutoff/world evidence is unavailable`);
   X.COLUMN_PROFILE=savedProfile;
@@ -3100,6 +3104,14 @@ if (RESULT.trophies) {
   X.RESULT=altered;X.HISTORY={dates:['2026-01-01',RESULT.source?.date||'2026-10-22'],meta:{'2026-01-01':{as_of:'2026-01-01'}},competitions:{[b.competition]:{[t.team]:{p_uecl:[0,0]}}}};
   document.querySelectorAll=selector=>selector==='#view td.mv[data-mv-metric]'?samples:[];X.fillMovers();
   const missingOK=samples[0].textContent==='—'&&samples[0].dataset.v==null&&samples[1].textContent==='0.0'&&Number(samples[1].dataset.v)===0;
+  // Europe has no stored series: its change is the three stored entry series added, and any gap withholds it.
+  const europeRow=structuredClone(RESULT);Object.assign(europeRow.leagues[0].teams[0],{p_ucl:.5,p_uel:.2,p_uecl:.1});
+  const europeNode=()=>({dataset:{mvComp:b.competition,mvTeam:t.team,mvMetric:'p_europe'},textContent:''});
+  const europeRun=series=>{const node=europeNode();X.RESULT=europeRow;X.HISTORY={dates:['2026-01-01',RESULT.source?.date||'2026-10-22'],meta:{'2026-01-01':{as_of:'2026-01-01'}},competitions:{[b.competition]:{[t.team]:series}}};
+    document.querySelectorAll=selector=>selector==='#view td.mv[data-mv-metric]'?[node]:[];X.fillMovers();return node;};
+  const europeUp=europeRun({p_ucl:[.4,.4],p_uel:[.15,.15],p_uecl:[.1,.1]}),europeGap=europeRun({p_ucl:[.4,.4],p_uel:[.15,.15],p_uecl:[null,null]});
+  const europeDeltaOK=Math.abs(Number(europeUp.dataset.v)-15)<=.000501&&europeUp.textContent==='▲15.0'&&europeUp.className==='mv up'&&europeGap.textContent==='—'&&europeGap.dataset.v==null;
+  check(europeDeltaOK,'Europe delta: 15.0 points from three stored entry series (0.65 → 0.80); a missing UECL series stays unavailable with no stale sort value');
   X.RESULT=oldResult;X.HISTORY=oldHistory;document.querySelectorAll=priorQuery;X.DWIN=savedWindow;X.COLUMN_PROFILE=savedProfile;
   if (!checked && deltaOK) console.log(`  skip    qualification deltas: no comparable earlier snapshot (${missing} unavailable cells checked as unavailable)`);
   else check(deltaOK&&checked>0,`qualification deltas: ${checked} UCL/UEL/UECL/REL cells over ${windows.length||1} shared windows equal independent snapshot comparisons (${missing} unavailable); ${relRises} REL rises are adverse, ${relFalls} falls favourable`);
@@ -3246,6 +3258,32 @@ if(centrePath&&centrePath!=='-'){
    const values=[...p.matchAll(/data-centre-odds="([^"]+)"/g)].map(m=>+m[1]),f=d.pre_match.fixture;
    check(values.length===3&&Math.abs(values.reduce((a,b)=>a+b,0)-1)<.00002&&values[0]===f.ladder.h1&&values[2]===f.ladder.a1,`Match Centre preview ${d.fixture.id}:3 home/draw/away probabilities reconcile`);odds+=3;
    check(d.pre_match.as_of<d.fixture.kickoff.slice(0,10),`Match Centre preview ${d.fixture.id}:1 cutoff precedes match day`);
+   {
+    // Predicted game: strip, expected goals and the two sides' league percentiles, recomputed from the stored pre-match rows.
+    const markup=X.centreForecastHtml(d),attr=(m,k)=>m.match(new RegExp(k+'="([^"]*)"'))?.[1];
+    const strip=markup.match(/data-hda="([^"]*)"/)?.[1].split('|').map(Number);
+    check(!f.ladder||strip&&strip.join('|')===[f.ladder.h1,f.ladder.d,f.ladder.a1].join('|'),`Predicted game ${d.fixture.id}: win/draw/loss strip equals the stored ladder`);
+    const goals=markup.match(/<div class="vs-row" data-vs-metric="mean_goals"[^>]*>/)?.[0];
+    check(!Number.isFinite(f.mean_h)||goals&&+attr(goals,'data-home')===f.mean_h&&+attr(goals,'data-away')===f.mean_a,`Predicted game ${d.fixture.id}: expected goals equal the stored means`);
+    const profile=d.pre_match.profile,pairs=[...markup.matchAll(/<div class="pbar-pair"([^>]*)>/g)].map(m=>Object.fromEntries([...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map(a=>[a[1],a[2]])));
+    const bothRanked=profile&&[f.home,f.away].every(t=>profile.sides?.[t]&&Array.isArray(profile.cohorts?.[profile.sides[t]]));
+    if(bothRanked){
+     const col=Object.fromEntries(profile.columns.map((c,i)=>[c,i+1])),cells=(comp)=>profile.cohorts[comp],get=(row,key)=>{const r=k=>row[col[k]],per=(n,m)=>r(m)>=5&&Number.isFinite(r(n))?r(n)/r(m):null;
+      return ({gf:per('gf','pl'),xg:per('xg','n_xg'),ga:per('ga','pl'),xga:per('xga','n_xg'),shots:per('shots','n_stats'),shots_a:per('shots_a','n_stats'),bigch:per('bigch','n_stats'),pts:per('pts','pl'),poss:r('n_stats')>=5?r('poss'):null,elo:r('elo'),att:r('att'),def:r('def')})[key];};
+     const lower=new Set(['ga','xga','shots_a','def']);let compared=0;const off=[];
+     for(const pair of pairs){
+      const key=pair['data-pair-metric'];if(!(key in {gf:1,xg:1,ga:1,xga:1,shots:1,shots_a:1,bigch:1,pts:1,poss:1,elo:1,att:1,def:1}))continue;
+      for(const [side,team] of [['home',f.home],['away',f.away]]){
+       const rows=cells(profile.sides[team]),mine=rows.find(r=>r[0]===team),value=get(mine,key),population=rows.map(r=>get(r,key)).filter(Number.isFinite);
+       const shown=pair[`data-${side}-pct`];
+       if(!Number.isFinite(value)||population.length<10){if(shown!=='')off.push(`${team}/${key}: ranked without data`);continue;}
+       const raw=100*(population.filter(v=>v<value).length+.5*population.filter(v=>v===value).length)/population.length,good=lower.has(key)?100-raw:raw;compared++;
+       if(Math.abs(+pair[`data-${side}-value`]-value)>1e-9||Math.abs(+shown-good)>.051)off.push(`${team}/${key}: ${shown} v ${good.toFixed(1)}`);
+      }
+     }
+     check(pairs.length>0&&compared>0&&!off.length,`Predicted game ${d.fixture.id}: ${compared} side percentiles equal independent pre-match league rankings`,off.slice(0,3).join('; '));
+    } else check(!pairs.length&&(profile?markup.includes('no domestic-league match statistics'):markup.includes('League profiles are not stored')),`Predicted game ${d.fixture.id}: a side without a domestic-league table says so and draws no pairs`);
+   }
    for(const c of Object.values(d.pre_match.context||{}))for(const row of c.form){forms++;check(row.kickoff.slice(0,10)<=d.pre_match.as_of,`Match Centre form ${d.fixture.id}:1 result through pre-match cutoff`);}
   }
   if(!d.facts){check(!MatchCentre.headerHtml(d,'preview').includes('Shots: covered'),`Match Centre preview ${d.fixture.id}: no future shot coverage`);continue;}
@@ -3355,7 +3393,7 @@ if(centrePath&&centrePath!=='-'){
   X.CLUB_SECTION='squad';const squad=X.clubSquadHtml(team),source=Workspace.clubPlayerContributions(RESULT,PLAYERS,team);
   for(const m of squad.matchAll(/data-club-player="([^"]+)" data-value="([^"]*)"/g)){const [id,key]=m[1].split('|'),player=source.rows.find(p=>p.id===id);playerCells++;if((m[2]===''?null:+m[2])!==player[key])scalarOff.push(team+'/player/'+id+'/'+key);}
   X.CLUB_SECTION='season';const season=X.clubSeasonHtml(team,pool);
-  for(const m of season.matchAll(/data-club-fate="([^"]+)" data-value="([^"]*)"/g)){const [competition,key]=m[1].split('|'),row=[...RESULT.leagues,...RESULT.uefa,...RESULT.cups].find(b=>b.competition===competition).teams.find(t=>t.team===team);forecastCells++;if(+m[2]!==row[key])scalarOff.push(team+'/fate/'+key);}
+  for(const m of season.matchAll(/data-club-fate="([^"]+)" data-value="([^"]*)"/g)){const [competition,key]=m[1].split('|'),fateBlock=[...RESULT.leagues,...RESULT.uefa,...RESULT.cups].find(b=>b.competition===competition),row=fateBlock.teams.find(t=>t.team===team);forecastCells++;if(+m[2]!==(key==='p_europe'?europeSource(fateBlock,row):row[key]))scalarOff.push(team+'/fate/'+key);}
   for(const m of season.matchAll(/data-club-summary="([^"]+)" data-value="([^"]*)"/g)){summaryCells++;const [competition,key]=m[1].split('|'),b=[...RESULT.leagues,...RESULT.uefa,...RESULT.cups].find(b=>b.competition===competition),row=b.teams.find(t=>t.team===team),expected={PL:row.now?.pl??row.real?.pl,POS:X.placesNow(b)?.[team],PTS:row.now?.pts??row.real?.pts,XPTS:row.mean_pts,XPOS:row.mean_pos};if((m[2]===''?null:+m[2])!==(expected[key]??null))scalarOff.push(team+'/summary/'+key);}
   const schedule=X.clubScheduleHtml(team,pool),scheduleIds=[...schedule.matchAll(/data-club-schedule="([^"]+)"/g)].map(m=>m[1]);
   check(scheduleIds.length===pool.fixtures.filter(f=>f.home===team||f.away===team).length&&new Set(scheduleIds).size===scheduleIds.length,`Club schedule ${team}:${scheduleIds.length} exact unique fixtures across sources`);
@@ -3365,8 +3403,107 @@ if(centrePath&&centrePath!=='-'){
  }
  check(renderedCells>0&&playerCells>0&&forecastCells>0&&summaryCells>0&&!scalarOff.length,`Club HTML:${renderedCells} performance cells,${playerCells} player values,${forecastCells} fates,${summaryCells} summaries equal source`,scalarOff.slice(0,6).join(';'));
  const forecast=X.clubForecastComparisonHtml(['Arsenal','Chelsea'],primary);let comparisonForecasts=0,forecastOff=0;
- for(const m of forecast.matchAll(/data-club-forecast="([^"]+)" data-value="([^"]*)"/g)){const [team,key]=m[1].split('|'),block=RESULT.leagues.find(b=>b.competition===primary),row=block.teams.find(t=>t.team===team),expected=key==='pos'?X.placesNow(block)?.[team]:key==='pts'?row.now?.pts??row.real?.pts:row[key],actual=m[2]===''?null:+m[2];comparisonForecasts++;if(actual!==(expected??null))forecastOff++;}
+ for(const m of forecast.matchAll(/data-club-forecast="([^"]+)" data-value="([^"]*)"/g)){const [team,key]=m[1].split('|'),block=RESULT.leagues.find(b=>b.competition===primary),row=block.teams.find(t=>t.team===team),expected=key==='pos'?X.placesNow(block)?.[team]:key==='pts'?row.now?.pts??row.real?.pts:key==='p_europe'?europeSource(block,row):row[key],actual=m[2]===''?null:+m[2];comparisonForecasts++;if(actual!==(expected??null))forecastOff++;}
  check(comparisonForecasts>0&&!forecastOff&&forecast.includes('data-mv-metric'),`Club forecast comparison:${comparisonForecasts} aligned source values retain rolling-window delta hooks`);
+ // League profile bars: every row's value, percentile and rank recomputed here from the stored `real` rows.
+ {
+  const rows=(markup)=>[...markup.matchAll(/<div class="pbar-row"([^>]*)>/g)].map(m=>Object.fromEntries([...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map(a=>[a[1],a[2]])));
+  const spec=[['gf','high',r=>r.gf/r.pl,'pl'],['xg','high',r=>r.xg/r.n_xg,'n_xg'],['npxg','high',r=>r.npxg,'n_xg'],['shots','high',r=>r.shots/r.n_stats,'n_stats'],['sot','high',r=>r.sot/r.n_stats,'n_stats'],['bigch','high',r=>r.bigch/r.n_stats,'n_stats'],['corners','high',r=>r.corners/r.n_stats,'n_stats'],
+   ['ga','low',r=>r.ga/r.pl,'pl'],['xga','low',r=>r.xga/r.n_xg,'n_xg'],['npxga','low',r=>r.npxga,'n_xg'],['shots_a','low',r=>r.shots_a/r.n_stats,'n_stats'],['sot_a','low',r=>r.sot_a/r.n_stats,'n_stats'],['bigch_a','low',r=>r.bigch_a/r.n_stats,'n_stats'],
+   ['pts','high',r=>r.pts/r.pl,'pl'],['xpts','high',r=>r.xpts/r.pl,'pl'],['poss','high',r=>r.poss,'n_stats']];
+  let profileRows=0,profileOff=[],profileBlank=0;
+  for(const block of RESULT.leagues){
+   const cohort=block.teams.filter(t=>t.real);if(cohort.length<10)continue;
+   for(const team of [cohort[0].team,cohort[Math.floor(cohort.length/2)].team,cohort.at(-1).team]){
+    const markup=X.clubProfileHtml(team),found=rows(markup),byKey=Object.fromEntries(found.map(r=>[r['data-pct-metric'],r]));
+    const strength=Object.fromEntries(cohort.map(t=>{const rt=RESULT.ratings?.teams?.find(x=>x.team===t.team);return [t.team,rt?{elo:rt.elo,att:rt.att,def:rt.def,net:rt.att-rt.def}:null];}));
+    const definitions=[...spec.map(([key,better,fn,cover])=>[key,better,t=>t.real[cover]>=5?fn(t.real):null]),
+      ['elo','high',t=>strength[t.team]?.elo],['att','high',t=>strength[t.team]?.att],['def','low',t=>strength[t.team]?.def],['net','high',t=>strength[t.team]?.net]];
+    if(found.length!==definitions.length)profileOff.push(team+': '+found.length+' rows');
+    for(const [key,better,get] of definitions){
+     const values=cohort.map(get).filter(Number.isFinite),mine=get(cohort.find(t=>t.team===team)),row=byKey[key];
+     if(!row){profileOff.push(team+'/'+key+' missing');continue;}
+     profileRows++;
+     if(!Number.isFinite(mine)){profileBlank++;if(row['data-pct']!==''||row['data-value']!=='')profileOff.push(team+'/'+key+' shown without a value');continue;}
+     const raw=100*(values.filter(v=>v<mine).length+.5*values.filter(v=>v===mine).length)/values.length,good=better==='low'?100-raw:raw,rank=1+values.filter(v=>better==='low'?v<mine:v>mine).length;
+     if(Math.abs(+row['data-value']-mine)>1e-9||Math.abs(+row['data-raw-pct']-raw)>.051||Math.abs(+row['data-pct']-good)>.051||+row['data-rank']!==rank||+row['data-n']!==values.length||!(row.style||'').includes('--p:'+(+row['data-pct']).toFixed(1)))profileOff.push(`${team}/${key}: ${row['data-pct']} v ${good.toFixed(1)}`);
+    }
+   }
+  }
+  check(profileRows>=300&&!profileOff.length,`League profile bars: ${profileRows} rows (${profileBlank} without a value) equal independent value, midpoint percentile, lower-is-better flip and rank`,profileOff.slice(0,4).join('; '));
+  check(X.clubProfileHtml('Nonexistent club')==='','League profile: a club outside every league has no panel');
+ }
+ // Player percentile bars, recomputed from the raw player rows rather than the workspace selectors.
+ if(PLAYERS){
+  X.RESULT=RESULT;X.PLAYERS=PLAYERS;X.PLAYERS_FOR=RESULT;X.PLAYERS_STATUS='ready';
+  const complete=(p,k)=>p.known?.[k]===p.matches&&Number.isFinite(p[k]);
+  const r90=k=>p=>complete(p,k)&&complete(p,'minutes')&&p.minutes>0?90*p[k]/p.minutes:null;
+  const shr=(n,ds,floor)=>p=>{if(!complete(p,n)||!ds.every(d=>complete(p,d)))return null;const t=ds.reduce((a,d)=>a+p[d],0);return t>=floor?100*p[n]/t:null;};
+  const spec={goals:[r90('goals'),'high','o'],npg:[p=>complete(p,'goals')&&complete(p,'pen_goals')&&complete(p,'minutes')&&p.minutes>0?90*(p.goals-p.pen_goals)/p.minutes:null,'high','o'],xg:[r90('xg'),'high','o'],shots:[r90('shots'),'high','o'],
+   tackles:[r90('tackles'),'high','o'],pass_pct:[shr('passes_completed',['passes_attempted'],100),'high','b'],aerial_pct:[shr('aerial_duels_won',['aerial_duels_total'],10),'high','o'],dribbled_past:[r90('dribbled_past'),'low','o'],
+   saves:[r90('saves'),'high','k'],save_pct:[shr('saves',['saves','goals_conceded'],10),'high','k'],goals_conceded:[r90('goals_conceded'),'low','k']};
+  const isKeeper=p=>(p.known?.saves||0)>0,rowsIn=c=>PLAYERS.competitions[c].players;
+  const parse=markup=>Object.fromEntries([...markup.matchAll(/<div class="pbar-row"([^>]*)>/g)].map(m=>{const a=Object.fromEntries([...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map(x=>[x[1],x[2]]));return [a['data-pct-metric'],a];}));
+  let bars=0,compared=0,withheld=0,floorRows=0;const off=[];
+  for(const league of RESULT.leagues.map(b=>b.competition).filter(c=>PLAYERS.competitions[c])){
+   const all=rowsIn(league),eligible=p=>complete(p,'minutes')&&p.minutes>=450;
+   const outfield=all.filter(p=>eligible(p)&&!isKeeper(p)),keepers=all.filter(p=>eligible(p)&&isKeeper(p));
+   const below=all.find(p=>complete(p,'minutes')&&p.minutes>0&&p.minutes<450&&!isKeeper(p));
+   const samples=[[outfield.slice().sort((a,b)=>(b.xg||0)-(a.xg||0))[0],'o'],[outfield.slice().sort((a,b)=>(b.tackles||0)/b.minutes-(a.tackles||0)/a.minutes)[0],'o'],[keepers[0],'k'],[below,'below']];
+   for(const [player,who] of samples){
+    if(!player)continue;
+    X.PLAYER_PERCENTILE_COMP=league;
+    const panel=X.playerPercentilePanelHtml({id:'player:fotmob:'+player.id,name:player.name}),found=parse(panel),group=who==='k'?keepers:outfield;
+    bars++;
+    if(who==='below'){floorRows++;if(!panel.includes('data-percentile-floor')||Object.values(found).some(r=>r['data-pct']!==''))off.push(player.name+': below-floor player shows a percentile');continue;}
+    for(const [key,[get,better,scope]] of Object.entries(spec)){
+     if(scope==='o'&&who==='k'||scope==='k'&&who==='o')continue;
+     const population=group.map(get).filter(Number.isFinite),shown=found[key];
+     if(population.length<10||population.length<.8*group.length){withheld++;if(shown)off.push(`${player.name}/${key}: sparse statistic still ranked`);continue;}
+     if(!shown){off.push(`${player.name}/${key}: missing row`);continue;}
+     const mine=get(player);if(!Number.isFinite(mine)){if(shown['data-pct']!==''||shown['data-value']!=='')off.push(`${player.name}/${key}: ranked without a complete value`);continue;}
+     const raw=100*(population.filter(v=>v<mine).length+.5*population.filter(v=>v===mine).length)/population.length,good=better==='low'?100-raw:raw,rank=1+population.filter(v=>better==='low'?v<mine:v>mine).length;
+     compared++;
+     if(Math.abs(+shown['data-value']-mine)>1e-9||Math.abs(+shown['data-raw-pct']-raw)>.051||Math.abs(+shown['data-pct']-good)>.051||+shown['data-rank']!==rank||+shown['data-n']!==population.length)off.push(`${player.name}/${key}: ${shown['data-pct']} v ${good.toFixed(1)}`);
+    }
+   }
+  }
+  X.PLAYER_PERCENTILE_COMP=null;
+  check(bars>=15&&compared>=60&&!off.length,`Player percentile bars: ${compared} statistics over ${bars} players (${floorRows} below the 450-minute floor, ${withheld} sparse statistics withheld) equal independent complete-data rates, shares, cohort percentiles and ranks`,off.slice(0,4).join('; '));
+ }
+ // UEFA seed bands: the seven bands recomputed from the stored finishing-place chances partition 100%, and the
+ // first four equal Top 8 while 9-16 plus 17-24 equal the play-off chance.
+ {
+  const strip=h=>h.replace(/<[^>]*>/g,'').trim(),unescape=h=>h.replace(/&quot;/g,'"').replace(/&#39;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+  const edges=[[1,2],[3,4],[5,6],[7,8],[9,16],[17,24],[25,36]],bandsOf=t=>edges.map(([a,b])=>t.dist.slice(a-1,b).reduce((x,v)=>x+v,0)),keys=['s12','s34','s56','s78','s916','s1724','out'];
+  const off=[];let rowsChecked=0,cellsChecked=0,clubCells=0;
+  for(const u of RESULT.uefa.filter(b=>(b.size??b.teams.length)===36)){
+   const html=X.uefaSeedBandsHtml(u,X.overviewRows(u,'uefa')),at=html.indexOf('data-uefa-seed-bands');
+   if(at<0){off.push(u.competition+': no seed-band panel');continue;}
+   const rows=[...html.slice(at).matchAll(/<tr data-seed-band-team="([^"]*)">([\s\S]*?)<\/tr>/g)];
+   if(rows.length!==u.teams.length)off.push(u.competition+': '+rows.length+' rows');
+   for(const m of rows){
+    const t=u.teams.find(x=>x.team===unescape(m[1]));if(!t){off.push('unknown team '+m[1]);continue;}
+    const bands=bandsOf(t),tds=[...m[2].matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map(x=>strip(x[1])).slice(1),shown=tds.map(x=>x===''||x==='·'?0:parseFloat(x)/100);
+    rowsChecked++;
+    if(shown.length!==7||shown.some((v,i)=>Math.abs(v-bands[i])>.00051))off.push(`${t.team}: displayed bands differ`);
+    cellsChecked+=shown.length;
+    const total=bands.reduce((x,v)=>x+v,0);
+    if(Math.abs(total-1)>36*.00005+1e-9)off.push(`${t.team}: bands sum to ${total}`);
+    if(Math.abs(bands[0]+bands[1]+bands[2]+bands[3]-t.p_top8)>8*.00005+.00005)off.push(`${t.team}: seeds 1-8 differ from Top 8`);
+    if(Math.abs(bands[4]+bands[5]-t.p_mid)>16*.00005+.00005)off.push(`${t.team}: seeds 9-24 differ from the play-off chance`);
+    if(Math.abs(bands[6]-t.p_out)>12*.00005+.00005)off.push(`${t.team}: seeds 25-36 differ from Out`);
+   }
+   for(const team of u.teams.slice(0,3).map(t=>t.team)){
+    const club=X.clubSeasonHtml(team,pool),t=u.teams.find(x=>x.team===team),bands=bandsOf(t);
+    for(const [i,key] of keys.entries()){
+     const hit=club.match(new RegExp('data-club-seed-band="'+u.competition.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\|'+team.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'\\|'+key+'" data-value="([^"]*)"'));
+     clubCells++;if(!hit||Math.abs(+hit[1]-bands[i])>1e-9)off.push(`${team}/${key}: club seed band differs`);
+    }
+   }
+  }
+  check(rowsChecked>=100&&!off.length,`UEFA seed bands: ${rowsChecked} sides, ${cellsChecked} displayed cells and ${clubCells} club cells equal the stored finishing places; seven bands sum to 100%, seeds 1–8 equal Top 8, 9–24 equal the play-off chance, 25–36 equal Out`,off.slice(0,4).join('; '));
+ }
  const normal=Workspace.clubComparison(RESULT,pool,['Arsenal','Chelsea'],{competition:primary}),reverse=Workspace.clubComparison(RESULT,pool,['Chelsea','Arsenal'],{competition:primary});
  check(normal.valid&&reverse.valid&&JSON.stringify(normal.rows[0])===JSON.stringify(reverse.rows[1])&&JSON.stringify(normal.rows[1])===JSON.stringify(reverse.rows[0]),'Club comparison:2 reversed columns retain every source value');
  check(!Workspace.clubComparison(RESULT,pool,['Arsenal','Real Madrid'],{competition:primary}).valid,'Club comparison:1 cross-league club refuses a local competition scope');

@@ -821,3 +821,151 @@ export function teamCode(team){
  const words=shortTeamName(team).replace(/[^\p{L}\s]/gu,'').split(/\s+/).filter(Boolean);
  return (words.length>1?words[0][0]+words.at(-1).slice(0,2):(words[0]||'').slice(0,3)).toUpperCase();
 }
+
+// ---- Percentile profiles (FotMob-style bars) -------------------------------------------------
+// Pure: the caller passes the whole cohort, so the same engine serves the stored current table,
+// a pre-match snapshot's table and (with player rows) the player profile.
+export const PERCENTILE_MIN_COHORT=10, PERCENTILE_MIN_MATCHES=5;
+// Midpoint rank, the convention the player comparison already uses: the share of the cohort below
+// the value plus half of any ties (the value's own entry included). Needs `min` finite entries.
+export function midpointPercentile(value,population,min=PERCENTILE_MIN_COHORT){
+ if(!finite(value))return null;
+ const values=population.filter(finite);if(values.length<min)return null;
+ return 100*(values.filter(x=>x<value).length+.5*values.filter(x=>x===value).length)/values.length;
+}
+// Bar fill: where a smaller value is better (goals against, fouls) a small value earns a long bar,
+// so every bar reads "fuller is better". The raw midpoint rank stays available beside it.
+export const goodnessPercentile=(raw,better)=>raw==null?null:better==='low'?100-raw:raw;
+// Rank 1 is best: one more than the number of cohort entries strictly better than the value.
+export function cohortRank(value,population,better){
+ if(!finite(value))return null;
+ return 1+population.filter(finite).filter(x=>better==='low'?x<value:x>value).length;
+}
+// Team statistics are per match over the matches each total actually covers (projection.real_rates:
+// goals/points over `pl`, xG over `n_xg`, shots/chances/corners over `n_stats`), never a pooled guess.
+const perMatch=(total,matches)=>finite(total)&&finite(matches)&&matches>=PERCENTILE_MIN_MATCHES?total/matches:null;
+export const TEAM_PROFILE=[
+ ['Attack',[
+  ['gf','Goals','high',2,r=>perMatch(r.gf,r.pl)],
+  ['xg','xG (incl. penalties)','high',2,r=>perMatch(r.xg,r.n_xg)],
+  ['npxg','npxG','high',2,r=>r.n_xg>=PERCENTILE_MIN_MATCHES&&finite(r.npxg)?r.npxg:null],
+  ['shots','Shots','high',1,r=>perMatch(r.shots,r.n_stats)],
+  ['sot','Shots on target','high',1,r=>perMatch(r.sot,r.n_stats)],
+  ['bigch','Big chances','high',2,r=>perMatch(r.bigch,r.n_stats)],
+  ['corners','Corners','high',1,r=>perMatch(r.corners,r.n_stats)]]],
+ ['Defence',[
+  ['ga','Goals against','low',2,r=>perMatch(r.ga,r.pl)],
+  ['xga','xG against','low',2,r=>perMatch(r.xga,r.n_xg)],
+  ['npxga','npxG against','low',2,r=>r.n_xg>=PERCENTILE_MIN_MATCHES&&finite(r.npxga)?r.npxga:null],
+  ['shots_a','Shots against','low',1,r=>perMatch(r.shots_a,r.n_stats)],
+  ['sot_a','Shots on target against','low',1,r=>perMatch(r.sot_a,r.n_stats)],
+  ['bigch_a','Big chances against','low',2,r=>perMatch(r.bigch_a,r.n_stats)]]],
+ ['Results & style',[
+  ['pts','Points','high',2,r=>perMatch(r.pts,r.pl)],
+  ['xpts','xPoints (chance-based)','high',2,r=>perMatch(r.xpts,r.pl)],
+  ['poss','Possession %','high',1,r=>r.n_stats>=PERCENTILE_MIN_MATCHES&&finite(r.poss)?r.poss:null]]],
+];
+// Model strength is stored per club and scale-free here: a rank does not change under the positive
+// rescaling that moves a rating between a league's scale and the five-league scale.
+export const STRENGTH_PROFILE=['Strength',[
+ ['elo','Elo','high',0,(r,s)=>s?.elo],['att','Attack rating','high',2,(r,s)=>s?.att],
+ ['def','Defence rating','low',2,(r,s)=>s?.def],['net','Net rating','high',2,(r,s)=>s?.net]]];
+// entries: [{team, real, strength}] for one cohort (a league's clubs, taken from one snapshot).
+export function teamProfile(entries,team,{min=PERCENTILE_MIN_COHORT}={}){
+ const layout=[...TEAM_PROFILE,STRENGTH_PROFILE],valuesOf=e=>Object.fromEntries(layout.flatMap(([,rows])=>rows.map(([key,,,,get])=>[key,get(e.real||{},e.strength)])));
+ const table=new Map(entries.map(e=>[e.team,valuesOf(e)])),mine=table.get(team);
+ if(!mine)return {available:false,team,cohort:entries.length,groups:[]};
+ const groups=layout.map(([title,rows])=>({title,rows:rows.map(([key,label,better,dp])=>{
+  const population=[...table.values()].map(v=>v[key]).filter(finite),value=finite(mine[key])?mine[key]:null,raw=midpointPercentile(value,population,min);
+  return {key,label,better,dp,value,cohort:population.length,raw,percentile:goodnessPercentile(raw,better),rank:cohortRank(value,population,better),
+   reason:value==null?`Fewer than ${PERCENTILE_MIN_MATCHES} covered matches, or not stored`:raw==null?`Needs at least ${min} clubs with this statistic`:null};
+ })}));
+ return {available:groups.some(g=>g.rows.some(r=>r.percentile!=null)),team,cohort:entries.length,groups};
+}
+
+// ---- Player percentile profile ---------------------------------------------------------------
+// A player's per-90 and rate statistics ranked against the same competition's players. Values keep the
+// project's strict rules: a total needs every retained appearance (contributionEvidence.complete), a
+// per-90 needs complete numerator AND minutes over those same appearances, and a share needs both parts
+// complete. FotMob lists many statistics only for matches where they are non-zero, so an absent value is
+// unknown, never zero; a statistic the provider reports for under `coverage` of the eligible players is
+// withheld, because ranking only the players it happens to list would be a biased percentile.
+export const PLAYER_PROFILE_MIN_MINUTES=450, PLAYER_PROFILE_COVERAGE=.8;
+const completeTotal=(parts,key)=>{const e=contributionEvidence(parts,key);return e.complete&&finite(e.total)?e.total:null;};
+const rate90=(...keys)=>parts=>{const m=completeTotal(parts,'minutes');if(!(m>0))return null;let sum=0;for(const k of keys){const v=completeTotal(parts,k);if(v==null)return null;sum+=v;}return 90*sum/m;};
+const share=(numerator,denominators,floor)=>parts=>{const n=completeTotal(parts,numerator),d=denominators.map(k=>completeTotal(parts,k));if(n==null||d.some(v=>v==null))return null;const total=d.reduce((a,v)=>a+v,0);return total>=floor?100*n/total:null;};
+const nonPenaltyGoals=parts=>{const m=completeTotal(parts,'minutes'),g=completeTotal(parts,'goals'),p=completeTotal(parts,'pen_goals');return m>0&&g!=null&&p!=null?90*(g-p)/m:null;};
+// [key, label, better, decimals, unit, compute(parts), who] — who: 'outfield' | 'keeper' | 'both'
+export const PLAYER_PROFILE=[
+ ['Attacking',[
+  ['goals','Goals','high',2,'/90',rate90('goals'),'outfield'],
+  ['npg','Non-penalty goals','high',2,'/90',nonPenaltyGoals,'outfield'],
+  ['xg','xG (incl. penalties)','high',2,'/90',rate90('xg'),'outfield'],
+  ['xgot','xG on target','high',2,'/90',rate90('xgot'),'outfield'],
+  ['shots','Shots','high',2,'/90',rate90('shots'),'outfield'],
+  ['touches_opp_box','Touches in opposition box','high',1,'/90',rate90('touches_opp_box'),'outfield'],
+  ['chances_created','Chances created','high',2,'/90',rate90('chances_created'),'outfield'],
+  ['xa','xA','high',2,'/90',rate90('xa'),'outfield']]],
+ ['Passing & possession',[
+  ['touches','Touches','high',1,'/90',rate90('touches'),'both'],
+  ['passes_completed','Passes completed','high',1,'/90',rate90('passes_completed'),'both'],
+  ['pass_pct','Pass accuracy','high',1,'%',share('passes_completed',['passes_attempted'],100),'both'],
+  ['passes_final_third','Passes into final third','high',1,'/90',rate90('passes_final_third'),'outfield'],
+  ['line_breaking_passes','Line-breaking passes','high',1,'/90',rate90('line_breaking_passes'),'outfield'],
+  ['dribbles_completed','Dribbles completed','high',2,'/90',rate90('dribbles_completed'),'outfield'],
+  ['dispossessed','Dispossessed','low',2,'/90',rate90('dispossessed'),'outfield']]],
+ ['Defending',[
+  ['tackles','Tackles','high',2,'/90',rate90('tackles'),'outfield'],
+  ['interceptions','Interceptions','high',2,'/90',rate90('interceptions'),'outfield'],
+  ['recoveries','Recoveries','high',1,'/90',rate90('recoveries'),'outfield'],
+  ['clearances','Clearances','high',2,'/90',rate90('clearances'),'outfield'],
+  ['blocks','Blocks','high',2,'/90',rate90('blocks'),'outfield'],
+  ['aerial_pct','Aerial duels won','high',1,'%',share('aerial_duels_won',['aerial_duels_total'],10),'outfield'],
+  ['duels_pct','Duels won','high',1,'%',share('duels_won',['duels_won','duels_lost'],20),'outfield'],
+  ['dribbled_past','Dribbled past','low',2,'/90',rate90('dribbled_past'),'outfield'],
+  ['fouls','Fouls committed','low',2,'/90',rate90('fouls'),'outfield']]],
+ ['Goalkeeping',[
+  ['saves','Saves','high',2,'/90',rate90('saves'),'keeper'],
+  ['save_pct','Save percentage','high',1,'%',share('saves',['saves','goals_conceded'],10),'keeper'],
+  ['goals_conceded','Goals conceded','low',2,'/90',rate90('goals_conceded'),'keeper'],
+  ['goals_prevented','Goals prevented (provider)','high',2,'/90',rate90('goals_prevented'),'keeper'],
+  ['keeper_claims','High claims','high',2,'/90',rate90('keeper_claims'),'keeper'],
+  ['keeper_sweeps','Sweeper actions','high',2,'/90',rate90('keeper_sweeps'),'keeper']]],
+];
+const playerProfileCohorts=new WeakMap();
+const isKeeperParts=parts=>contributionEvidence(parts,'saves').known>0;
+function profileCohort(index,competition,keeper,minimum){
+ let byIndex=playerProfileCohorts.get(index);if(!byIndex){byIndex=new Map();playerProfileCohorts.set(index,byIndex);}
+ const cacheKey=[competition,keeper,minimum].join('|');if(byIndex.has(cacheKey))return byIndex.get(cacheKey);
+ const entries=[];
+ for(const e of index.entities){
+  const parts=playerEvidenceParts(e,{competition});if(!parts.length)continue;
+  const minutes=contributionEvidence(parts,'minutes');if(!minutes.complete||!(minutes.total>=minimum)||isKeeperParts(parts)!==keeper)continue;
+  entries.push({id:e.id,values:Object.fromEntries(PLAYER_PROFILE.flatMap(([,rows])=>rows.map(([key,,,,,compute,who])=>[key,who==='both'||who===(keeper?'keeper':'outfield')?compute(parts):null])))});
+ }
+ byIndex.set(cacheKey,entries);return entries;
+}
+export function playerProfileCompetitions(result,players,id){
+ const index=playerEvidenceIndex(result,players),entity=index.byId.get(id);if(!entity)return [];
+ const leagues=new Set((result?.leagues||[]).map(b=>b.competition)),names=[...new Set(entity.parts.map(p=>p.competition))];
+ return names.map(competition=>({competition,league:leagues.has(competition),minutes:contributionEvidence(playerEvidenceParts(entity,{competition}),'minutes').total}))
+  .sort((a,b)=>Number(b.league)-Number(a.league)||(b.minutes??-1)-(a.minutes??-1)||a.competition.localeCompare(b.competition));
+}
+export function playerPercentileProfile(result,players,id,{competition=null,minimum=PLAYER_PROFILE_MIN_MINUTES,coverage=PLAYER_PROFILE_COVERAGE,min=PERCENTILE_MIN_COHORT}={}){
+ const index=playerEvidenceIndex(result,players);if(!index.available)return {available:false,reason:'Player evidence is unavailable in this snapshot.'};
+ const entity=index.byId.get(id);if(!entity)return {available:false,reason:'No player with this exact identity is retained at this cutoff.'};
+ const options=playerProfileCompetitions(result,players,id),chosen=options.some(o=>o.competition===competition)?competition:options[0]?.competition;
+ if(!chosen)return {available:false,reason:'No retained appearances.'};
+ const parts=playerEvidenceParts(entity,{competition:chosen}),minutes=contributionEvidence(parts,'minutes'),keeper=isKeeperParts(parts);
+ const cohort=profileCohort(index,chosen,keeper,minimum),eligible=minutes.complete&&minutes.total>=minimum,omitted=[];
+ const groups=PLAYER_PROFILE.map(([title,rows])=>({title,rows:rows.flatMap(([key,label,better,dp,unit,compute,who])=>{
+  if(who!=='both'&&who!==(keeper?'keeper':'outfield'))return [];
+  const population=cohort.map(c=>c.values[key]).filter(finite),value=compute(parts),sparse=cohort.length<min||population.length<coverage*cohort.length||population.length<min;
+  if(sparse){omitted.push(label);return [];}
+  const raw=eligible?midpointPercentile(value,population,min):null;
+  return [{key,label,better,dp,unit,value:finite(value)?value:null,cohort:population.length,raw,percentile:goodnessPercentile(raw,better),rank:eligible?cohortRank(value,population,better):null,
+   reason:!finite(value)?'Incomplete for this player: not every appearance reports it':!eligible?`Below the ${minimum}-minute floor`:null}];
+ })})).filter(g=>g.rows.length);
+ return {available:true,id,name:entity.name,competition:chosen,competitions:options,keeper,minimum,eligible,minutes:minutes.complete?minutes.total:null,
+  cohort:cohort.length,coverage,omitted,groups};
+}

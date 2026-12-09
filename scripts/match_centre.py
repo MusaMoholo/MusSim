@@ -28,6 +28,31 @@ def key(f):
     return '|'.join([f['competition'], f['home'], f['away'], str(f['kickoff'])[:10]])
 
 
+PROFILE_REAL = ('pl', 'pts', 'xpts', 'npxg', 'npxga', 'gf', 'ga', 'xg', 'xga', 'n_xg', 'n_stats', 'shots', 'shots_a',
+                'sot', 'sot_a', 'bigch', 'bigch_a', 'corners', 'poss')
+PROFILE_RATING = ('elo', 'att', 'def')
+
+
+def profile_cohorts(projection, teams):
+    """Each side's domestic-league table of match statistics and ratings, read from the pre-match snapshot only
+    (never a later one), so the page can rank the two sides with the same engine as the club page. Rows are
+    [team, *columns] to keep each stored response small. A side outside every domestic league in that snapshot has
+    no entry. Additive: older stored responses lack the field."""
+    ratings = {r['team']: r for r in (projection.get('ratings') or {}).get('teams', [])}
+    cohorts, sides = {}, {}
+    for team in teams:
+        block = next((b for b in projection.get('leagues', []) if any(t['team'] == team for t in b['teams'])), None)
+        if block is None:
+            continue
+        sides[team] = block['competition']
+        if block['competition'] not in cohorts:
+            cohorts[block['competition']] = [
+                [t['team'], *[(t.get('real') or {}).get(k) for k in PROFILE_REAL],
+                 *[(ratings.get(t['team']) or {}).get(k) for k in PROFILE_RATING]]
+                for t in block['teams']]
+    return {'schema': 1, 'columns': [*PROFILE_REAL, *PROFILE_RATING], 'cohorts': cohorts, 'sides': sides}
+
+
 def clock(raw, shot=False):
     minute = number(raw.get('min' if shot else 'time'))
     added = number(raw.get('minAdded' if shot else 'overloadTime')) or 0
@@ -251,6 +276,7 @@ class MatchCentre:
                 following = {key(f):f for f in schedule if team in [f.get('home'),f.get('away')] and f['kickoff'] > fixture['kickoff'] and not f.get('result') and (number(f.get('p_occurs')) is None or number(f.get('p_occurs'))==1)}
                 context[team] = {'rating':strength,'form':[{field:r.get(field) for field in ['competition','home','away','kickoff','home_goals','away_goals','home_xg','away_xg','outcome']} for r in past[:5]],'next':[{field:f.get(field) for field in ['competition','home','away','kickoff']} for f in sorted(following.values(),key=lambda f:(f['kickoff'],f['competition'],f['home'],f['away']))[:3]]}
             before['context'] = context
+            before['profile'] = profile_cohorts(p, [fixture['home'], fixture['away']])
         bridge = []
         if before and after:
             for team in [fixture['home'], fixture['away']]:
@@ -264,7 +290,7 @@ class MatchCentre:
                         bridge.append({'team': team, 'metric': metric, 'before': first, 'after': last, 'delta': last-first})
         for item in [before, after]:
             if item:item.pop('projection', None)
-        return before, {'before': {k:v for k,v in before.items() if k != 'fixture'} if before else None,
+        return before, {'before': {k:v for k,v in before.items() if k not in ('fixture', 'profile')} if before else None,
                         'after': after, 'rows': bridge}
 
     def detail(self, day, competition, home, away, match_day):
