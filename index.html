@@ -465,6 +465,45 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
 
  .scroll[data-overflow=true]::before{content:attr(data-scroll-hint);position:sticky;left:0;display:block;width:max-content;max-width:100%;font-size:11px;color:var(--dim);padding:4px 0 8px}
 }
+  /* Percentile bars (FotMob-style): the fill is the percentile, fuller always means better. The colour
+     runs red -> amber -> green from the theme's own --bad/--warn/--good; the number is always printed. */
+  .pbars h3{margin:18px 0 6px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+  .pbars h3:first-child{margin-top:4px}
+  .pbar-row{display:grid;grid-template-columns:minmax(120px,1.3fr) 58px minmax(90px,3fr) 38px;gap:10px;align-items:center;padding:5px 0;border-bottom:1px solid var(--line)}
+  .pbar-row:last-child{border-bottom:0}
+  .pbar-name{font-size:13px;min-width:0;overflow-wrap:anywhere}
+  .pbar-name i{font-style:normal;color:var(--dim);margin-left:4px;font-size:11px}
+  .pbar-value{font-variant-numeric:tabular-nums;text-align:right;font-size:13px;color:var(--dim)}
+  .pbar{display:block;height:10px;border-radius:5px;background:var(--panel2);overflow:hidden;position:relative}
+  .pbar>i{display:block;height:100%;width:calc(var(--p,0) * 1%);background:var(--pc,var(--dim));border-radius:5px;min-width:3px}
+  .pbar-row[data-pct=""] .pbar>i{width:0;min-width:0}
+  .pbar-pill{display:inline-block;min-width:34px;text-align:center;font-size:12px;font-weight:700;border-radius:11px;padding:2px 6px;background:var(--pc,var(--panel2));color:var(--on-accent);font-variant-numeric:tabular-nums}
+  .pbar-row[data-pct=""] .pbar-pill{background:var(--panel2);color:var(--dim);font-weight:400}
+  .seed-band-notes{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;margin:12px 0 4px;font-size:13px}.seed-band-notes dt{font-weight:650}.seed-band-notes dd{margin:0;color:var(--dim)}
+  @media(max-width:720px){.seed-band-notes{grid-template-columns:1fr}.seed-band-notes dd{margin-bottom:6px}}
+  .pbar-row[data-pct=""] .pbar-name,.pbar-row[data-pct=""] .pbar-value{opacity:.75}
+  /* Two sides compared (predicted game): a stacked share bar for quantities that split, mirrored fills for
+     probabilities and percentiles that do not. Values are always printed at the ends. */
+  .vs-head,.pair-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;font-weight:650;margin:10px 0 2px}
+  .vs-head>span:last-child,.pair-head>span:last-child{text-align:right}.pair-head small{display:block;font-weight:400;color:var(--dim);font-size:11px}
+  .vs-head .dot,.pair-head .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}.vs-head>span:last-child .dot,.pair-head>span:last-child .dot{margin:0 0 0 6px}
+  .dot.h,.vs-bar i.h{background:var(--accent)}.dot.a,.vs-bar i.a{background:var(--mid)}
+  .vs-row{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px 10px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line)}
+  .vs-row:last-child{border-bottom:0}.vs-name{text-align:center;font-size:13px;color:var(--dim)}
+  .vs-val{font-variant-numeric:tabular-nums;font-weight:650}.vs-val.a{text-align:right}
+  .vs-bar{grid-column:1/-1;display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden;background:var(--panel2)}
+  .vs-bar i{display:block;height:100%}.vs-bar.dual{gap:4px;background:none;overflow:visible}
+  .vs-bar .half{flex:1;display:flex;background:var(--panel2);border-radius:4px;overflow:hidden}.vs-bar .half.h{justify-content:flex-end}
+  .vs-bar .half i{width:calc(var(--p,0) * 1%);background:var(--pc,var(--accent))}.vs-bar .half.h i.h{background:var(--pc,var(--accent))}.vs-bar .half.a i.a{background:var(--pc,var(--mid))}
+  .hda{display:flex;gap:2px;height:12px;border-radius:6px;overflow:hidden;margin:10px 0 4px;background:var(--panel2)}
+  .hda i{display:block;height:100%}.hda i.h{background:var(--accent)}.hda i.d{background:var(--line)}.hda i.a{background:var(--mid)}
+  .hda-key{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  .pbar-pair{display:grid;grid-template-columns:44px 36px minmax(60px,1fr) 36px 44px;grid-template-areas:"name name name name name" "hv hp bar ap av";gap:3px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+  .pbar-pair:last-child{border-bottom:0}.pbar-pair .pbar-name{grid-area:name;text-align:center;color:var(--dim);font-size:13px}
+  .pbar-pair .hv{grid-area:hv}.pbar-pair .hp{grid-area:hp}.pbar-pair .vs-bar{grid-area:bar}.pbar-pair .ap{grid-area:ap}.pbar-pair .av{grid-area:av;text-align:right}
+  .pbar-pair .pbar-value{font-size:12px}.pbar-pair .pbar-value.h{text-align:left}
+  .pbar-pair[data-home-pct=""] .vs-bar .half.h i,.pbar-pair[data-away-pct=""] .vs-bar .half.a i{width:0}
+  @media(max-width:720px){.pbar-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name value" "bar pill";gap:4px 10px;padding:8px 0}.pbar-row .pbar-name{grid-area:name}.pbar-row .pbar-value{grid-area:value}.pbar-row .pbar{grid-area:bar}.pbar-row .pbar-pill{grid-area:pill}}
 </style>
 <link rel="manifest" href="/MusSim/manifest.webmanifest"><link rel="apple-touch-icon" href="/MusSim/apple-touch-icon.png"><link rel="icon" href="/MusSim/icon.svg"></head>
 <body>
@@ -592,11 +631,75 @@ async function drawWorkspaceAgenda(){
  afterRender();
  if(AGENDA_SCOPE==='following'&&workspacePreferences().following.some(id=>id.startsWith('player:'))&&!playersSettled())ensurePlayers().then(()=>{if(RESULT===result&&!MATCH_PAGE&&WORKSPACE_SECTION==='matches')drawWorkspaceAgenda();});
 }
+// ---- Predicted game: the stored pre-match forecast, drawn FotMob-style. Nothing here is refitted. ----
+function vsRowHtml(key, name, home, away, {dp = 2, pctValues = false, mode = "share", format = null} = {}) {
+  if (![home, away].every(v => Number.isFinite(v) && v >= 0 && (!pctValues || v <= 1))) return "";
+  const show = v => format ? format(v) : pctValues ? pct(v) : Number(v).toFixed(dp), total = home + away;
+  const hs = total > 0 ? 100 * home / total : 50;
+  const bar = mode === "share" ? `<span class="vs-bar"><i class="h" style="width:${hs.toFixed(1)}%"></i><i class="a" style="width:${(100 - hs).toFixed(1)}%"></i></span>`
+    : `<span class="vs-bar dual"><span class="half h"><i class="h" style="--p:${(100 * home).toFixed(1)}"></i></span><span class="half a"><i class="a" style="--p:${(100 * away).toFixed(1)}"></i></span></span>`;
+  return `<div class="vs-row" data-vs-metric="${esc(key)}" data-home="${home}" data-away="${away}" data-mode="${mode}" role="group" aria-label="${esc(`${name}: home ${show(home)}, away ${show(away)}`)}"><span class="vs-val h">${show(home)}</span><span class="vs-name">${esc(name)}</span><span class="vs-val a">${show(away)}</span>${bar}</div>`;
+}
+const PROFILE_REAL_KEYS = ["pl", "pts", "xpts", "npxg", "npxga", "gf", "ga", "xg", "xga", "n_xg", "n_stats", "shots", "shots_a", "sot", "sot_a", "bigch", "bigch_a", "corners", "poss"];
+// Compact [team, ...columns] rows from the stored pre-match response back into the entries teamProfile ranks.
+function profileEntries(profile, competition) {
+  const rows = profile?.cohorts?.[competition], columns = profile?.columns;
+  if (!Array.isArray(rows) || !Array.isArray(columns)) return [];
+  const at = Object.fromEntries(columns.map((c, i) => [c, i + 1]));
+  return rows.map(r => {
+    const real = Object.fromEntries(PROFILE_REAL_KEYS.map(k => [k, r[at[k]]])), att = r[at.att], def = r[at.def];
+    return {team: r[0], real, strength: {elo: r[at.elo], att, def, net: Number.isFinite(att) && Number.isFinite(def) ? att - def : null}};
+  });
+}
+function pairRowHtml(a, b, noun = "clubs") {
+  const part = r => {const has = r.percentile != null; return {has, p: has ? Math.min(100, Math.max(0, r.percentile)) : null, shown: r.value == null ? "—" : Number(r.value).toFixed(r.dp) + (r.unit === "%" ? "%" : "")};};
+  const x = part(a), y = part(b), fill = p => p.has ? ` style="--p:${p.p.toFixed(1)};--pc:${pctColor(p.p)}"` : "";
+  const pill = (p, cls) => `<span class="pbar-pill ${cls}" aria-hidden="true"${p.has ? ` style="--pc:${pctColor(p.p)}"` : ""}>${p.has ? Math.round(p.p) : "—"}</span>`;
+  const name = `${a.label}: home ${x.shown}${x.has ? ` (${ordinal(Math.round(x.p))} percentile)` : ""}, away ${y.shown}${y.has ? ` (${ordinal(Math.round(y.p))} percentile)` : ""}${a.better === "low" ? "; lower is better" : ""}`;
+  return `<div class="pbar-pair" data-pair-metric="${esc(a.key)}" data-home-value="${a.value ?? ""}" data-away-value="${b.value ?? ""}" data-home-pct="${x.has ? x.p.toFixed(1) : ""}" data-away-pct="${y.has ? y.p.toFixed(1) : ""}" data-better="${esc(a.better)}" role="group" aria-label="${esc(name)}">`
+    + `<span class="pbar-name">${esc(a.label)}${a.better === "low" ? '<i aria-hidden="true"> ↓</i>' : ""}</span><span class="pbar-value hv h">${x.shown}</span>${pill(x, "hp")}`
+    + `<span class="vs-bar dual"><span class="half h"><i${fill(x)}></i></span><span class="half a"><i${fill(y)}></i></span></span>${pill(y, "ap")}<span class="pbar-value av a">${y.shown}</span></div>`;
+}
+const PAIR_HEADLINE = ["gf", "xg", "shots", "bigch", "ga", "xga", "shots_a", "pts", "poss", "elo", "att", "def"];
+function centreProfileHtml(data) {
+  const f = data.pre_match?.fixture, profile = data.pre_match?.profile;
+  if (!f) return "";
+  const head = `<details class="match-support" data-centre-profile="1"><summary>How the sides compare</summary>`;
+  if (!profile) return `${head}<p class="note">League profiles are not stored in this response.</p></details>`;
+  const sides = [f.home, f.away].map(team => {
+    const competition = profile.sides?.[team], entries = competition ? profileEntries(profile, competition) : [];
+    return {team, competition, profile: entries.length ? WORKSPACE.teamProfile(entries, team) : null};
+  });
+  if (!sides.every(s => s.profile?.available)) return `${head}<p class="note">${sides.filter(s => !s.profile?.available).map(s => esc(s.team)).join(" and ")} ${sides.filter(s => !s.profile?.available).length > 1 ? "have" : "has"} no domestic-league match statistics in this pre-match snapshot, so the two cannot be ranked side by side.</p></details>`;
+  const rowsOf = side => Object.fromEntries(side.profile.groups.flatMap(g => g.rows.map(r => [r.key, r])));
+  const home = rowsOf(sides[0]), away = rowsOf(sides[1]), keys = Object.keys(home).filter(k => away[k]);
+  const lead = keys.filter(k => PAIR_HEADLINE.includes(k)), rest = keys.filter(k => !PAIR_HEADLINE.includes(k));
+  const same = sides[0].competition === sides[1].competition;
+  const side = (s, cls) => `<span>${cls === "h" ? '<i class="dot h"></i>' : ""}${centreBadge(s.team)}${esc(WORKSPACE.shortTeamName(s.team))}${cls === "a" ? '<i class="dot a"></i>' : ""}<small>${esc(label(s.competition))} · ${s.profile.cohort} clubs</small></span>`;
+  return `${head}<p class="note"><b>Percentile within ${same ? esc(label(sides[0].competition)) : "each side’s own league"}</b> · per match · stored before kickoff (data through ${esc(data.pre_match.as_of)}) · fuller bar = better · ↓ smaller is better · number is the percentile</p>
+    <div class="pair-head">${side(sides[0], "h")}${side(sides[1], "a")}</div>${lead.map(k => pairRowHtml(home[k], away[k])).join("")}
+    ${rest.length ? `<details class="match-support"><summary>All ${keys.length} statistics</summary>${rest.map(k => pairRowHtml(home[k], away[k])).join("")}</details>` : ""}</details>`;
+}
+function centreForecastHtml(data) {
+  const f = data.pre_match?.fixture;
+  if (!f) return "";
+  const l = f.ladder, sum = l ? l.h1 + l.d + l.a1 : NaN, strip = l && [l.h1, l.d, l.a1].every(v => Number.isFinite(v) && v >= 0) && Math.abs(sum - 1) < 0.002
+    ? `<div class="hda" data-hda="${[l.h1, l.d, l.a1].join("|")}" role="img" aria-label="${esc(`${f.home} ${pct(l.h1)}, draw ${pct(l.d)}, ${f.away} ${pct(l.a1)}`)}"><i class="h" style="width:${(100 * l.h1).toFixed(2)}%"></i><i class="d" style="width:${(100 * l.d).toFixed(2)}%"></i><i class="a" style="width:${(100 * l.a1).toFixed(2)}%"></i></div>` : "";
+  const goals = vsRowHtml("mean_goals", "Expected goals", f.mean_h, f.mean_a, {dp: 2});
+  const more = [vsRowHtml("cs", "Clean sheet", f.cs_h, f.cs_a, {pctValues: true, mode: "dual"}),
+    Number.isFinite(f.over25) && f.over25 >= 0 && f.over25 <= 1 ? `<div class="vs-row" data-vs-metric="over25" data-value="${f.over25}"><span class="vs-val">${pct(f.over25)}</span><span class="vs-name">Over 2.5 goals</span><span></span></div>` : "",
+    Number.isFinite(f.btts) && f.btts >= 0 && f.btts <= 1 ? `<div class="vs-row" data-vs-metric="btts" data-value="${f.btts}"><span class="vs-val">${pct(f.btts)}</span><span class="vs-name">Both teams score</span><span></span></div>` : ""].join("");
+  const side = (team, cls) => `<span>${cls === "h" ? '<i class="dot h"></i>' : ""}${esc(WORKSPACE.shortTeamName(team))}${cls === "a" ? '<i class="dot a"></i>' : ""}</span>`;
+  return `<div class="predicted" data-centre-forecast="1">${strip}${strip ? `<div class="hda-key"><span>${esc(WORKSPACE.shortTeamName(f.home))} ${pct(l.h1)}</span><span>Draw ${pct(l.d)}</span><span>${esc(WORKSPACE.shortTeamName(f.away))} ${pct(l.a1)}</span></div>` : ""}
+    ${goals ? `<div class="vs-head">${side(f.home, "h")}${side(f.away, "a")}</div>${goals}` : ""}
+    ${more.trim() ? `<details class="match-support"><summary>More forecast markets</summary><p class="note">90 minutes · from the stored pre-match simulation · clean sheets are separate chances for each side</p>${more}</details>` : ""}${centreProfileHtml(data)}</div>`;
+}
 function centrePreviewHtml(data){
  const pre=data.pre_match,f=pre?.fixture,realised=MC.realisedForecast(data),entry=f?{f,keys:pre.keys,competition:data.fixture.competition,kind:kindOf(data.fixture.competition),realisedOutcome:realised?.index}:null;
  if(!f)return '<div class="panel"><h2>Preview</h2><p class="note">No eligible pre-match forecast is retained for this pairing. Later forecasts are not used as its preview.</p></div>';
  const odds=f.ladder?[f.ladder.h1,f.ladder.d,f.ladder.a1]:null;
  return `<div class="panel"><h2>Pre-match forecast</h2><p class="note"><b>Stored before kickoff</b> · snapshot ${esc(pre.snapshot)} · data through ${esc(pre.as_of)} · 90-minute win / draw / loss</p>${odds?`<div class="centre-odds">${[f.home,'Draw',f.away].map((t,i)=>`<div><span>${esc(t)}</span><strong data-centre-odds="${odds[i]}">${pct(odds[i])}</strong></div>`).join('')}</div>`:'<p class="note">Match odds unavailable.</p>'}
+ ${centreForecastHtml(data)}
  ${data.fixture.result?MC.realisedHtml(data):''}${f.top?.length?`<details class="centre-original-scores"${data.fixture.result?'':' open'}><summary>Original likeliest scores</summary><p class="note">${f.top.slice(0,5).map(([score,p])=>esc(score)+' '+pct(p)).join(' · ')}</p></details>`:''}
  <p class="note">Conditional fate chances · win / draw / loss from each side’s perspective · SWING in percentage points${realised?.score?' · outlined column is the actual 90-minute result':''}</p><div class="grid2">${matchStakesHtml(entry,true)}${matchStakesHtml(entry,false)}</div>${centreContextHtml(data)}</div>`;
 }
@@ -694,15 +797,41 @@ async function drawClubDirectory(){
 function clubHeaderHtml(team){return `<div class="panel" data-club-centre="${esc(team)}"><div class="home-section-head"><div><div class="eyebrow">CLUB</div><h2>${centreBadge(team)}${esc(team)}</h2><p class="note">${RESULT.params.season}/${String(RESULT.params.season+1).slice(-2)} · snapshot ${esc(RESULT.source?.date||'live')} · data through ${esc(RESULT.as_of)}</p></div><div class="row"><button class="ghost" id="club-compare-this">Compare club</button>${workspaceFollowButton(team)}<button class="ghost" id="team-page-close" data-team-close="1">Back to dashboard</button></div></div><div class="row club-toolbar">${clubSelect('club-section','Section',WORKSPACE.CLUB_SECTIONS,CLUB_SECTION)}${clubSelect('club-scope','Competition',[['all','All competitions'],['leagues','Domestic leagues'],...clubCompetitions(team).map(c=>[c,label(c)])],CLUB_SCOPE)}${['performance'].includes(CLUB_SECTION)?clubPerformanceControls():''}</div>${clubCoverageHtml()}</div>`;}
 function clubPerformanceControls(){return clubSelect('club-venue','Venue',[['all','Home & away'],['home','Home'],['away','Away']],CLUB_VENUE);}
 
+// Percentile bars. The fill is the "fuller is better" percentile; the raw midpoint rank, the value and the
+// cohort size stay on the row as data attributes and in the accessible name, so colour is never the only cue.
+const pctColor = (p) => p == null ? "" : p < 50 ? `color-mix(in srgb,var(--warn) ${Math.round(p * 2)}%,var(--bad))`
+  : `color-mix(in srgb,var(--good) ${Math.round((p - 50) * 2)}%,var(--warn))`;
+function percentileRowHtml(r, {noun = "clubs", format = (v, dp) => Number(v).toFixed(dp)} = {}) {
+  const has = r.percentile != null, p = has ? Math.min(100, Math.max(0, r.percentile)) : null;
+  const shown = r.value == null ? "—" : format(r.value, r.dp) + (r.unit === "%" ? "%" : "");
+  const name = `${r.label}: ${shown}${has ? `, ${ordinal(Math.round(p))} percentile of ${r.cohort} ${noun}${r.better === "low" ? "; lower is better, so a fuller bar means a smaller value" : ""}` : `, no percentile: ${r.reason || "unavailable"}`}`;
+  return `<div class="pbar-row" data-pct-metric="${esc(r.key)}" data-value="${r.value ?? ""}" data-pct="${has ? p.toFixed(1) : ""}" data-raw-pct="${r.raw == null ? "" : r.raw.toFixed(1)}" data-rank="${r.rank ?? ""}" data-n="${r.cohort ?? ""}" data-better="${esc(r.better)}"${has ? ` style="--p:${p.toFixed(1)};--pc:${pctColor(p)}"` : ""} title="${esc(has ? `${ordinal(r.rank)} of ${r.cohort} ${noun}${r.better === "low" ? " · lower is better" : ""}` : r.reason || "Unavailable")}">`
+    + `<span class="pbar-name">${esc(r.label)}${r.better === "low" ? '<i aria-hidden="true">↓</i>' : ""}</span><span class="pbar-value">${shown}</span>`
+    + `<span class="pbar" role="img" aria-label="${esc(name)}"><i></i></span><span class="pbar-pill" aria-hidden="true">${has ? Math.round(p) : "—"}</span></div>`;
+}
+function percentileBarsHtml(profile, options) {
+  return `<div class="pbars" data-percentile-profile="${esc(profile.team || "")}">${profile.groups.map(g => `<h3>${esc(g.title)}</h3>${g.rows.map(r => percentileRowHtml(r, options)).join("")}`).join("")}</div>`;
+}
+// A club's league profile: its own domestic league's clubs are the cohort, from the stored current table.
+function clubProfileHtml(team) {
+  const block = RESULT.leagues.find(b => b.teams.some(t => t.team === team));
+  if (!block) return "";
+  const entries = block.teams.map(t => ({team: t.team, real: t.real, strength: WORKSPACE.clubStrength(RESULT, t.team, "all")}));
+  const profile = WORKSPACE.teamProfile(entries, team), mine = block.teams.find(t => t.team === team)?.real || {};
+  const head = `<div class="home-section-head"><h2>League profile</h2></div>`;
+  if (!profile.available) return `<div class="panel" data-club-profile="${esc(team)}">${head}<p class="note">This snapshot stores no match statistics for ${esc(team)}, or fewer than ${WORKSPACE.PERCENTILE_MIN_MATCHES} covered matches. Nothing is estimated.</p></div>`;
+  return `<div class="panel" data-club-profile="${esc(team)}" data-profile-cohort="${profile.cohort}">${head}<p class="note"><b>Percentile among ${profile.cohort} ${esc(label(block.competition))} clubs</b> · per match · fuller bar = better · ↓ smaller is better · number is the percentile</p>
+    <p class="note" data-profile-coverage="${mine.pl ?? ""}|${mine.n_xg ?? ""}|${mine.n_stats ?? ""}">${mine.pl ?? "—"} matches with results · ${mine.n_xg ?? "—"} with xG · ${mine.n_stats ?? "—"} with team stats (shots, chances, corners, possession)</p>${percentileBarsHtml(profile)}</div>`;
+}
 function clubSeasonHtml(team,pool){
  const blocks=[...RESULT.leagues,...RESULT.uefa,...(RESULT.cups||[])].filter(b=>WORKSPACE.clubScopeIncludes(RESULT,b.competition,CLUB_SCOPE)&&b.teams.some(t=>t.team===team));
- const summaries=blocks.map(b=>{const row=b.teams.find(t=>t.team===team),kind=kindOf(b.competition),metrics=[['p_win',kind==='league'?'Title':'Win'],...(kind==='league'?[['p_ucl','UCL'],['p_uel','UEL'],['p_uecl','UECL'],['p_releg','REL']]:kind==='uefa'?[['p_top8','Top 8'],['p_top24','Top 24']]:[])].filter(([k])=>Number.isFinite(row[k])&&row[k]>=0&&row[k]<=1);
-  return `<section class="panel" data-club-competition="${esc(b.competition)}"><div class="home-section-head"><h2>${esc(label(b.competition))}</h2><button class="text-button" data-workspace-comp="${esc(b.competition)}">Open competition</button></div><div class="club-kpis">${[['PL',row.now?.pl??row.real?.pl],['POS',placesNow(b)?.[team]],['PTS',row.now?.pts??row.real?.pts],['XPTS',row.mean_pts],['XPOS',row.mean_pos]].filter(([,v])=>Number.isFinite(v)).map(([name,v])=>`<div><span>${name}</span><strong data-club-summary="${esc(b.competition+'|'+name)}" data-value="${v??''}">${v==null?'—':['XPTS','XPOS'].includes(name)?fx1(v):v}</strong></div>`).join('')}</div><div class="scroll"><table><thead><tr><th class="tie">Fate</th><th>Chance</th><th>${moveName()}</th></tr></thead><tbody>${metrics.map(([key,name])=>`<tr><td class="tie"><button class="text-button" data-open-entity="${esc('race:'+RESULT.params.season+':'+encodeURIComponent(b.competition)+':'+key)}">${name}</button></td><td data-club-fate="${esc(b.competition+'|'+key)}" data-value="${row[key]}">${pct(row[key])}</td>${moveCell(b.competition,team,key)}</tr>`).join('')}</tbody></table></div></section>`;
+ const summaries=blocks.map(b=>{const row0=b.teams.find(t=>t.team===team),kind=kindOf(b.competition),row=kind==='league'?{...row0,p_europe:europeOf(b,row0)}:row0,metrics=[['p_win',kind==='league'?'Title':'Win'],...(kind==='league'?[['p_ucl','UCL'],['p_uel','UEL'],['p_uecl','UECL'],['p_europe','Europe'],['p_releg','REL']]:kind==='uefa'?[['p_top8','Top 8'],['p_top24','Top 24']]:[])].filter(([k])=>Number.isFinite(row[k])&&row[k]>=0&&row[k]<=1);
+  return `<section class="panel" data-club-competition="${esc(b.competition)}"><div class="home-section-head"><h2>${esc(label(b.competition))}</h2><button class="text-button" data-workspace-comp="${esc(b.competition)}">Open competition</button></div><div class="club-kpis">${[['PL',row.now?.pl??row.real?.pl],['POS',placesNow(b)?.[team]],['PTS',row.now?.pts??row.real?.pts],['XPTS',row.mean_pts],['XPOS',row.mean_pos]].filter(([,v])=>Number.isFinite(v)).map(([name,v])=>`<div><span>${name}</span><strong data-club-summary="${esc(b.competition+'|'+name)}" data-value="${v??''}">${v==null?'—':['XPTS','XPOS'].includes(name)?fx1(v):v}</strong></div>`).join('')}</div><div class="scroll"><table><thead><tr><th class="tie">Fate</th><th>Chance</th><th>${moveName()}</th></tr></thead><tbody>${metrics.map(([key,name])=>`<tr><td class="tie">${key==='p_europe'?name:`<button class="text-button" data-open-entity="${esc('race:'+RESULT.params.season+':'+encodeURIComponent(b.competition)+':'+key)}">${name}</button>`}</td><td data-club-fate="${esc(b.competition+'|'+key)}" data-value="${row[key]}">${pct(row[key])}</td>${moveCell(b.competition,team,key)}</tr>`).join('')}</tbody></table></div>${kind==='uefa'?clubSeedBandsHtml(b,row0,team):''}</section>`;
  }).join('');
  const fixtures=pool.fixtures.filter(f=>(f.home===team||f.away===team)&&WORKSPACE.clubScopeIncludes(RESULT,f.competition,CLUB_SCOPE)),next=fixtures.find(f=>!f.result&&f.kickoff.slice(0,10)>RESULT.as_of),load=WORKSPACE.clubWorkload(RESULT,pool,team,14);
  const entry=next?{f:next,competition:next.competition,kind:next.kind||kindOf(next.competition),keys:next.stakes_of||STAKES_OF[kindOf(next.competition)]||[],caption:WORKSPACE.fixtureSentence(next,label(next.competition)),captionHtml:WORKSPACE.fixtureHtml(next,label(next.competition),{badge:centreBadge})}:null;
  return `<div class="panel"><div class="home-section-head"><h2>Season outlook</h2>${windowsOf().length?`<div><label>Change over</label>${winRow()}</div>`:''}</div><p class="note"><b>Forecasts by competition</b> · season outcomes · changes share ${moveName()} · unavailable values stay —</p><p class="note"><b>Last14 days, all competitions</b> · ${load.matches} completed matches · ${load.minutes==null?'recorded minutes unavailable':load.minutes+' recorded minutes'} · no predicted workload</p></div>${summaries||'<div class="panel"><p class="note">No active forecast for this club in the selected competition.</p></div>'}
- <div class="panel"><h2>Next confirmed fixture</h2>${next?`${fixtureLinkHtml(next)}`:'<p class="note">No confirmed future pairing stored in this scope.</p>'}</div>${entry?.f.ladder?teamNextStakes(team,[entry]):''}`;
+ ${clubProfileHtml(team)}<div class="panel"><h2>Next confirmed fixture</h2>${next?`${fixtureLinkHtml(next)}`:'<p class="note">No confirmed future pairing stored in this scope.</p>'}</div>${entry?.f.ladder?teamNextStakes(team,[entry]):''}`;
 }
 function clubMetricTableHtml(names,pool,scope=CLUB_SCOPE){
  const rows=names.map(team=>({team,p:WORKSPACE.clubPerformance(RESULT,pool,team,clubOptions(scope)),r:WORKSPACE.clubStrength(RESULT,team,scope)}));
@@ -761,7 +890,7 @@ function clubPeerHtml(anchor,pool,scope){
 function clubForecastComparisonHtml(names,scope){
  const block=[...RESULT.leagues,...RESULT.uefa,...(RESULT.cups||[])].find(b=>b.competition===scope);
  if(!block)return '<div class="panel"><h2>Season forecasts</h2><p class="note">Choose a single competition to compare its positions, points and fate probabilities within the same population.</p></div>';
- const kind=kindOf(scope),sources=names.map(team=>({team,row:block.teams.find(t=>t.team===team)})),metrics=[['pos','POS',s=>placesNow(block)?.[s.team]],['pts','PTS',s=>s.row?.now?.pts??s.row?.real?.pts],['mean_pts','XPTS',s=>s.row?.mean_pts],['mean_pos','XPOS',s=>s.row?.mean_pos],['p_win',kind==='league'?'Title':'Win',s=>s.row?.p_win],...(kind==='league'?[['p_ucl','UCL',s=>s.row?.p_ucl],['p_uel','UEL',s=>s.row?.p_uel],['p_uecl','UECL',s=>s.row?.p_uecl],['p_releg','REL',s=>s.row?.p_releg]]:kind==='uefa'?[['p_top8','Top 8',s=>s.row?.p_top8],['p_top24','Top 24',s=>s.row?.p_top24]]:[])];
+ const kind=kindOf(scope),sources=names.map(team=>({team,row:block.teams.find(t=>t.team===team)})),metrics=[['pos','POS',s=>placesNow(block)?.[s.team]],['pts','PTS',s=>s.row?.now?.pts??s.row?.real?.pts],['mean_pts','XPTS',s=>s.row?.mean_pts],['mean_pos','XPOS',s=>s.row?.mean_pos],['p_win',kind==='league'?'Title':'Win',s=>s.row?.p_win],...(kind==='league'?[['p_ucl','UCL',s=>s.row?.p_ucl],['p_uel','UEL',s=>s.row?.p_uel],['p_uecl','UECL',s=>s.row?.p_uecl],['p_europe','Europe',s=>s.row?europeOf(block,s.row):null],['p_releg','REL',s=>s.row?.p_releg]]:kind==='uefa'?[['p_top8','Top 8',s=>s.row?.p_top8],['p_top24','Top 24',s=>s.row?.p_top24]]:[])];
  return `<div class="panel"><h2>Season forecasts · ${esc(label(scope))}</h2><p class="note"><b>Full-season outcomes</b> · current data cutoff · independent of the match-window and venue filters above · ${moveName()} over the shared window</p><div class="scroll"><table class="club-comparison-table"><thead><tr><th class="tie">Measure</th>${names.map(t=>`<th class="team">${esc(t)}</th>`).join('')}</tr></thead><tbody>${metrics.map(([key,name,get])=>`<tr><td class="tie">${name}</td>${sources.map(source=>{const raw=get(source),v=Number.isFinite(raw)&&(!key.startsWith('p_')||raw>=0&&raw<=1)?raw:null;return `<td data-club-forecast="${esc(source.team+'|'+key)}" data-value="${v??''}">${v==null?'—':key.startsWith('p_')?pct(v):key.startsWith('mean_')?fx1(v):v}</td>`;}).join('')}</tr>${key.startsWith('p_')?`<tr><td class="tie">${name} · ${moveName()}</td>${sources.map(source=>moveCell(scope,source.team,key)).join('')}</tr>`:''}`).join('')}</tbody></table></div></div>`;
 }
 function clubComparisonHtml(pool){
@@ -993,19 +1122,32 @@ function playerProfilePageHtml(){
  const data=WORKSPACE.playerProfileEvidence(RESULT,playersPayload(),PLAYER_PROFILE_ID,{competition:PLAYER_SCOPE,team:PLAYER_EVIDENCE_TEAM}),entity=data.entity;
  if(!entity)return `<div class="panel"><h2>Player unavailable</h2><p class="note">No player with this exact identity is retained at this cutoff.</p><button class="ghost" id="player-profile-find">Find another player</button></div>`;
  const clubs=[...new Set(entity.parts.map(p=>p.team).filter(Boolean))],metricCell=(ev,key)=>`<td data-profile-metric="${esc(key)}" data-total="${ev.total??''}" data-observed="${ev.observed??''}" data-known="${ev.known}" data-appearances="${ev.appearances}">${playerValueLabel(ev.total,key)}${ev.total==null&&ev.observed!=null?`<small class="player-partial">${playerValueLabel(ev.observed,key)} known · ${ev.known}/${ev.appearances}</small>`:''}</td>`;
- return `<div class="panel" data-player-profile-page="${esc(entity.id)}"><div class="home-section-head"><div><div class="eyebrow">PLAYER PROFILE</div><h2 id="player-profile-heading" tabindex="-1">${esc(entity.name)}</h2><p class="note">${entity.teams.map(esc).join(' / ')} · ${RESULT.params.season}/${String(RESULT.params.season+1).slice(-2)} · through ${esc(RESULT.as_of)}</p></div><div class="row">${WORKSPACE.entityFollowButtonHtml(entity,workspacePreferences().following)}<button class="ghost" id="player-compare-profile">Compare player</button><button class="ghost" id="player-profile-find">Find another player</button></div></div><div class="row">${clubSelect('player-profile-club','Club contribution',[['all','Every club'],...clubs.map(t=>[t,t])],PLAYER_EVIDENCE_TEAM)}</div><div class="club-kpis">${['goals','xg','xa','chances_created'].map(key=>{const e=data.metrics[key],name=WORKSPACE.PROFILE_METRICS.find(([k])=>k===key)[1];return `<div><span>${esc(name)}</span><strong>${playerValueLabel(e.total,key)}</strong><small>${e.total==null&&e.observed!=null?playerValueLabel(e.observed,key)+' known · ':''}${e.known}/${e.appearances} appearances</small></div>`;}).join('')}</div><p class="note"><b>Covered appearances only</b> · xG includes penalties · own goals/shootouts excluded · — incomplete or unavailable · known contributions stay separate</p>${!data.parts.length?'<p class="note">No retained contributions in this competition and club scope.</p>':`<div class="scroll"><table><thead><tr><th class="tie">Competition</th><th class="team">Club stint</th><th>Apps</th>${WORKSPACE.PROFILE_METRICS.map(([,name])=>`<th>${esc(name)}</th>`).join('')}</tr></thead><tbody>${data.stints.map(r=>`<tr data-player-stint="${esc(r.competition+'|'+(r.team||''))}"><td class="tie">${esc(label(r.competition))}</td><td class="team">${r.team?`<button class="text-button" data-team="${esc(r.team)}">${esc(r.team)}</button>`:'Club allocation unavailable'}</td><td>${r.source.matches??'—'}</td>${WORKSPACE.PROFILE_METRICS.map(([key])=>metricCell(r.metrics[key],key)).join('')}</tr>`).join('')}<tr class="player-total"><td colspan="2" class="team">Selected total</td><td>${data.metrics.minutes.appearances}</td>${WORKSPACE.PROFILE_METRICS.map(([key])=>metricCell(data.metrics[key],key)).join('')}</tr></tbody></table></div>`}</div>`;
+ return `<div class="panel" data-player-profile-page="${esc(entity.id)}"><div class="home-section-head"><div><div class="eyebrow">PLAYER PROFILE</div><h2 id="player-profile-heading" tabindex="-1">${esc(entity.name)}</h2><p class="note">${entity.teams.map(esc).join(' / ')} · ${RESULT.params.season}/${String(RESULT.params.season+1).slice(-2)} · through ${esc(RESULT.as_of)}</p></div><div class="row">${WORKSPACE.entityFollowButtonHtml(entity,workspacePreferences().following)}<button class="ghost" id="player-compare-profile">Compare player</button><button class="ghost" id="player-profile-find">Find another player</button></div></div><div class="row">${clubSelect('player-profile-club','Club contribution',[['all','Every club'],...clubs.map(t=>[t,t])],PLAYER_EVIDENCE_TEAM)}</div><div class="club-kpis">${['goals','xg','xa','chances_created'].map(key=>{const e=data.metrics[key],name=WORKSPACE.PROFILE_METRICS.find(([k])=>k===key)[1];return `<div><span>${esc(name)}</span><strong>${playerValueLabel(e.total,key)}</strong><small>${e.total==null&&e.observed!=null?playerValueLabel(e.observed,key)+' known · ':''}${e.known}/${e.appearances} appearances</small></div>`;}).join('')}</div><p class="note"><b>Covered appearances only</b> · xG includes penalties · own goals/shootouts excluded · — incomplete or unavailable · known contributions stay separate</p>${!data.parts.length?'<p class="note">No retained contributions in this competition and club scope.</p>':`<div class="scroll"><table><thead><tr><th class="tie">Competition</th><th class="team">Club stint</th><th>Apps</th>${WORKSPACE.PROFILE_METRICS.map(([,name])=>`<th>${esc(name)}</th>`).join('')}</tr></thead><tbody>${data.stints.map(r=>`<tr data-player-stint="${esc(r.competition+'|'+(r.team||''))}"><td class="tie">${esc(label(r.competition))}</td><td class="team">${r.team?`<button class="text-button" data-team="${esc(r.team)}">${esc(r.team)}</button>`:'Club allocation unavailable'}</td><td>${r.source.matches??'—'}</td>${WORKSPACE.PROFILE_METRICS.map(([key])=>metricCell(r.metrics[key],key)).join('')}</tr>`).join('')}<tr class="player-total"><td colspan="2" class="team">Selected total</td><td>${data.metrics.minutes.appearances}</td>${WORKSPACE.PROFILE_METRICS.map(([key])=>metricCell(data.metrics[key],key)).join('')}</tr></tbody></table></div>`}</div>${playerPercentilePanelHtml(entity)}`;
+}
+let PLAYER_PERCENTILE_COMP=null;
+// Player percentile profile: the player's own competition players are the cohort (outfield and keepers
+// separately), from complete retained appearances only. See workspace.playerPercentileProfile.
+function playerPercentilePanelHtml(entity){
+ const data=WORKSPACE.playerPercentileProfile(RESULT,playersPayload(),entity.id,{competition:PLAYER_PERCENTILE_COMP}),head='<div class="home-section-head"><h2>Percentile profile</h2></div>';
+ if(!data.available)return `<div class="panel" data-player-percentiles="${esc(entity.id)}">${head}<p class="note">${esc(data.reason)}</p></div>`;
+ const options=data.competitions.map(o=>[o.competition,`${label(o.competition)} · ${o.minutes==null?'minutes unknown':Math.round(o.minutes)+' min'}`]),group=data.keeper?'goalkeepers':'outfield players';
+ return `<div class="panel" data-player-percentiles="${esc(entity.id)}" data-percentile-competition="${esc(data.competition)}" data-percentile-group="${data.keeper?'keeper':'outfield'}" data-percentile-cohort="${data.cohort}">${head}<div class="row player-studio-controls">${clubSelect('player-percentile-comp','Compare with',options,data.competition)}</div>
+  <p class="note"><b>Percentile among ${data.cohort} ${group} in ${esc(label(data.competition))}</b> with at least ${data.minimum} complete minutes · per 90 minutes, or % · fuller bar = better · ↓ smaller is better · number is the percentile</p>
+  ${data.eligible?'':`<p class="note" data-percentile-floor="1"><b>Below the ${data.minimum}-minute floor</b> · ${data.minutes==null?'minutes incomplete':Math.round(data.minutes)+' minutes'} here · values shown, no percentile</p>`}
+  ${data.groups.length?percentileBarsHtml({team:entity.id,groups:data.groups},{noun:'players'}):'<p class="note">Too few players with complete data in this competition to rank this player fairly.</p>'}
+  <p class="note" data-percentile-omitted="${esc(data.omitted.join('|'))}">${data.keeper?'Ranked against goalkeepers only':'No positions are stored, so every outfield player is the cohort, not position peers · xG includes penalties · npxG per player is not stored'}${data.omitted.length?` · <b>Not ranked:</b> ${data.omitted.map(esc).join(', ')} — reported for under ${Math.round(data.coverage*100)}% of players, so a percentile would rank only those listed`:''}</p></div>`;
 }
 function playerSquadPageHtml(){
  const index=WORKSPACE.playerEvidenceIndex(RESULT,playersPayload()),data=WORKSPACE.squadContributionEvidence(RESULT,playersPayload(),PLAYER_SQUAD_TEAM,{competition:PLAYER_SCOPE,metric:PLAYER_SQUAD_METRIC}),title=[...WORKSPACE.PROFILE_METRICS].find(([k])=>k===PLAYER_SQUAD_METRIC)?.[1]||'xA';
  return `<div class="panel"><h2>Squad contributions</h2><div class="row player-studio-controls">${clubSelect('player-squad-club','Club',[['','Choose a club…'],...index.clubs.map(t=>[t,t])],PLAYER_SQUAD_TEAM)}${clubSelect('player-squad-metric','Contribution',[['minutes','Minutes'],['goals','Goals'],['xg','xG'],['xa','xA'],['chances_created','Chances created']],PLAYER_SQUAD_METRIC)}</div>${!index.available?'<p class="note">Player evidence unavailable in this snapshot.</p>':!PLAYER_SQUAD_TEAM?'<p class="note">Choose a club to see how its playing time and production are distributed.</p>':!data.rows.length?'<p class="note">No club contributions retained in this competition.</p>':`<div class="club-kpis"><div><span>Known ${esc(title)}</span><strong>${playerValueLabel(data.denominator,PLAYER_SQUAD_METRIC)}</strong><small>${data.evidence.known}/${data.evidence.appearances} listed appearances</small></div><div><span>Top3 share of known ${esc(title)}</span><strong>${data.top3==null?'—':pct(data.top3)}</strong></div><div><span>Match coverage</span><strong>${data.coveredMatches}/${data.playedMatches}</strong></div></div><p class="note"><b>Known contributions only</b> · shares use the same positive known-player denominator · ${data.evidence.unknown} appearances without ${esc(title)} · no allocation of missing values${PLAYER_SQUAD_METRIC==='goals'?' · own goals and shootouts excluded':PLAYER_SQUAD_METRIC==='xg'?' · player xG includes penalties':''} · appearances are not a registered-squad list</p><div class="scroll"><table><thead><tr><th class="team">Player</th><th>Complete ${esc(title)}</th><th>Known ${esc(title)}</th><th>Coverage</th><th>Share of known ${esc(title)}</th></tr></thead><tbody>${data.rows.map(r=>`<tr data-squad-player="${esc(r.id)}" data-squad-observed="${r.evidence.observed??''}" data-squad-share="${r.share??''}"><td class="team">${playerProfileLink(r.id,r.name)}</td><td>${playerValueLabel(r.evidence.total,PLAYER_SQUAD_METRIC)}</td><td>${playerValueLabel(r.evidence.observed,PLAYER_SQUAD_METRIC)}</td><td>${r.evidence.known}/${r.evidence.appearances}</td><td>${r.share==null?'—':`<span class="player-share"><progress max="1" value="${r.share}" aria-label="${esc(r.name)} share of known ${esc(title)}"></progress><span>${pct(r.share)}</span></span>`}</td></tr>`).join('')}</tbody></table></div>`}</div>`;
 }
 function openPlayerProfile(id){
- captureWorkspaceScroll();PLAYER_PROFILE_ID=id;PLAYER_WORKSPACE_VIEW='profile';PLAYER_EVIDENCE_TEAM='all';PLAYER_SCOPE='all';PLAYER_FOCUS=null;FOCUS=null;TEAM_PAGE=false;MATCH_PAGE=false;MATCH_FOCUS=null;MATCH_COMP=null;WORKSPACE_SECTION='players';
+ captureWorkspaceScroll();PLAYER_PROFILE_ID=id;PLAYER_PERCENTILE_COMP=null;PLAYER_WORKSPACE_VIEW='profile';PLAYER_EVIDENCE_TEAM='all';PLAYER_SCOPE='all';PLAYER_FOCUS=null;FOCUS=null;TEAM_PAGE=false;MATCH_PAGE=false;MATCH_FOCUS=null;MATCH_COMP=null;WORKSPACE_SECTION='players';
  if(KEYBOARD_MODE)REQUESTED_FOCUS='id:player-profile-heading';render(true);
 }
 function openSquadContributions(team){const scope=CLUB_SCOPE==='leagues'?RESULT.leagues.find(b=>b.teams.some(t=>t.team===team))?.competition:CLUB_SCOPE;if(!scope){WORKSPACE_NOTICE='Choose one covered domestic league to explore player contributions.';render();return;}PLAYER_WORKSPACE_VIEW='squad';PLAYER_SQUAD_TEAM=team;PLAYER_SCOPE=scope;PLAYER_FOCUS=null;FOCUS=null;TEAM_PAGE=false;MATCH_PAGE=false;MATCH_FOCUS=null;WORKSPACE_SECTION='players';render(true);}
 function wirePlayerStudio(){
- const selectors=[['player-compare-unit',v=>PLAYER_COMPARE_UNIT=v],['player-overview-sort',v=>PLAYER_OVERVIEW_SORT=v],['player-workspace-view',v=>{PLAYER_WORKSPACE_VIEW=v;if(v==='leaders'&&!['finishing','xg90','shots'].includes(PLAYER_METRIC))PLAYER_METRIC='finishing';}],['player-evidence-scope',v=>PLAYER_SCOPE=v],['player-discovery-stat',v=>PLAYER_DISCOVERY_STAT=v],['player-discovery-unit',v=>PLAYER_DISCOVERY_UNIT=v],['player-discovery-min',v=>PLAYER_DISCOVERY_MIN=Number(v)],['player-discovery-club',v=>PLAYER_EVIDENCE_TEAM=v],['player-profile-club',v=>PLAYER_EVIDENCE_TEAM=v],['player-squad-club',v=>PLAYER_SQUAD_TEAM=v],['player-squad-metric',v=>PLAYER_SQUAD_METRIC=v],['workspace-player-comp',v=>TAB=v]];
+ const selectors=[['player-compare-unit',v=>PLAYER_COMPARE_UNIT=v],['player-overview-sort',v=>PLAYER_OVERVIEW_SORT=v],['player-workspace-view',v=>{PLAYER_WORKSPACE_VIEW=v;if(v==='leaders'&&!['finishing','xg90','shots'].includes(PLAYER_METRIC))PLAYER_METRIC='finishing';}],['player-evidence-scope',v=>PLAYER_SCOPE=v],['player-discovery-stat',v=>PLAYER_DISCOVERY_STAT=v],['player-discovery-unit',v=>PLAYER_DISCOVERY_UNIT=v],['player-discovery-min',v=>PLAYER_DISCOVERY_MIN=Number(v)],['player-discovery-club',v=>PLAYER_EVIDENCE_TEAM=v],['player-profile-club',v=>PLAYER_EVIDENCE_TEAM=v],['player-percentile-comp',v=>PLAYER_PERCENTILE_COMP=v],['player-squad-club',v=>PLAYER_SQUAD_TEAM=v],['player-squad-metric',v=>PLAYER_SQUAD_METRIC=v],['workspace-player-comp',v=>TAB=v]];
  const redraw=focus=>{drawWorkspacePlayers();writeHash(true);if(focus)$(focus)?.focus({preventScroll:true});};
  for(const [id,set] of selectors){const el=$(id);if(el)el.onchange=()=>{set(el.value);redraw(id);};}
  if($('player-compare-profile'))$('player-compare-profile').onclick=()=>{PLAYER_COMPARE=[PLAYER_PROFILE_ID];PLAYER_WORKSPACE_VIEW='compare';PLAYER_EVIDENCE_TEAM='all';PLAYER_QUERY='';redraw();};
@@ -1266,9 +1408,34 @@ function overviewColumns(block, kind) {
       add(key + "_delta", `${name} ${moveName()}`, moveTh(`${name} entry chance, in points`), t => moveCell(block.competition, t.team, "p_" + key), ["forecast"], null,
         `Change in ${name} entry chance ${moveOver()}. Positive is an increase; missing comparable history is unavailable.`, "percentage points");
     }
+    if ((world || eu) && block.teams.some(t => europeOf(block, t) != null)) {
+      const def = `Play in any UEFA competition next season: ${world ? "UCL, UEL and UECL entry chances added together (a side enters at most one in any simulated season)" : "the fixed places that this older snapshot reserves for UCL, UEL and UECL"}.`;
+      add("europe", "EUROPE", `<th class="zgood" title="${esc(def)}">EUROPE</th>`, t => {
+        const value = europeOf(block, t);
+        return `<td data-europe-total="${value ?? ""}">${value == null ? "—" : pct(value)}</td>`;
+      }, ["forecast"], "p_europe", def);
+      if (world) add("europe_delta", `EUROPE ${moveName()}`, moveTh("chance of playing in Europe, in points"), t => moveCell(block.competition, t.team, "p_europe"), ["forecast"], null,
+        `Change in the chance of playing in Europe ${moveOver()}, from the three stored entry chances added together. Unavailable when any of them is missing from the earlier snapshot.`, "percentage points");
+    }
     add("rel", "REL", '<th class="zbad" title="Finish in a relegation place">REL</th>', t => `<td>${pct(t.p_releg)}</td>`, ["forecast"], "p_releg", `Finish in the league's bottom ${block.relegated} places. Lower means less relegation risk.`);
     add("rel_delta", `REL ${moveName()}`, moveTh("relegation chance, in points; lower is safer"), t => moveCell(block.competition, t.team, "p_releg"), ["forecast"], null,
       `Change in relegation risk ${moveOver()}. A rise is worse and a fall is safer; the arrow gives the probability's numerical direction. Missing comparable history is unavailable.`, "percentage points");
+    const half = Math.floor((block.size ?? block.teams.length) / 2);
+    if (block.teams.some(t => topHalfOf(block, t) != null))
+      add("top_half", "TOP HALF", `<th title="Finish in the top ${half} places">TOP HALF</th>`, t => {
+        const value = topHalfOf(block, t);
+        return `<td data-top-half="${value ?? ""}">${value == null ? "—" : pct(value)}</td>`;
+      }, ["forecast"], "p_top_half", `Finish in the top ${half} of ${block.size ?? block.teams.length} places: the stored finishing-place chances for places 1 to ${half} added together.`);
+    if (block.teams.some(t => Number.isFinite(t.gd?.mean)))
+      add("exp_gd", "EXP GD", '<th title="Expected final goal difference, the mean over all simulated seasons">EXP GD</th>', t => {
+        const value = t.gd?.mean;
+        return `<td data-exp-gd="${Number.isFinite(value) ? value : ""}">${Number.isFinite(value) ? signedFx(value, 1) : "—"}</td>`;
+      }, ["forecast"], "gd.mean", "Mean final goal difference over all simulated seasons, including goals already scored and conceded. A simulated-goals figure, not an xG difference.", "goals per side");
+    if (block.teams.some(t => ["wins", "draws", "losses"].every(k => Number.isFinite(t[k]?.mean))))
+      add("exp_wdl", "EXP W-D-L", '<th data-first="desc" title="Expected final wins, draws and losses, the mean over all simulated seasons">EXP W-D-L</th>', t => {
+        const [w, d, l] = ["wins", "draws", "losses"].map(k => t[k]?.mean);
+        return [w, d, l].every(Number.isFinite) ? `<td data-v="${w}" data-exp-wdl="${[w, d, l].join("|")}">${fx1(w)}-${fx1(d)}-${fx1(l)}</td>` : '<td>—</td>';
+      }, ["forecast"], "wins.mean", "Mean final wins, draws and losses over all simulated seasons, including results already played. Sorts by wins.", "matches per side");
   }
   if (block.teams.some(t => t.next5))
     add("next5", "Next 5", NEXT5_TH, t => next5Cell(block.competition, t), ["next"], "next5", "The next five fixtures, coloured by expected points for an average side in this competition. Red is hard; green is easy. Hover each block for its fixture and points.", "expected points per fixture, for the competition's average side");
@@ -1318,6 +1485,8 @@ function overviewEvidence(block, column) {
   const value = t => column.key === "xpos" ? t.mean_pos ?? t.mean_seed
     : column.key === "mid" ? t.p_mid ?? (t.p_top8 == null || t.p_out == null ? null : 1 - t.p_top8 - t.p_out)
     : column.key === "ucl" && !perWorldQualification(block) ? t.p_ucl ?? t.p_top4
+    : column.key === "europe" ? europeOf(block, t)
+    : column.key === "top_half" ? topHalfOf(block, t)
     : path?.reduce((v, key) => v?.[key], t);
   const known = path ? block.teams.filter(t => {const v = value(t); return column.key === "team" ? typeof v === "string" : column.key === "next5" ? Array.isArray(v) : Number.isFinite(v);}).length : null;
   return {eligible: block.teams.length, known, unknown: known == null ? null : block.teams.length - known,
@@ -2201,7 +2370,7 @@ function render(push = false) {
   if ($("vsel")) $("vsel").onchange = (e) => { VIEWSEL[kind] = e.target.value; render(true); $("vsel")?.focus({preventScroll:true}); };
   const block = lg || ue;
   if (view === "overview") {
-    $("cview").innerHTML = (lg ? league(lg) : uefa(ue)) + `<div id="hview"></div>`;
+    $("cview").innerHTML = (lg ? league(lg) : uefa(ue) + uefaSeedBandsHtml(ue, overviewRows(ue, "uefa"))) + `<div id="hview"></div>`;
     afterRender();
     drawHistory(block.competition, HIST_WIN(Boolean(lg)));
   }
@@ -2316,6 +2485,30 @@ function qualificationNote(block) {
   if (!perWorldQualification(block)) return "";
   return `<b>Europe ${entrySeason(block)}</b> competition entry, including qualifying · league, cup and UEFA-winner routes${block.qualification.eps_policy === "previous_allocation" ? " · EPS allocation held from last season" : ""}`;
 }
+// Derived outlook values come from stored numbers only; nothing is refitted or re-simulated.
+// A world seats a side in at most one UEFA competition, so Europe is the three entry chances
+// summed. Each is stored to four decimals, so a sum up to 1.0002 is rounding and reads as 100%;
+// anything larger is an invalid source and stays unavailable. Older fixed-places snapshots use
+// the what-if rule: UCL (or top-4) plus whichever of UEL/UECL they hold.
+const EUROPE_ROUNDING = 1.0002;
+function europeSum(parts) {
+  if (!parts.every(Number.isFinite) || parts.some(v => v < 0)) return null;
+  const sum = parts.reduce((a, v) => a + v, 0);
+  return sum > EUROPE_ROUNDING ? null : Math.min(sum, 1);
+}
+function europeOf(block, t) {
+  if (perWorldQualification(block)) return europeSum([t.p_ucl, t.p_uel, t.p_uecl]);
+  const ucl = t.p_ucl ?? t.p_top4;
+  return Number.isFinite(ucl) ? europeSum([ucl, t.p_uel || 0, t.p_uecl || 0]) : null;
+}
+// Finish in the better half of the table: the first floor(n/2) places of the stored finishing
+// distribution. A malformed distribution is unavailable rather than repaired.
+function topHalfOf(block, t) {
+  const n = Math.floor((block.size ?? block.teams.length) / 2), d = t.dist;
+  if (!Array.isArray(d) || d.length < n || n < 1 || !d.every(v => Number.isFinite(v) && v >= 0 && v <= 1.0001)) return null;
+  const sum = d.slice(0, n).reduce((a, v) => a + v, 0);
+  return sum > 1 + n * 0.00005 + 1e-9 ? null : Math.min(sum, 1);
+}
 function europeTeam(team) {
   return (Array.isArray(RESULT.europe?.teams) ? RESULT.europe.teams : []).find((r) => r.team === team) || null;
 }
@@ -2348,7 +2541,7 @@ function league(l) {
     <div class="legend">
       <span>${COLUMN_PROFILE === "next" ? "<b>PL/PTS</b> real table" : `${now ? `<b>PTS</b> points so far${places ? " · <b>POS</b> place now" : ""} · ` : ""}<b>XPTS</b> expected final points${["forecast", "all"].includes(COLUMN_PROFILE) ? " · <b>XPOS</b> expected place" : ""} · <b>TITLE</b> (${moveKey(", in points")})`}</span>
       ${["forecast", "all"].includes(COLUMN_PROFILE) ? `<span>${world ? qualificationNote(l) : `<b>UCL</b> ${range(1, u)}${eu ? ` · <b>UEL</b> ${range(u + 1, u + e)} · <b>UECL</b> ${range(u + e + 1, u + e + c)}` : ""}`}
-        · <b>REL</b> bottom ${l.relegated}${!world && l.places_from ? " (places as last season's table sent them)" : ""}</span>` : ""}
+        · <b>EUROPE</b> UCL+UEL+UECL · <b>REL</b> bottom ${l.relegated} · <b>TOP HALF</b> places 1–${Math.floor((l.size ?? l.teams.length) / 2)}${!world && l.places_from ? " (places as last season's table sent them)" : ""}</span>` : ""}
       ${next5 && ["next", "all"].includes(COLUMN_PROFILE) ? `<span><b>Next 5</b> <i class="fdrk b1"></i> hard → <i class="fdrk b5"></i> easy, for an
         average side · hover a block</span>` : ""}
       ${["next", "all"].includes(COLUMN_PROFILE) ? `<span>Next fixture: ${NEXT_KEY}</span>` : ""}
@@ -2362,6 +2555,43 @@ function league(l) {
 // eight go straight to the round of 16, ninth to 24th into a two-legged play-off for the other
 // eight places, and the rest are out. P and PTS are the real league phase so far.
 const UEFA_ZONES = [[1, 8, "good", "Top 8"], [9, 24, "warn", "Play-off"], [25, 36, "bad", "Out"]];
+// UEFA league-phase seed bands. The consequences are the draw rules in scripts/uefa_bracket.py, derived from and
+// verified against six competition-seasons (270 knockout matches). Tie T_k is the R16 tie hosted by seed k in leg 2;
+// the QF pairs {T1,T2} with {T7,T8} and {T3,T4} with {T5,T6}, and every SF pairs one QF from each group, so seeds 1 and 2
+// (and 3 and 4) can only meet in the final. QF and SF home legs are drawn, not seeded. Each band's chance is the sum of
+// the stored finishing-place chances for its places, so the seven bands partition 100%.
+const UEFA_SEED_BANDS = [
+  ["s12", "1–2", 1, 2, "Straight to the R16, host its second leg against a play-off winner from seeds 15–18 (the weakest band). Quarter-final against seeds 7–8. Seeds 1 and 2 can meet only in the final."],
+  ["s34", "3–4", 3, 4, "Straight to the R16, host its second leg against a play-off winner from seeds 13, 14, 19 or 20. Quarter-final against seeds 5–6. Seeds 3 and 4 can meet only in the final; a seed 1–2 first in the semi-final."],
+  ["s56", "5–6", 5, 6, "Straight to the R16, host its second leg against a play-off winner from seeds 11, 12, 21 or 22. Quarter-final against seeds 3–4."],
+  ["s78", "7–8", 7, 8, "Straight to the R16, host its second leg against a play-off winner from seeds 9, 10, 23 or 24 (the strongest band). Quarter-final against seeds 1–2."],
+  ["s916", "9–16", 9, 16, "Seeded play-off: hosts the second leg against a 17–24 seed from a fixed band; the winner feeds a fixed pair of top-8 seeds."],
+  ["s1724", "17–24", 17, 24, "Unseeded play-off: hosts the first leg, plays away in the second."],
+  ["out", "25–36", 25, 36, "Out after the league phase."],
+];
+function uefaBandsOf(block, t) {
+  const d = t.dist;
+  if ((block.size ?? block.teams.length) !== 36 || !Array.isArray(d) || d.length !== 36 || !d.every(v => Number.isFinite(v) && v >= 0 && v <= 1.0001)) return null;
+  return Object.fromEntries(UEFA_SEED_BANDS.map(([key, , from, to]) => [key, Math.min(1, d.slice(from - 1, to).reduce((a, v) => a + v, 0))]));
+}
+function clubSeedBandsHtml(block, row, team) {
+  const bands = uefaBandsOf(block, row);
+  if (!bands) return "";
+  return `<details class="overview-definitions" data-club-seed-bands="${esc(block.competition)}"><summary>Seed bands: what each league-phase finish earns</summary><div class="scroll"><table><thead><tr><th class="tie">Finish</th><th>Chance</th><th>What it earns</th></tr></thead><tbody>${UEFA_SEED_BANDS.map(([key, name, , , note]) =>
+    `<tr><td class="tie">Seeds ${name}</td><td data-club-seed-band="${esc(block.competition + "|" + team + "|" + key)}" data-value="${bands[key]}">${pct(bands[key])}</td><td>${esc(note)}</td></tr>`).join("")}</tbody></table></div></details>`;
+}
+function uefaSeedBandsHtml(u, rows) {
+  const bands = new Map(rows.map(t => [t.team, uefaBandsOf(u, t)]));
+  if (![...bands.values()].some(Boolean)) return "";
+  return `<div class="panel"><details class="overview-definitions" data-uefa-seed-bands="${esc(u.competition)}"><summary>Seed bands: what each league-phase finish earns</summary>
+    <div class="legend"><span><b>Seeds 1–8</b> go straight to the R16 and host its second leg · <b>9–16</b> host the play-off second leg · <b>17–24</b> host the first · the seven bands sum to 100%</span>
+      <span>Quarter- and semi-final home legs are <b>drawn, not seeded</b>: over six seasons the better seed hosted the second leg in 22 of 36 ties</span></div>
+    <div class="scroll"><table><thead><tr><th class="team">Team</th>${UEFA_SEED_BANDS.map(([, name, , , note]) => `<th title="${esc(note)}">${name}</th>`).join("")}</tr></thead><tbody>${rows.map(t => {
+      const b = bands.get(t.team);
+      return `<tr data-seed-band-team="${esc(t.team)}">${teamTd(t.team)}${UEFA_SEED_BANDS.map(([key]) => b ? heat(b[key]) : "<td>—</td>").join("")}</tr>`;
+    }).join("")}</tbody></table></div>
+    <dl class="seed-band-notes">${UEFA_SEED_BANDS.map(([, name, , , note]) => `<dt>Seeds ${name}</dt><dd>${esc(note)}</dd>`).join("")}</dl></details></div>`;
+}
 function uefa(u) {
   const now = u.teams.some(t => t.now), xpts = u.teams.some(t => t.mean_pts != null);
   const next5 = u.teams.some(t => t.next5), places = now ? placesNow(u) : null;
@@ -3425,11 +3655,14 @@ function fillMovers() {
       .find((b) => b.competition === comp);
     const row = block && block.teams.find((t) => t.team === team);
     const sr = ((HISTORY.competitions || {})[comp] || {})[team] || {};
-    const was = prev >= 0 ? (sr[metric] || [])[prev] : null;
-    if (!row || was == null || row[metric] == null) { td.textContent = "—"; td.className = "mv"; delete td.dataset.v; return; }
+    // Europe has no stored series of its own: it is the three stored entry series added together.
+    const europe = metric === "p_europe", seriesAt = (m) => (sr[m] || [])[prev];
+    const was = prev < 0 ? null : europe ? europeSum(["p_ucl", "p_uel", "p_uecl"].map(seriesAt)) : seriesAt(metric);
+    const now = !row ? null : europe ? europeOf(block, row) : row[metric];
+    if (!row || was == null || now == null) { td.textContent = "—"; td.className = "mv"; delete td.dataset.v; return; }
     const isP = metric.startsWith("p_");
     // a place is better the lower it is, so its change is turned round: ▲ is up the table
-    const d = (metric === "mean_pos" ? was - row[metric] : row[metric] - was) * (isP ? 100 : 1);
+    const d = (metric === "mean_pos" ? was - now : now - was) * (isP ? 100 : 1);
     td.textContent = Math.abs(d) < 0.05 ? "0.0" : (d > 0 ? "▲" : "▼") + Math.abs(d).toFixed(1);
     td.dataset.v = d.toFixed(3);
     td.className = "mv" + (Math.abs(d) < 0.05 ? "" : (metric === "p_releg" ? d < 0 : d > 0) ? " up" : " down");
@@ -5181,6 +5414,7 @@ function cardBlocks(team) {
       ${st([["Title", pct(t.p_win)], ["UCL", pct(perWorldQualification(l) ? t.p_ucl : t.p_ucl ?? t.p_top4)],
             ["UEL", t.p_uel != null && (perWorldQualification(l) || l.uel_spots) ? pct(t.p_uel) : null],
             ["UECL", t.p_uecl != null && (perWorldQualification(l) || l.uecl_spots) ? pct(t.p_uecl) : null],
+            ["Europe", (perWorldQualification(l) || l.uel_spots || l.uecl_spots) && europeOf(l, t) != null ? pct(europeOf(l, t)) : null],
             ["Rel", pct(t.p_releg)]])}
       ${perWorldQualification(l) ? `<div class="note" style="margin:6px 0 0" data-team-entry="${esc(team)}">${qualificationNote(l)}</div>` : ""}
       ${spark(t.dist, zonesOf(l))}${nextLine(l.competition, team, "no fixture")}
