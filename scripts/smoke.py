@@ -2955,9 +2955,13 @@ def main() -> int:
             club_source_path=Path(tmp)/'club-master.json';club_source_path.write_text(json.dumps(independent))
             centre_path=Path(tmp)/'match-centre.json'
             centre_path.write_text(json.dumps({'agenda':agenda,'centres':[centre.detail(day,f['competition'],f['home'],f['away'],f['kickoff'][:10]) for f in selected],'atlases':[centre.atlas(day,t) for t in ['Arsenal','Chelsea','Cardiff City']]}))
+            from scripts import player_positions
+            positions_path = Path(tmp) / "positions.json"
+            positions_path.write_text(json.dumps(player_positions.renderer_fixture(
+                player_positions.ledger(ROOT / "data/master_fixtures.csv", ROOT / "data/fotmob/matches"), payload["as_of"])))
             r = subprocess.run(["node", "scripts/webapp/render_check.mjs", str(pp), str(mp2),
                                 str(hp), str(gp) if gw else "-", str(pa) if paths else "-",
-                                str(tp) if track else "-", str(team_path), str(player_path) if players else "-", str(centre_path), str(club_source_path)],
+                                str(tp) if track else "-", str(team_path), str(player_path) if players else "-", str(centre_path), str(club_source_path), str(positions_path)],
                                cwd=ROOT, capture_output=True, text=True, timeout=120)
             for ln in (r.stdout or "").splitlines():
                 if ln.strip():

@@ -45,7 +45,7 @@ const topHalfSource=(b,r)=>Array.isArray(r.dist)?Math.min(1,r.dist.slice(0,Math.
 import * as MatchCentre from "./match-centre.mjs";
 import * as CompetitionEvidence from "./competition-evidence.mjs";
 
-const [projPath, matchPath, histPath, gwPath, pathsPath, trackPath, teamPath, playerPath, centrePath, clubSourcePath] = process.argv.slice(2);
+const [projPath, matchPath, histPath, gwPath, pathsPath, trackPath, teamPath, playerPath, centrePath, clubSourcePath, positionsPath] = process.argv.slice(2);
 const ROOT = new URL("./index.html", import.meta.url);
 const html = readFileSync(ROOT, "utf8");
 const js = html.match(/<script>([\s\S]*)<\/script>/)[1].replace(/\nboot\(\);\s*$/, "\n");
@@ -88,7 +88,7 @@ await import("data:text/javascript;base64," + Buffer.from(js +
   " get STUDIO_STATE(){return STUDIO_STATE;}, get MATCH_FOCUS(){return MATCH_FOCUS;}, set MATCH_FOCUS(v){MATCH_FOCUS=v;}, get KEYBOARD_MODE(){return KEYBOARD_MODE;}, set KEYBOARD_MODE(v){KEYBOARD_MODE=v;}," +
   " get LAST_FOCUS(){return LAST_FOCUS;}, set LAST_FOCUS(v){LAST_FOCUS=v;}, get REQUESTED_FOCUS(){return REQUESTED_FOCUS;}, set REQUESTED_FOCUS(v){REQUESTED_FOCUS=v;}," +
   " get TEAM_OPENER(){return TEAM_OPENER;}, set TEAM_OPENER(v){TEAM_OPENER=v;}, get MATCH_OPENER(){return MATCH_OPENER;}, set MATCH_OPENER(v){MATCH_OPENER=v;}," +
-  " moversHtml, drawMovers, fillMovers, moveCell, modelName, moversData, chooseMover, MOVERS_CATEGORIES, MOVERS_LIMIT, clubProfileHtml, percentileBarsHtml, percentileRowHtml, uefaSeedBandsHtml, overviewRows, centreForecastHtml, centreStatsHtml, centreFvaHtml, playerPercentilePanelHtml, set PLAYER_PERCENTILE_COMP(v){PLAYER_PERCENTILE_COMP=v;}," +
+  " moversHtml, drawMovers, fillMovers, moveCell, modelName, moversData, chooseMover, MOVERS_CATEGORIES, MOVERS_LIMIT, clubProfileHtml, percentileBarsHtml, percentileRowHtml, uefaSeedBandsHtml, overviewRows, centreForecastHtml, centreStatsHtml, centreFvaHtml, positionsLookup, posBadge, set POSITIONS(v){POSITIONS=v;POSITION_LOOKUP=null;POSITION_LOOKUP_FOR='';}, playerPercentilePanelHtml, set PLAYER_PERCENTILE_COMP(v){PLAYER_PERCENTILE_COMP=v;}," +
   " get MOVERSEL(){return MOVERSEL;}, set MOVERSEL(v){MOVERSEL=v;}, applyHash, writeHash, get DRAW_MOVERS(){return drawMovers;}, set DRAW_MOVERS(v){drawMovers=v;}," +
   " lineChart, LC," +
   " teamPageHtml, teamFixtures, teamHistoryData, teamHistoryCharts, teamRunIn, teamFormData, teamNextStakes, fixtureRow, vizRI, runInCell," +
@@ -3504,6 +3504,54 @@ if(centrePath&&centrePath!=='-'){
   }
   X.PLAYER_PERCENTILE_COMP=null;
   check(bars>=15&&compared>=60&&!off.length,`Player percentile bars: ${compared} statistics over ${bars} players (${floorRows} below the 450-minute floor, ${withheld} sparse statistics withheld) equal independent complete-data rates, shares, cohort percentiles and ranks`,off.slice(0,4).join('; '));
+ }
+
+ // Positions: the page's reader equals Python's reference on several cutoffs, and the percentile cohort is the player's own
+ // position group, recomputed here from the raw rows and the reference positions.
+ if(PLAYERS&&positionsPath&&positionsPath!=='-'){
+  const fixture=JSON.parse(readFileSync(positionsPath,'utf8')),ledger=fixture.ledger,asOf=RESULT.as_of;
+  let compared=0;const bad=[],counts={};
+  for(const [cutoff,table] of Object.entries(fixture.expected)){
+   const lookup=Workspace.positionLookup(ledger,cutoff);
+   for(const [pid,want] of Object.entries(table)){compared++;const got=lookup(pid);if(!got||got.code!==want[0]||got.listings!==want[1])bad.push(`${cutoff}/${pid}: ${JSON.stringify(got)} v ${want}`);}
+   const sample=Object.keys(ledger.players).filter((_,i)=>i%7===3).slice(0,400);
+   for(const pid of sample)if(!(pid in table)&&cutoff===asOf&&lookup(pid)!==null)bad.push(`${cutoff}/${pid}: a position where Python found none`);
+  }
+  check(compared>5000&&!bad.length,`Positions: the page's reader equals Python's reference for ${compared} player/date lookups over ${Object.keys(fixture.expected).length} cutoffs`,bad.slice(0,3).join('; '));
+  const some=Object.entries(ledger.players).find(([,flat])=>flat.length>=8),damaged=JSON.parse(JSON.stringify(ledger));damaged.players[some[0]]=damaged.players[some[0]].map((v,i)=>i%2?(v+1)%4:v);
+  const was=fixture.expected[asOf][some[0]],now=Workspace.positionLookup(damaged,asOf)(some[0]);
+  check(was&&now&&now.code!==was[0],'Positions fault:1 player with every listing shifted one code is read differently, so the comparison above would fail');
+  const later=JSON.parse(JSON.stringify(ledger)),probe=Object.keys(ledger.players)[0];later.dates=[...later.dates,'2099-01-01'];later.players[probe]=[...later.players[probe],later.dates.length-1,0];
+  const a=Workspace.positionLookup(ledger,asOf)(probe),b=Workspace.positionLookup(later,asOf)(probe);
+  check(JSON.stringify(a)===JSON.stringify(b),'Positions: a match played after the cutoff never changes what that date sees');
+  X.POSITIONS=ledger;X.RESULT=RESULT;X.PLAYERS=PLAYERS;X.PLAYERS_FOR=RESULT;X.PLAYERS_STATUS='ready';
+  const posOf=pid=>fixture.expected[asOf][pid]?.[0]??null,complete=(p,k)=>p.known?.[k]===p.matches&&Number.isFinite(p[k]);
+  const r90=k=>p=>complete(p,k)&&complete(p,'minutes')&&p.minutes>0?90*p[k]/p.minutes:null,rowsIn=c=>PLAYERS.competitions[c].players;
+  const metrics={xg:[r90('xg'),'high',['DF','MF','FW']],tackles:[r90('tackles'),'high',['DF','MF','FW']],saves:[r90('saves'),'high',['GK']]};
+  const parse=markup=>Object.fromEntries([...markup.matchAll(/<div class="pbar-row"([^>]*)>/g)].map(m=>{const at=Object.fromEntries([...m[1].matchAll(/([\w-]+)="([^"]*)"/g)].map(x=>[x[1],x[2]]));return [at['data-pct-metric'],at];}));
+  let ranked=0,controls=0,groups=new Set();const off=[];
+  for(const league of RESULT.leagues.map(b=>b.competition).filter(c=>PLAYERS.competitions[c])){
+   const all=rowsIn(league),eligible=p=>complete(p,'minutes')&&p.minutes>=450,byCode=code=>all.filter(p=>eligible(p)&&posOf(p.id)===code);
+   for(const code of ['GK','DF','MF','FW']){
+    const cohort=byCode(code),player=cohort.slice().sort((a,b)=>(b.minutes||0)-(a.minutes||0))[0];if(!player||cohort.length<10)continue;
+    X.PLAYER_PERCENTILE_COMP=league;
+    const panel=X.playerPercentilePanelHtml({id:'player:fotmob:'+player.id,name:player.name}),found=parse(panel);groups.add(code);
+    if(!panel.includes(`data-percentile-group="${code}"`)||!panel.includes(`data-percentile-cohort="${cohort.length}"`))off.push(`${league}/${code}: cohort ${panel.match(/data-percentile-cohort="(\d+)"/)?.[1]} v ${cohort.length}`);
+    for(const [key,[get,better,scope]] of Object.entries(metrics)){
+     if(!scope.includes(code)||!found[key])continue;
+     const population=cohort.map(get).filter(Number.isFinite),mine=get(player);if(!Number.isFinite(mine))continue;
+     const raw=100*(population.filter(v=>v<mine).length+.5*population.filter(v=>v===mine).length)/population.length;ranked++;
+     if(Math.abs(+found[key]['data-raw-pct']-raw)>.051||+found[key]['data-n']!==population.length)off.push(`${league}/${code}/${player.name}/${key}: ${found[key]['data-raw-pct']} v ${raw.toFixed(1)}`);
+    }
+    // the same comparison against a cohort missing one member must disagree (the check can fail)
+    if(code==='FW'&&found.xg){const wrong=cohort.slice(1).map(metrics.xg[0]).filter(Number.isFinite);if(wrong.length===+found.xg['data-n'])off.push('one-member-short control was not rejected');controls++;}
+   }
+  }
+  X.PLAYER_PERCENTILE_COMP=null;
+  check(groups.size>=4&&ranked>=8&&controls>=1&&!off.length,`Player percentile cohorts by position: ${ranked} statistics over ${groups.size} position groups equal independent same-position cohorts`,off.slice(0,3).join('; '));
+  const badge=X.posBadge('player:fotmob:'+Object.keys(fixture.expected[asOf])[0]);
+  check(badge.includes('class="pos"')&&badge.includes('title="')&&X.posBadge('player:fotmob:0')==='','Position badges: known players show their code with the full name on hover; unknown players show nothing');
+  X.POSITIONS=null;
  }
  // UEFA seed bands: the seven bands recomputed from the stored finishing-place chances partition 100%, and the
  // first four equal Top 8 while 9-16 plus 17-24 equal the play-off chance.
