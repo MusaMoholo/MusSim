@@ -430,6 +430,44 @@ class Audit(unittest.TestCase):
         problems, revision_only = compare(lines_of(output), self.reference('revision-reference', src))
         self.assertEqual(problems, [])
 
+    def test_the_positions_record_is_exported_and_follows_the_source(self):
+        """The one global record that is rebuilt from raw lineups: it must be in the normal incremental export, equal the ledger built
+        straight from the same source, stay put when nothing changed, and change when a played match leaves the master."""
+        import csv
+        from scripts import player_positions
+        output = self.tmp_path / 'positions' / 'MusSim.mussim.gz'
+        archive = self.tmp_path / 'archive-positions'
+        src = Source(self.tmp_path / 'src-positions', self.real[:-2])
+        state = self.tmp_path / 'state-positions'
+        def exported():
+            with contextlib.redirect_stdout(io.StringIO()):
+                ex.export_bundle(output, src.root, window=WINDOW, archive_root=archive, state_dir=state)
+            return body(lines_of(output)['/api/positions'])
+        def direct():
+            return player_positions.ledger(src.root / 'data/master_fixtures.csv', src.root / 'data/fotmob/matches')
+        first = exported()
+        self.assertEqual(first, direct())
+        self.assertTrue(first['roles'] and first['players'] and first['role_codes'] == list(player_positions.ROLES))
+        before = lines_of(output)['/api/positions']
+        self.assertEqual(exported(), first)
+        self.assertEqual(lines_of(output)['/api/positions'], before, 'nothing changed, so the stored record line is untouched')
+        # A played match leaves the master: the ledger must lose exactly its listings.
+        path = src.root / 'data/master_fixtures.csv'
+        with path.open(encoding='utf-8-sig', newline='') as handle:
+            rows = list(csv.DictReader(handle))
+        fields = list(rows[0])
+        known = set(first.get('players', {}))
+        victim = next(r for r in reversed(rows) if str(r['played']).lower() == 'true' and (src.root / 'data/fotmob/matches' / f"{int(float(r['match_id']))}.json.gz").exists())
+        victim['played'] = 'False'
+        with path.open('w', encoding='utf-8', newline='') as handle:
+            writer = csv.DictWriter(handle, fieldnames=fields)
+            writer.writeheader()
+            writer.writerows(rows)
+        second = exported()
+        self.assertEqual(second, direct())
+        self.assertEqual(second['matches'], first['matches'] - 1)
+        self.assertLess(second['listings'], first['listings'])
+
     def test_failures_leave_the_previous_export_untouched(self):
         cloud = self.tmp_path / 'atomic'
         output = cloud / 'MusSim.mussim.gz'

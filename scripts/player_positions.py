@@ -5,6 +5,10 @@ FotMob's `usualPlayingPositionId` on every squad listing (starters and bench) is
 2 midfielder, 3 forward (-1 unknown). The ledger keeps one entry per listing, dated by the fixture's kickoff
 day in the master CSV, so the page can take "the usual position on date D" from the last RECENT listings up to
 D without any later match. Unknown codes and the placeholder id 0 are never recorded.
+
+Starters also carry FotMob's formation slot (`positionId`: tens digit = line, units digit = lateral slot; 11 is the
+keeper). `role_of` turns it into a role (GK, CB, FB, DM, CM, AM, W, ST). The role is inferred from the slot, not
+published by FotMob; it is dated like the position, and a player who never started has none.
 """
 from __future__ import annotations
 
@@ -17,11 +21,44 @@ from typing import Any, Iterable
 
 CODES = ("GK", "DF", "MF", "FW")
 RECENT = 15                    # squad listings that decide the usual position (modal; ties go to the latest)
-SCHEMA = 1
+ROLES = ("GK", "CB", "FB", "DM", "CM", "AM", "W", "ST")
+ROLE_RECENT = 10               # starts that decide the usual role (modal; ties go to the latest)
+SCHEMA = 1                     # the record's contract: `roles` is an additive field older readers ignore
+STATE_SCHEMA = 2               # the per-match extraction cache (2: starters carry a role)
 
 
-def listings(detail: dict) -> list[tuple[str, int]]:
-    """(player id, position code) for every squad listing of one raw match response."""
+def role_of(slot: Any, usual: int) -> int:
+    """Role index (into ROLES) for a starter's formation slot, or -1 when the slot says nothing.
+    Wide slots are the outermost lateral ones (units 1, 2, 8, 9; for the advanced lines also 3 and 7). A wide
+    midfield-line slot is a wing-back when FotMob lists the player as a defender, otherwise a winger."""
+    if not isinstance(slot, int) or isinstance(slot, bool) or slot < 11:
+        return -1
+    if slot == 11:
+        return 0
+    tens, units = divmod(slot, 10)
+    outer = units in (1, 2, 8, 9)
+    if tens == 3:
+        return 2 if outer else 1
+    if tens == 5:
+        return 2 if outer else 3
+    if tens in (6, 7):
+        if outer:
+            return 2 if usual == 1 else 6
+        return 3 if tens == 6 else 4
+    if tens == 8:
+        return 6 if outer or units in (3, 7) else 5
+    if tens == 9:
+        return 6 if units in (3, 7) else 5
+    if tens == 10:
+        return 6 if units in (1, 2, 3, 7, 8, 9) else 7
+    if tens == 11:
+        return 7
+    return -1
+
+
+def listings(detail: dict) -> list[tuple[str, int, int]]:
+    """(player id, position code, role index or -1) for every squad listing of one raw match response; only a
+    starter can have a role."""
     lineup = (detail.get("content") or {}).get("lineup") or {}
     found = []
     for side in ("homeTeam", "awayTeam"):
@@ -31,7 +68,7 @@ def listings(detail: dict) -> list[tuple[str, int]]:
                 pid, code = player.get("id"), player.get("usualPlayingPositionId")
                 if (isinstance(pid, int) and not isinstance(pid, bool) and pid > 0
                         and isinstance(code, int) and not isinstance(code, bool) and 0 <= code < len(CODES)):
-                    found.append((str(pid), code))
+                    found.append((str(pid), code, role_of(player.get("positionId"), code) if group == "starters" else -1))
     return found
 
 
@@ -64,7 +101,7 @@ def ledger(master_csv: str | Path, cache_dir: str | Path, state_file: str | Path
     if state_file and Path(state_file).is_file():
         try:
             state = json.loads(gzip.decompress(Path(state_file).read_bytes()))
-            if state.get("schema") != SCHEMA:
+            if state.get("schema") != STATE_SCHEMA:
                 state = {}
         except (OSError, ValueError, EOFError):
             state = {}
@@ -88,26 +125,32 @@ def ledger(master_csv: str | Path, cache_dir: str | Path, state_file: str | Path
         target = Path(state_file)
         target.parent.mkdir(parents=True, exist_ok=True)
         staging = target.with_name(target.name + f".{os.getpid()}.partial")
-        staging.write_bytes(gzip.compress(json.dumps({"schema": SCHEMA, "matches": fresh}, separators=(",", ":")).encode(), compresslevel=6, mtime=0))
+        staging.write_bytes(gzip.compress(json.dumps({"schema": STATE_SCHEMA, "matches": fresh}, separators=(",", ":")).encode(), compresslevel=6, mtime=0))
         os.replace(staging, target)
     return assemble({mid: (days[mid], entry[1]) for mid, entry in fresh.items()})
 
 
-def assemble(matches: dict[str, tuple[str, Iterable[tuple[str, int]]]]) -> dict[str, Any]:
-    """{match id: (kickoff day, [(player, code)])} -> the compact record the page reads."""
+def assemble(matches: dict[str, tuple[str, Iterable[tuple[str, int, int]]]]) -> dict[str, Any]:
+    """{match id: (kickoff day, [(player, code, role)])} -> the compact record the page reads."""
     dates = sorted({day for day, _ in matches.values()})
     index = {day: i for i, day in enumerate(dates)}
-    players: dict[str, list[tuple[int, str, int]]] = {}
+    players: dict[str, list[tuple[int, str, int, int]]] = {}
     for mid, (day, found) in matches.items():
-        for pid, code in found:
-            players.setdefault(pid, []).append((index[day], mid, code))
-    packed = {}
+        for pid, code, role in found:
+            players.setdefault(pid, []).append((index[day], mid, code, role))
+    packed, roles = {}, {}
     for pid in sorted(players, key=int):
         flat: list[int] = []
-        for position, _, code in sorted(players[pid]):
+        starts: list[int] = []
+        for position, _, code, role in sorted(players[pid]):
             flat += [position, code]
+            if role >= 0:
+                starts += [position, role]
         packed[pid] = flat
+        if starts:
+            roles[pid] = starts
     return {"schema": SCHEMA, "codes": list(CODES), "recent": RECENT, "dates": dates, "players": packed,
+            "role_codes": list(ROLES), "role_recent": ROLE_RECENT, "roles": roles,
             "matches": len(matches), "listings": sum(len(p) for p in players.values())}
 
 
@@ -124,10 +167,26 @@ def usual_position(flat: list[int], dates: list[str], cutoff: str, recent: int =
     return CODES[latest], len(window)
 
 
+def usual_role(flat: list[int], dates: list[str], cutoff: str, recent: int = ROLE_RECENT) -> tuple[str, int] | None:
+    """(role, starts counted) as of a calendar day: the most common of the last `recent` starts on or before it,
+    ties to the most recent of the tied roles. None without a start by then. Reference for the page's reader."""
+    window = [flat[i + 1] for i in range(0, len(flat), 2) if dates[flat[i]] <= cutoff][-recent:]
+    if not window:
+        return None
+    counts = {role: window.count(role) for role in set(window)}
+    best = max(counts.values())
+    latest = next(role for role in reversed(window) if counts[role] == best)
+    return ROLES[latest], len(window)
+
+
 def renderer_fixture(record: dict[str, Any], as_of: str, other_cutoffs: tuple[str, ...] = ("2026-08-01", "2026-10-15"), every: int = 7) -> dict[str, Any]:
     """The ledger plus Python's answer for the page's reader to be held to: every player on `as_of`, a sample on others."""
     ordered = sorted(record["players"].items(), key=lambda item: int(item[0]))
     expected = {as_of: {pid: list(found) for pid, flat in ordered if (found := usual_position(flat, record["dates"], as_of))}}
     for cutoff in other_cutoffs:
         expected[cutoff] = {pid: list(found) for pid, flat in ordered[::every] if (found := usual_position(flat, record["dates"], cutoff))}
-    return {"ledger": record, "expected": expected}
+    roles = record.get("roles", {})
+    expected_roles = {as_of: {pid: list(found) for pid, flat in roles.items() if (found := usual_role(flat, record["dates"], as_of))}}
+    for cutoff in other_cutoffs:
+        expected_roles[cutoff] = {pid: list(found) for pid, flat in list(roles.items())[::every] if (found := usual_role(flat, record["dates"], cutoff))}
+    return {"ledger": record, "expected": expected, "expected_roles": expected_roles}
