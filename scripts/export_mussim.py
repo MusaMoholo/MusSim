@@ -33,7 +33,7 @@ from datetime import datetime, timezone
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from scripts.dashboard_store import Snapshots
-from scripts.match_centre import MatchCentre, key as fixture_key
+from scripts.match_centre import MatchCentre, key as fixture_key, profile_table
 from scripts.time_machine import TimeMachine
 from scripts.performance_studio import PerformanceStudio
 from scripts.forecast_lab import ForecastLab
@@ -118,6 +118,7 @@ def context_projection(p):
     ratings = p.get('ratings') or {}
     out['ratings'] = {'rel': ratings.get('rel'), 'teams': [
         {k: t.get(k) for k in ('team', 'elo', 'att', 'def')} for t in ratings.get('teams', [])]}
+    out['profile'] = profile_table(p)       # predicted-game percentile pairs; the PWA cannot read `real` from the slim rows
     return out
 
 
@@ -222,6 +223,11 @@ def optional_record(key, value):
                        200 if value is not None else 404)
 
 
+# Bump when what an export derives from the same stored files changes (a new field in a record): every
+# date is then recomputed once by the next export, so older games gain it without a manual flag.
+CONTENT_REVISION = 'positions-profile-stats-2026-12-09'
+
+
 def signature(record):
     return record['sha256'], record['status'], record['type']
 
@@ -252,7 +258,7 @@ def chain_revisions(listed, own):
     """
     running, out = {}, {}
     for row in sorted(listed, key=lambda r: r['date']):
-        digest = running.setdefault(row.get('season'), hashlib.sha256())
+        digest = running.setdefault(row.get('season'), hashlib.sha256(CONTENT_REVISION.encode()))
         digest.update(row['date'].encode())
         digest.update(own[row['date']].encode())
         out[row['date']] = digest.copy().hexdigest()

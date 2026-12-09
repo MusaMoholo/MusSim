@@ -34,24 +34,35 @@ PROFILE_REAL = ('pl', 'pts', 'xpts', 'npxg', 'npxga', 'gf', 'ga', 'xg', 'xga', '
 PROFILE_RATING = ('elo', 'att', 'def')
 
 
+def profile_table(projection):
+    """Every domestic league's table of match statistics and ratings in one snapshot, as compact [team, *columns]
+    rows, plus which league each club is in. The PWA export carries this per date (its context projection drops the
+    per-team stats) and `slice_profile` cuts it down to a fixture's two sides, exactly as `profile_cohorts` does."""
+    ratings = {r['team']: r for r in (projection.get('ratings') or {}).get('teams', [])}
+    cohorts, sides = {}, {}
+    for block in projection.get('leagues', []):
+        cohorts[block['competition']] = [
+            [t['team'], *[(t.get('real') or {}).get(k) for k in PROFILE_REAL],
+             *[(ratings.get(t['team']) or {}).get(k) for k in PROFILE_RATING]]
+            for t in block['teams']]
+        for t in block['teams']:
+            sides.setdefault(t['team'], block['competition'])
+    return {'schema': 1, 'columns': [*PROFILE_REAL, *PROFILE_RATING], 'cohorts': cohorts, 'sides': sides}
+
+
+def slice_profile(table, teams):
+    """The leagues of the given sides only. A side outside every domestic league in that snapshot has no entry."""
+    sides = {team: table['sides'][team] for team in teams if team in table['sides']}
+    return {'schema': 1, 'columns': table['columns'],
+            'cohorts': {competition: table['cohorts'][competition] for competition in dict.fromkeys(sides.values())},
+            'sides': sides}
+
+
 def profile_cohorts(projection, teams):
     """Each side's domestic-league table of match statistics and ratings, read from the pre-match snapshot only
     (never a later one), so the page can rank the two sides with the same engine as the club page. Rows are
-    [team, *columns] to keep each stored response small. A side outside every domestic league in that snapshot has
-    no entry. Additive: older stored responses lack the field."""
-    ratings = {r['team']: r for r in (projection.get('ratings') or {}).get('teams', [])}
-    cohorts, sides = {}, {}
-    for team in teams:
-        block = next((b for b in projection.get('leagues', []) if any(t['team'] == team for t in b['teams'])), None)
-        if block is None:
-            continue
-        sides[team] = block['competition']
-        if block['competition'] not in cohorts:
-            cohorts[block['competition']] = [
-                [t['team'], *[(t.get('real') or {}).get(k) for k in PROFILE_REAL],
-                 *[(ratings.get(t['team']) or {}).get(k) for k in PROFILE_RATING]]
-                for t in block['teams']]
-    return {'schema': 1, 'columns': [*PROFILE_REAL, *PROFILE_RATING], 'cohorts': cohorts, 'sides': sides}
+    [team, *columns] to keep each stored response small. Additive: older stored responses lack the field."""
+    return slice_profile(profile_table(projection), teams)
 
 
 def clock(raw, shot=False):

@@ -409,6 +409,27 @@ class Audit(unittest.TestCase):
         self.assertIn('cannot be used as a starting point', out)
         self.assertEqual(bundle.read_header(output)['schema'], 2)
 
+    def test_a_new_content_revision_recomputes_every_date(self):
+        """What an export derives from the same stored files can gain a field; older dates must pick it up by themselves."""
+        output = self.tmp_path / 'revision' / 'MusSim.mussim.gz'
+        archive = self.tmp_path / 'archive-revision'
+        src = Source(self.tmp_path / 'src-revision', self.real[:-2])
+        self.run_export(output, src, archive)
+        before = dict(bundle.read_header(output)['dates'])
+        _, out = self.run_export(output, src, archive)
+        self.assertIn('already current', out)
+        original = ex.CONTENT_REVISION
+        ex.CONTENT_REVISION = original + '-next'
+        try:
+            header, out = self.run_export(output, src, archive)
+        finally:
+            ex.CONTENT_REVISION = original
+        self.assertNotIn('already current', out)
+        self.assertIn(f'recomputing {len(src.days)}:', out, 'every date, not only the newest window')
+        self.assertTrue(len(src.days) > WINDOW and all(header['dates'][d] != before[d] for d in src.days))
+        problems, revision_only = compare(lines_of(output), self.reference('revision-reference', src))
+        self.assertEqual(problems, [])
+
     def test_failures_leave_the_previous_export_untouched(self):
         cloud = self.tmp_path / 'atomic'
         output = cloud / 'MusSim.mussim.gz'
