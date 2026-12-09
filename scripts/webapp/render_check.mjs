@@ -88,7 +88,7 @@ await import("data:text/javascript;base64," + Buffer.from(js +
   " get STUDIO_STATE(){return STUDIO_STATE;}, get MATCH_FOCUS(){return MATCH_FOCUS;}, set MATCH_FOCUS(v){MATCH_FOCUS=v;}, get KEYBOARD_MODE(){return KEYBOARD_MODE;}, set KEYBOARD_MODE(v){KEYBOARD_MODE=v;}," +
   " get LAST_FOCUS(){return LAST_FOCUS;}, set LAST_FOCUS(v){LAST_FOCUS=v;}, get REQUESTED_FOCUS(){return REQUESTED_FOCUS;}, set REQUESTED_FOCUS(v){REQUESTED_FOCUS=v;}," +
   " get TEAM_OPENER(){return TEAM_OPENER;}, set TEAM_OPENER(v){TEAM_OPENER=v;}, get MATCH_OPENER(){return MATCH_OPENER;}, set MATCH_OPENER(v){MATCH_OPENER=v;}," +
-  " moversHtml, drawMovers, fillMovers, moveCell, modelName, moversData, chooseMover, MOVERS_CATEGORIES, MOVERS_LIMIT, clubProfileHtml, percentileBarsHtml, percentileRowHtml, uefaSeedBandsHtml, overviewRows, centreForecastHtml, centreStatsHtml, centreFvaHtml, positionsLookup, posBadge, set POSITIONS(v){POSITIONS=v;POSITION_LOOKUP=null;POSITION_LOOKUP_FOR='';}, playerPercentilePanelHtml, set PLAYER_PERCENTILE_COMP(v){PLAYER_PERCENTILE_COMP=v;}," +
+  " moversHtml, drawMovers, fillMovers, moveCell, modelName, moversData, chooseMover, MOVERS_CATEGORIES, MOVERS_LIMIT, clubProfileHtml, percentileBarsHtml, percentileRowHtml, uefaSeedBandsHtml, overviewRows, centreForecastHtml, centreStatsHtml, centreFvaHtml, positionsLookup, posBadge, set POSITIONS(v){POSITIONS=v;POSITION_LOOKUP=null;POSITION_LOOKUP_FOR='';}, playerPercentilePanelHtml, playerSimilarPanelHtml, set PLAYER_PERCENTILE_COMP(v){PLAYER_PERCENTILE_COMP=v;}," +
   " get MOVERSEL(){return MOVERSEL;}, set MOVERSEL(v){MOVERSEL=v;}, applyHash, writeHash, get DRAW_MOVERS(){return drawMovers;}, set DRAW_MOVERS(v){drawMovers=v;}," +
   " lineChart, LC," +
   " teamPageHtml, teamFixtures, teamHistoryData, teamHistoryCharts, teamRunIn, teamFormData, teamNextStakes, fixtureRow, vizRI, runInCell," +
@@ -3518,6 +3518,17 @@ if(centrePath&&centrePath!=='-'){
    for(const pid of sample)if(!(pid in table)&&cutoff===asOf&&lookup(pid)!==null)bad.push(`${cutoff}/${pid}: a position where Python found none`);
   }
   check(compared>5000&&!bad.length,`Positions: the page's reader equals Python's reference for ${compared} player/date lookups over ${Object.keys(fixture.expected).length} cutoffs`,bad.slice(0,3).join('; '));
+  let roleCompared=0;const roleBad=[];
+  for(const [cutoff,table] of Object.entries(fixture.expected_roles||{})){
+   const lookup=Workspace.positionLookup(ledger,cutoff);
+   for(const [pid,want] of Object.entries(table)){roleCompared++;const got=lookup(pid);if(!got||got.role!==want[0]||got.starts!==want[1])roleBad.push(`${cutoff}/${pid}: ${JSON.stringify(got)} v ${want}`);}
+  }
+  check(roleCompared>3000&&!roleBad.length,`Roles: the page's reader equals Python's reference for ${roleCompared} player/date lookups`,roleBad.slice(0,3).join('; '));
+  {const somePid=Object.entries(ledger.roles).find(([,flat])=>flat.length>=8)[0],bent=JSON.parse(JSON.stringify(ledger));bent.roles[somePid]=bent.roles[somePid].map((v,i)=>i%2?(v+1)%8:v);
+   const want=fixture.expected_roles[asOf][somePid],got=Workspace.positionLookup(bent,asOf)(somePid);
+   check(want&&got&&got.role!==want[0],'Roles fault:1 player with every start shifted one role is read differently, so the comparison above would fail');}
+  {const lookup=Workspace.positionLookup(ledger,asOf),roleOnly=Object.keys(ledger.roles).filter(pid=>!lookup(pid));
+   check(roleOnly.length===0,'Roles: every player with a role also has a position listing');}
   const some=Object.entries(ledger.players).find(([,flat])=>flat.length>=8),damaged=JSON.parse(JSON.stringify(ledger));damaged.players[some[0]]=damaged.players[some[0]].map((v,i)=>i%2?(v+1)%4:v);
   const was=fixture.expected[asOf][some[0]],now=Workspace.positionLookup(damaged,asOf)(some[0]);
   check(was&&now&&now.code!==was[0],'Positions fault:1 player with every listing shifted one code is read differently, so the comparison above would fail');
@@ -3525,6 +3536,51 @@ if(centrePath&&centrePath!=='-'){
   const a=Workspace.positionLookup(ledger,asOf)(probe),b=Workspace.positionLookup(later,asOf)(probe);
   check(JSON.stringify(a)===JSON.stringify(b),'Positions: a match played after the cutoff never changes what that date sees');
   X.POSITIONS=ledger;X.RESULT=RESULT;X.PLAYERS=PLAYERS;X.PLAYERS_FOR=RESULT;X.PLAYERS_STATUS='ready';
+  {// Squad page by position: every contribution row sits in exactly one group, the group is Python's position for the player,
+   // and each measure's shares partition the known total.
+   X.CLUB_SECTION='squad';X.CLUB_SCOPE='all';
+   const teamName='Arsenal',source=Workspace.clubPlayerContributions(RESULT,PLAYERS,teamName,'all'),html=X.clubSquadHtml(teamName);
+   const sections=[...html.matchAll(/<section class="squad-group" data-squad-group="(\w+)">([\s\S]*?)<\/section>/g)].map(m=>({code:m[1],body:m[2]}));
+   const groupOf=new Map();for(const sec of sections)for(const m of sec.body.matchAll(/data-club-player="([^"|]+)\|minutes"/g))groupOf.set(m[1],(groupOf.get(m[1])||[]).concat(sec.code));
+   const wrong=[],reference=fixture.expected[asOf];
+   for(const row of source.rows){const placed=groupOf.get(row.id)||[],want=reference[row.id]?.[0]??'none';if(placed.length!==1||placed[0]!==want)wrong.push(`${row.id}: ${placed} v ${want}`);}
+   check(source.rows.length>=15&&!wrong.length&&groupOf.size===source.rows.length,`Squad by position: ${source.rows.length} Arsenal players each sit once, in the reference position group`,wrong.slice(0,3).join('; '));
+   const shape=Workspace.squadByPosition(source,Workspace.positionLookup(ledger,asOf));let shareBad=[],shareCells=0;
+   for(const [k] of Workspace.SQUAD_MEASURES){const total=source.rows.filter(r=>Number.isFinite(r[k])).reduce((a,r)=>a+r[k],0);
+    if(!(total>0))continue;let sum=0;
+    for(const g of shape.groups){const own=g.rows.filter(r=>Number.isFinite(r[k])).reduce((a,r)=>a+r[k],0),m=html.match(new RegExp(`data-squad-share="${g.code}\\|${k}" data-value="([^"]*)"`));shareCells++;
+     if(!m||Math.abs(+m[1]-own/total)>1e-9)shareBad.push(`${g.code}|${k}`);sum+=own/total;}
+    if(Math.abs(sum-1)>1e-9)shareBad.push(`${k} sums to ${sum}`);}
+   check(shareCells>=10&&!shareBad.length,`Squad shares: ${shareCells} displayed group shares equal independent sums and each measure partitions to 100%`,shareBad.slice(0,3).join('; '));
+   const bent=Workspace.positionLookup(ledger,asOf),moved=source.rows[0].id,flipped=id=>id===moved?{code:'GK',role:null,starts:0,listings:1}:bent(id);
+   const bad=Workspace.squadByPosition(source,flipped),badGroup=bad.groups.find(g=>g.rows.some(r=>r.id===moved))?.code;
+   check(badGroup==='GK'&&badGroup!==(reference[moved]?.[0]??'none'),'Squad fault:1 player moved to another group is placed differently, so the group comparison above would fail');
+   X.CLUB_SECTION='squad';}
+  {// Similar players: independent identities. The gap is symmetric; every neighbour is in the player's own cohort (Python's position
+   // and role); and with the position-group cohort the gap equals the RMS of two separately built percentile profiles.
+   const positions=Workspace.positionLookup(ledger,asOf),index=Workspace.playerEvidenceIndex(RESULT,PLAYERS),comp='English Premier League';
+   const mine=Workspace.clubPlayerContributions(RESULT,PLAYERS,'Arsenal','all').rows.filter(r=>fixture.expected[asOf][r.id]?.[0]==='FW'&&r.minutes>=600).sort((a,b)=>b.minutes-a.minutes)[0];
+   const entity=index.entities.find(e=>e.id.endsWith(':'+mine.id)),id=entity.id;
+   const sim=Workspace.similarPlayers(RESULT,PLAYERS,id,{competition:comp,by:'group',positions,limit:500});
+   const roleSim=Workspace.similarPlayers(RESULT,PLAYERS,id,{competition:comp,by:'role',positions,limit:500});
+   check(sim.eligible&&sim.neighbours.length>=20&&sim.neighbours.every((n,i,a)=>!i||a[i-1].distance<=n.distance)&&!sim.neighbours.some(n=>n.id===id),`Similar players: ${sim.neighbours.length} forwards ordered by gap, the player excluded`);
+   const wrongGroup=sim.neighbours.filter(n=>fixture.expected[asOf][n.id.replace(/^player:fotmob:/,'')]?.[0]!=='FW').length,wrongRole=roleSim.neighbours.filter(n=>fixture.expected_roles[asOf][n.id.replace(/^player:fotmob:/,'')]?.[0]!==roleSim.usedRole).length;
+   check(!wrongGroup&&!wrongRole&&roleSim.usedRole===fixture.expected_roles[asOf][mine.id]?.[0]&&roleSim.neighbours.length>=10,`Similar players: all ${sim.neighbours.length} group and ${roleSim.neighbours.length} role neighbours are in the reference cohort (${roleSim.usedRole})`,`group ${wrongGroup} role ${wrongRole}`);
+   let symmetric=0;const asym=[];
+   for(const n of sim.neighbours.slice(0,5)){const back=Workspace.similarPlayers(RESULT,PLAYERS,n.id,{competition:comp,by:'group',positions,limit:500}).neighbours.find(m=>m.id===id);symmetric++;if(!back||Math.abs(back.distance-n.distance)>1e-9)asym.push(n.id);}
+   check(symmetric===5&&!asym.length,'Similar players: the gap is symmetric for the five closest');
+   const rawOf=pid=>{const prof=Workspace.playerPercentileProfile(RESULT,PLAYERS,pid,{competition:comp,positions});return new Map(prof.groups.flatMap(g=>g.rows.map(r=>[r.key,r.raw])));};
+   const mineRaw=rawOf(id);let identical=0;const off=[];
+   for(const n of sim.neighbours.slice(0,3)){const theirs=rawOf(n.id);let shared=0,sum=0;for(const [k,v] of mineRaw){const w=theirs.get(k);if(Number.isFinite(v)&&Number.isFinite(w)){shared++;sum+=(v-w)**2;}}
+    identical++;if(shared!==n.shared||Math.abs(Math.sqrt(sum/shared)-n.distance)>1e-9)off.push(`${n.id}: ${Math.sqrt(sum/shared)} v ${n.distance}`);}
+   check(identical===3&&!off.length,'Similar players: the three closest gaps equal the RMS of two independently built percentile profiles',off.join('; '));
+   {const n=sim.neighbours[0],theirs=rawOf(n.id);let shared=0,sum=0,bumped=false;for(const [k,v] of mineRaw){const w=theirs.get(k);if(Number.isFinite(v)&&Number.isFinite(w)){shared++;const d=v-w-(bumped?0:12);bumped=true;sum+=d**2;}}
+    check(Math.abs(Math.sqrt(sum/shared)-n.distance)>1e-3,'Similar players fault:1 percentile shifted by 12 points changes the recomputed gap, so the identity above would fail');}
+   const floorEntity=index.entities.find(e=>{const parts=Workspace.playerEvidenceParts(e,{competition:comp});const m=Workspace.contributionEvidence(parts,'minutes');return parts.length&&m.complete&&m.total>0&&m.total<200;});
+   const low=floorEntity&&Workspace.similarPlayers(RESULT,PLAYERS,floorEntity.id,{competition:comp,positions});
+   check(!floorEntity||(low.eligible===false&&low.neighbours.length===0),'Similar players: a player below the minutes floor gets no neighbours');
+   const html=X.playerSimilarPanelHtml(entity);
+   check(/data-player-similar=/.test(html)&&(html.match(/data-similar-row=/g)||[]).length===Math.min(10,Workspace.similarPlayers(RESULT,PLAYERS,id,{competition:'all',by:'role',positions}).neighbours.length),'Similar players panel: one row per neighbour, scope and cohort stated');}
   const posOf=pid=>fixture.expected[asOf][pid]?.[0]??null,complete=(p,k)=>p.known?.[k]===p.matches&&Number.isFinite(p[k]);
   const r90=k=>p=>complete(p,k)&&complete(p,'minutes')&&p.minutes>0?90*p[k]/p.minutes:null,rowsIn=c=>PLAYERS.competitions[c].players;
   const metrics={xg:[r90('xg'),'high',['DF','MF','FW']],tackles:[r90('tackles'),'high',['DF','MF','FW']],saves:[r90('saves'),'high',['GK']]};

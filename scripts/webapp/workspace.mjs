@@ -674,6 +674,26 @@ export function clubPlayerContributions(result,players,team,competition='all'){
  for(const row of rows.values())for(const key of ['matches','minutes','goals','xg','assists','shots'])row[key]=row.parts.every(p=>finite(p.source[key]))?row.parts.reduce((sum,p)=>sum+p.source[key],0):null;
  return {available:true,competitions:covered,rows:[...rows.values()].sort((a,b)=>(b.minutes??-1)-(a.minutes??-1)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id))};
 }
+// A club's listed players grouped by usual position (as of the snapshot). Shares are of the known players' total for each
+// measure; a measure with no positive known total has no shares. Every contribution row lands in exactly one group.
+export const SQUAD_MEASURES=[['minutes','Minutes'],['goals','Goals'],['xg','xG'],['assists','Assists'],['shots','Shots']];
+export function squadByPosition(data,lookup){
+ if(!data?.available||!lookup)return null;
+ const keys=SQUAD_MEASURES.map(([k])=>k),groups=[...POSITION_CODES,'none'].map(code=>({code,rows:[],roles:{}}));
+ for(const row of data.rows){
+  const info=lookup(String(row.id)),group=groups.find(g=>g.code===(info?.code||'none'));
+  group.rows.push({...row,role:info?.role||null,starts:info?.starts||0});
+  if(info?.role)group.roles[info.role]=(group.roles[info.role]||0)+1;
+ }
+ const sumOf=(rows,k)=>{const known=rows.filter(r=>finite(r[k]));return {sum:known.reduce((a,r)=>a+r[k],0),known:known.length};};
+ const totals=Object.fromEntries(keys.map(k=>[k,{...sumOf(data.rows,k),players:data.rows.length}]));
+ for(const g of groups){
+  g.sums=Object.fromEntries(keys.map(k=>[k,sumOf(g.rows,k)]));
+  g.shares=Object.fromEntries(keys.map(k=>[k,totals[k].sum>0?g.sums[k].sum/totals[k].sum:null]));
+  g.rows.sort((a,b)=>(b.minutes??-1)-(a.minutes??-1)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+ }
+ return {groups:groups.filter(g=>g.rows.length),totals,players:data.rows.length,positioned:data.rows.filter(r=>lookup(String(r.id))).length};
+}
 export function clubComparison(result,pool,names,options={}){
  const unique=[...new Set(names)].slice(0,4),scope=options.competition||'all';
  const member=team=>[...(result.leagues||[]),...(result.uefa||[]),...(result.cups||[])].some(b=>clubScopeIncludes(result,b.competition,scope)&&b.teams.some(t=>t.team===team))||pool.fixtures.some(f=>clubScopeIncludes(result,f.competition,scope)&&(f.home===team||f.away===team));
@@ -934,12 +954,14 @@ export const PLAYER_PROFILE=[
 ];
 // ---- Positions: FotMob's usual position per squad listing, as a dated ledger (see scripts/player_positions.py). ----
 export const POSITION_CODES=['GK','DF','MF','FW'],POSITION_NAMES={GK:'Goalkeeper',DF:'Defender',MF:'Midfielder',FW:'Forward'},POSITION_PLURAL={GK:'goalkeepers',DF:'defenders',MF:'midfielders',FW:'forwards'};
+// Roles come from a starter's formation slot (inferred, not published by FotMob): the usual one is the commonest of the last starts.
+export const ROLE_CODES=['GK','CB','FB','DM','CM','AM','W','ST'],ROLE_NAMES={GK:'Goalkeeper',CB:'Centre-back',FB:'Full-back or wing-back',DM:'Defensive midfielder',CM:'Central midfielder',AM:'Attacking midfielder',W:'Winger or wide forward',ST:'Striker'},ROLE_PLURAL={GK:'goalkeepers',CB:'centre-backs',FB:'full-backs',DM:'defensive midfielders',CM:'central midfielders',AM:'attacking midfielders',W:'wingers',ST:'strikers'};
 // The usual position of a player on a calendar day: the most common of the last `recent` listings on or before it,
 // ties to the code listed latest. null when nothing was listed by then. The ledger carries every listing, so a later
 // match is never seen. `lookup.revision` changes with the ledger and the day, for cohort caches.
 export function positionLookup(ledger,asOf){
  if(!ledger||!Array.isArray(ledger.dates)||!ledger.players||!asOf)return null;
- const dates=ledger.dates,codes=ledger.codes||POSITION_CODES,recent=ledger.recent||15;
+ const dates=ledger.dates,codes=ledger.codes||POSITION_CODES,recent=ledger.recent||15,roleCodes=ledger.role_codes||ROLE_CODES,roleRecent=ledger.role_recent||10;
  let cut=0;{let lo=0,hi=dates.length;while(lo<hi){const mid=(lo+hi)>>1;if(dates[mid]<=asOf)lo=mid+1;else hi=mid;}cut=lo;}
  const memo=new Map();
  const lookup=id=>{
@@ -951,7 +973,17 @@ export function positionLookup(ledger,asOf){
    if(window.length){
     const counts=[0,0,0,0];for(const c of window)counts[c]++;const best=Math.max(...counts);
     let latest=-1;for(let i=window.length-1;i>=0;i--)if(counts[window[i]]===best){latest=window[i];break;}
-    result={code:codes[latest],listings:window.length};
+    result={code:codes[latest],listings:window.length,role:null,starts:0};
+    const rflat=ledger.roles?.[key];
+    if(rflat){
+     let rend=rflat.length;while(rend>0&&rflat[rend-2]>=cut)rend-=2;
+     const rwin=[];for(let i=Math.max(0,rend-2*roleRecent);i<rend;i+=2)rwin.push(rflat[i+1]);
+     if(rwin.length){
+      const rc=new Array(roleCodes.length).fill(0);for(const c of rwin)rc[c]++;const rbest=Math.max(...rc);
+      let rlatest=-1;for(let i=rwin.length-1;i>=0;i--)if(rc[rwin[i]]===rbest){rlatest=rwin[i];break;}
+      result.role=roleCodes[rlatest];result.starts=rwin.length;
+     }
+    }
    }
   }
   memo.set(key,result);return result;
@@ -960,6 +992,8 @@ export function positionLookup(ledger,asOf){
  return lookup;
 }
 export const positionOfPlayerId=(lookup,id)=>lookup?lookup(String(id).replace(/^player:fotmob:/,''))?.code??null:null;
+export const roleOfPlayerId=(lookup,id)=>lookup?lookup(String(id).replace(/^player:fotmob:/,''))?.role??null:null;
+export const positionTitle=(code,role)=>code?POSITION_NAMES[code]+(role&&role!==code?' · '+ROLE_NAMES[role].toLowerCase():''):'';
 
 const playerProfileCohorts=new WeakMap();
 const isKeeperParts=parts=>contributionEvidence(parts,'saves').known>0;
@@ -980,6 +1014,56 @@ export function playerProfileCompetitions(result,players,id){
  const leagues=new Set((result?.leagues||[]).map(b=>b.competition)),names=[...new Set(entity.parts.map(p=>p.competition))];
  return names.map(competition=>({competition,league:leagues.has(competition),minutes:contributionEvidence(playerEvidenceParts(entity,{competition}),'minutes').total}))
   .sort((a,b)=>Number(b.league)-Number(a.league)||(b.minutes??-1)-(a.minutes??-1)||a.competition.localeCompare(b.competition));
+}
+// Similar players: the same per-90 measures as the percentile profile, each turned into the player's midpoint percentile within
+// one cohort (same role, or same position group; same competition, or every competition pooled; at least `minimum` complete
+// minutes). The gap between two players is the root-mean-square difference of their percentiles over the measures both have,
+// in percentile points; lower is more alike. Measures reported for under 80% of the cohort are left out, as in the profile.
+// It describes style within a population, not quality or a transfer fit.
+const similarityCohorts=new WeakMap();
+function similarityCohort(index,competition,keeper,group,role,minimum,coverage,min,positions){
+ let byIndex=similarityCohorts.get(index);if(!byIndex){byIndex=new Map();similarityCohorts.set(index,byIndex);}
+ const cacheKey=[competition,keeper,group,role,minimum,coverage,min,positions?.revision].join('|');if(byIndex.has(cacheKey))return byIndex.get(cacheKey);
+ const entries=profileCohort(index,competition,keeper,minimum,group,positions).filter(e=>!role||roleOfPlayerId(positions,e.id)===role);
+ const wanted=PLAYER_PROFILE.flatMap(([title,rows])=>rows.filter(row=>row[6]==='both'||row[6]===(keeper?'keeper':'outfield')).map(([key,label,better,dp,unit])=>({key,label,better,dp,unit,title})));
+ const metrics=wanted.filter(m=>{const n=entries.filter(e=>finite(e.values[m.key])).length;return entries.length>=min&&n>=min&&n>=coverage*entries.length;});
+ const percentiles=new Map(entries.map(e=>[e.id,new Array(metrics.length).fill(NaN)]));
+ metrics.forEach((m,j)=>{
+  const sorted=entries.map(e=>e.values[m.key]).filter(finite).sort((a,b)=>a-b),n=sorted.length;
+  const lower=v=>{let lo=0,hi=n;while(lo<hi){const mid=(lo+hi)>>1;if(sorted[mid]<v)lo=mid+1;else hi=mid;}return lo;},upper=v=>{let lo=0,hi=n;while(lo<hi){const mid=(lo+hi)>>1;if(sorted[mid]<=v)lo=mid+1;else hi=mid;}return lo;};
+  for(const e of entries){const v=e.values[m.key];if(finite(v))percentiles.get(e.id)[j]=100*(lower(v)+.5*(upper(v)-lower(v)))/n;}
+ });
+ const built={entries,metrics,percentiles};byIndex.set(cacheKey,built);return built;
+}
+export function similarPlayers(result,players,id,{competition='all',by='role',minimum=PLAYER_PROFILE_MIN_MINUTES,coverage=PLAYER_PROFILE_COVERAGE,min=PERCENTILE_MIN_COHORT,positions=null,limit=10}={}){
+ const index=playerEvidenceIndex(result,players);if(!index.available)return {available:false,reason:'Player evidence is unavailable in this snapshot.'};
+ const entity=index.byId.get(id);if(!entity)return {available:false,reason:'No player with this exact identity is retained at this cutoff.'};
+ const parts=playerEvidenceParts(entity,{competition}),minutes=contributionEvidence(parts,'minutes');
+ if(!parts.length)return {available:false,reason:'This player has no retained appearances in that competition.'};
+ if(!minutes.complete||!(minutes.total>=minimum))return {available:true,eligible:false,minutes:minutes.complete?minutes.total:null,minimum,neighbours:[]};
+ const position=positionOfPlayerId(positions,id),role=roleOfPlayerId(positions,id),keeper=position?position==='GK':isKeeperParts(parts);
+ const usedRole=by==='role'&&role?role:null,cohort=similarityCohort(index,competition,keeper,position,usedRole,minimum,coverage,min,positions);
+ const me=cohort.percentiles.get(id),base={available:true,eligible:true,competition,position,role,usedRole,keeper,minimum,cohort:cohort.entries.length,metrics:cohort.metrics.map(m=>m.label)};
+ if(!me||cohort.entries.length<=min)return {...base,neighbours:[],reason:'Too few comparable players to look for similar ones.'};
+ const need=Math.max(8,Math.ceil(.7*cohort.metrics.length)),rows=[];
+ for(const e of cohort.entries){
+  if(e.id===id)continue;
+  const other=cohort.percentiles.get(e.id);let shared=0,sum=0;
+  for(let j=0;j<me.length;j++)if(!Number.isNaN(me[j])&&!Number.isNaN(other[j])){shared++;sum+=(me[j]-other[j])**2;}
+  if(shared<need)continue;
+  const entityRow=index.byId.get(e.id),eparts=playerEvidenceParts(entityRow,{competition}),em=contributionEvidence(eparts,'minutes');
+  rows.push({id:e.id,name:entityRow.name,teams:[...new Set(eparts.map(p=>p.team).filter(Boolean))],minutes:em.total,distance:Math.sqrt(sum/shared),shared,other});
+ }
+ rows.sort((a,b)=>a.distance-b.distance||(b.minutes??-1)-(a.minutes??-1)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+ const neighbours=rows.slice(0,limit).map(r=>{
+  const both=[];let wide=null;
+  cohort.metrics.forEach((m,j)=>{const a=me[j],b=r.other[j];if(Number.isNaN(a)||Number.isNaN(b))return;
+   if(Math.min(a,b)>=75)both.push({label:m.label,floor:Math.min(a,b)});
+   const gap=Math.abs(a-b);if(!wide||gap>wide.gap)wide={label:m.label,gap,you:a,them:b};});
+  both.sort((x,y)=>y.floor-x.floor||x.label.localeCompare(y.label));
+  const {other,...rest}=r;return {...rest,strengths:both.slice(0,3).map(b=>b.label),differs:wide};
+ });
+ return {...base,neighbours,compared:rows.length};
 }
 export function playerPercentileProfile(result,players,id,{competition=null,minimum=PLAYER_PROFILE_MIN_MINUTES,coverage=PLAYER_PROFILE_COVERAGE,min=PERCENTILE_MIN_COHORT,positions=null}={}){
  const index=playerEvidenceIndex(result,players);if(!index.available)return {available:false,reason:'Player evidence is unavailable in this snapshot.'};
