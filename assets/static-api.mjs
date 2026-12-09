@@ -64,6 +64,13 @@ async function matchEvidence({day,source,q,get,projection,atlas}){
  return {...base,fixture,facts:null,mode:played?'played':'preview',pre_match,forecast_change,...(played?await facts(fixture):{})};
 }
 
+// The two sides' league tables from the date's stored table of every league (same cut as match_centre.slice_profile).
+export function sliceProfile(table,teams){
+ if(!table?.cohorts||!table.sides)return null;
+ const sides={};for(const team of teams)if(table.sides[team])sides[team]=table.sides[team];
+ const cohorts={};for(const competition of Object.values(sides))cohorts[competition]=table.cohorts[competition];
+ return {schema:1,columns:table.columns,cohorts,sides};
+}
 async function forecastContext(day,fixture,projection,get){
  const listed=(await get('/material/index')).filter(r=>r.date<=day),matchDay=fixture.kickoff.slice(0,10),played=Boolean(fixture.result);let before=null,after=null;
  const safe=async path=>{try{return await get(path);}catch{return null;}};
@@ -80,6 +87,6 @@ async function forecastContext(day,fixture,projection,get){
  }
  const rows=[];
  if(before&&after)for(const team of [fixture.home,fixture.away]){const values=p=>[...(p.leagues||[]),...(p.uefa||[]),...(p.cups||[])].find(b=>b.competition===fixture.competition)?.teams?.find(t=>t.team===team)||{},one=values(before.projection),two=values(after.projection);for(const metric of [...probabilities,'p_top8']){const first=one[metric],last=two[metric];if(numeric(first)&&numeric(last)&&first>=0&&first<=1&&last>=0&&last<=1)rows.push({team,metric,before:first,after:last,delta:last-first});}}
- if(before)delete before.projection;if(after)delete after.projection;
- return [before,{before:before?Object.fromEntries(Object.entries(before).filter(([k])=>k!=='fixture')):null,after,rows}];
+ if(before){const table=sliceProfile(before.projection.profile,[fixture.home,fixture.away]);if(table)before.profile=table;delete before.projection;}if(after)delete after.projection;
+ return [before,{before:before?Object.fromEntries(Object.entries(before).filter(([k])=>!['fixture','profile'].includes(k))):null,after,rows}];
 }
