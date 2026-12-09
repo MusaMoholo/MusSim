@@ -932,15 +932,45 @@ export const PLAYER_PROFILE=[
   ['keeper_claims','High claims','high',2,'/90',rate90('keeper_claims'),'keeper'],
   ['keeper_sweeps','Sweeper actions','high',2,'/90',rate90('keeper_sweeps'),'keeper']]],
 ];
+// ---- Positions: FotMob's usual position per squad listing, as a dated ledger (see scripts/player_positions.py). ----
+export const POSITION_CODES=['GK','DF','MF','FW'],POSITION_NAMES={GK:'Goalkeeper',DF:'Defender',MF:'Midfielder',FW:'Forward'},POSITION_PLURAL={GK:'goalkeepers',DF:'defenders',MF:'midfielders',FW:'forwards'};
+// The usual position of a player on a calendar day: the most common of the last `recent` listings on or before it,
+// ties to the code listed latest. null when nothing was listed by then. The ledger carries every listing, so a later
+// match is never seen. `lookup.revision` changes with the ledger and the day, for cohort caches.
+export function positionLookup(ledger,asOf){
+ if(!ledger||!Array.isArray(ledger.dates)||!ledger.players||!asOf)return null;
+ const dates=ledger.dates,codes=ledger.codes||POSITION_CODES,recent=ledger.recent||15;
+ let cut=0;{let lo=0,hi=dates.length;while(lo<hi){const mid=(lo+hi)>>1;if(dates[mid]<=asOf)lo=mid+1;else hi=mid;}cut=lo;}
+ const memo=new Map();
+ const lookup=id=>{
+  const key=String(id);if(memo.has(key))return memo.get(key);
+  const flat=ledger.players[key];let result=null;
+  if(flat){
+   let end=flat.length;while(end>0&&flat[end-2]>=cut)end-=2;
+   const window=[];for(let i=Math.max(0,end-2*recent);i<end;i+=2)window.push(flat[i+1]);
+   if(window.length){
+    const counts=[0,0,0,0];for(const c of window)counts[c]++;const best=Math.max(...counts);
+    let latest=-1;for(let i=window.length-1;i>=0;i--)if(counts[window[i]]===best){latest=window[i];break;}
+    result={code:codes[latest],listings:window.length};
+   }
+  }
+  memo.set(key,result);return result;
+ };
+ lookup.revision=[dates.at(-1),ledger.listings,asOf].join('|');
+ return lookup;
+}
+export const positionOfPlayerId=(lookup,id)=>lookup?lookup(String(id).replace(/^player:fotmob:/,''))?.code??null:null;
+
 const playerProfileCohorts=new WeakMap();
 const isKeeperParts=parts=>contributionEvidence(parts,'saves').known>0;
-function profileCohort(index,competition,keeper,minimum){
+function profileCohort(index,competition,keeper,minimum,group=null,positions=null){
  let byIndex=playerProfileCohorts.get(index);if(!byIndex){byIndex=new Map();playerProfileCohorts.set(index,byIndex);}
- const cacheKey=[competition,keeper,minimum].join('|');if(byIndex.has(cacheKey))return byIndex.get(cacheKey);
+ const cacheKey=[competition,keeper,minimum,group,positions?.revision].join('|');if(byIndex.has(cacheKey))return byIndex.get(cacheKey);
  const entries=[];
  for(const e of index.entities){
   const parts=playerEvidenceParts(e,{competition});if(!parts.length)continue;
-  const minutes=contributionEvidence(parts,'minutes');if(!minutes.complete||!(minutes.total>=minimum)||isKeeperParts(parts)!==keeper)continue;
+  const minutes=contributionEvidence(parts,'minutes');if(!minutes.complete||!(minutes.total>=minimum))continue;
+  if(group?positionOfPlayerId(positions,e.id)!==group:isKeeperParts(parts)!==keeper)continue;
   entries.push({id:e.id,values:Object.fromEntries(PLAYER_PROFILE.flatMap(([,rows])=>rows.map(([key,,,,,compute,who])=>[key,who==='both'||who===(keeper?'keeper':'outfield')?compute(parts):null])))});
  }
  byIndex.set(cacheKey,entries);return entries;
@@ -951,13 +981,13 @@ export function playerProfileCompetitions(result,players,id){
  return names.map(competition=>({competition,league:leagues.has(competition),minutes:contributionEvidence(playerEvidenceParts(entity,{competition}),'minutes').total}))
   .sort((a,b)=>Number(b.league)-Number(a.league)||(b.minutes??-1)-(a.minutes??-1)||a.competition.localeCompare(b.competition));
 }
-export function playerPercentileProfile(result,players,id,{competition=null,minimum=PLAYER_PROFILE_MIN_MINUTES,coverage=PLAYER_PROFILE_COVERAGE,min=PERCENTILE_MIN_COHORT}={}){
+export function playerPercentileProfile(result,players,id,{competition=null,minimum=PLAYER_PROFILE_MIN_MINUTES,coverage=PLAYER_PROFILE_COVERAGE,min=PERCENTILE_MIN_COHORT,positions=null}={}){
  const index=playerEvidenceIndex(result,players);if(!index.available)return {available:false,reason:'Player evidence is unavailable in this snapshot.'};
  const entity=index.byId.get(id);if(!entity)return {available:false,reason:'No player with this exact identity is retained at this cutoff.'};
  const options=playerProfileCompetitions(result,players,id),chosen=options.some(o=>o.competition===competition)?competition:options[0]?.competition;
  if(!chosen)return {available:false,reason:'No retained appearances.'};
- const parts=playerEvidenceParts(entity,{competition:chosen}),minutes=contributionEvidence(parts,'minutes'),keeper=isKeeperParts(parts);
- const cohort=profileCohort(index,chosen,keeper,minimum),eligible=minutes.complete&&minutes.total>=minimum,omitted=[];
+ const parts=playerEvidenceParts(entity,{competition:chosen}),minutes=contributionEvidence(parts,'minutes'),position=positionOfPlayerId(positions,id),keeper=position?position==='GK':isKeeperParts(parts);
+ const cohort=profileCohort(index,chosen,keeper,minimum,position,positions),eligible=minutes.complete&&minutes.total>=minimum,omitted=[];
  const groups=PLAYER_PROFILE.map(([title,rows])=>({title,rows:rows.flatMap(([key,label,better,dp,unit,compute,who])=>{
   if(who!=='both'&&who!==(keeper?'keeper':'outfield'))return [];
   const population=cohort.map(c=>c.values[key]).filter(finite),value=compute(parts),sparse=cohort.length<min||population.length<coverage*cohort.length||population.length<min;
@@ -966,6 +996,6 @@ export function playerPercentileProfile(result,players,id,{competition=null,mini
   return [{key,label,better,dp,unit,value:finite(value)?value:null,cohort:population.length,raw,percentile:goodnessPercentile(raw,better),rank:eligible?cohortRank(value,population,better):null,
    reason:!finite(value)?'Incomplete for this player: not every appearance reports it':!eligible?`Below the ${minimum}-minute floor`:null}];
  })})).filter(g=>g.rows.length);
- return {available:true,id,name:entity.name,competition:chosen,competitions:options,keeper,minimum,eligible,minutes:minutes.complete?minutes.total:null,
+ return {available:true,id,name:entity.name,competition:chosen,competitions:options,keeper,position,minimum,eligible,minutes:minutes.complete?minutes.total:null,
   cohort:cohort.length,coverage,omitted,groups};
 }

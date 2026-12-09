@@ -18,6 +18,7 @@ export async function staticRequest(url,options={}){
   if((options.method||'GET').toUpperCase()!=='GET'||u.pathname.startsWith('/api/job'))throw fail('This computation runs on your laptop. Imported forecasts remain available here.',422);
   if(u.pathname==='/api/meta')return json(meta);
   if(u.pathname==='/api/badges')return recordResponse(await stored('/api/badges',active));
+  if(u.pathname==='/api/positions')return recordResponse(await stored('/api/positions',active));
   if(u.pathname==='/api/seasons')throw fail('Live forecasts run on your laptop.',422);
   if(u.pathname==='/api/history'||u.pathname==='/api/track'){const season=q.get('season')||(await get('/material/projection/'+day)).params.season;return recordResponse(await stored(u.pathname+'?season='+season,active));}
   const projection=await get('/material/projection/'+day),source=projection.source;
