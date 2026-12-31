@@ -242,9 +242,30 @@ def split_rounds(comp_season: pd.DataFrame, rules: CupRules
         return []
     if len(blocks[-1]) != 1:
         last = list(blocks[-1].index)
+        label = round_label(len(last)) if is_round(last) else "PR"
         out: List[Tuple[str, List[Any], Optional[List[Any]]]] = [
             ("PR", list(b.index), None) for b in blocks[:-1]]
-        out.append((round_label(len(last)) if is_round(last) else "PR", last, None))
+        # A calendar can stop at a TWO-LEGGED round whose final is not scheduled yet: the English
+        # League Cup between its semi-final draw and the final's date lists both legs of each
+        # semi-final and nothing after. There is no final to walk back from, but the legs are
+        # still found the way the walk finds them -- by PAIRING. Left as blocks, the first legs
+        # read as a round of their own and the second legs as the semi-final, whose places the
+        # simulator then refills from the same four clubs: a club reached the semi-final twice
+        # in every world, a reach probability of 2.1 (15 snapshots, 17-31 December 2026).
+        first_legs: List[Any] = []
+        if label in rules.two_leg_labels:
+            wanted = {pair[i] for i in last}
+            first_legs = [i for i in rows.index if i not in set(last) and pair[i] in wanted]
+            first_legs = first_legs[-len(last):]
+            if len(first_legs) != len(last) or not is_round(first_legs):
+                first_legs = []
+        if first_legs:
+            gone = set(first_legs) | set(last)
+            earlier = rows.loc[[i for i in rows.index if i not in gone]]
+            out = [("PR", list(b.index), None) for b in date_blocks(earlier)]
+            out.append((label, first_legs, last))
+        else:
+            out.append((label, last, None))
         return _number_prelims(out)
 
     idx: List[Any] = list(rows.index)
@@ -877,6 +898,60 @@ def _verify_late_entry(g: pd.DataFrame, master: pd.DataFrame, rules: CupRules,
     return []
 
 
+def _verify_two_leg_tail(master: pd.DataFrame) -> List[str]:
+    """A calendar that stops at the legs of a two-legged round must pair them.
+
+    The English League Cup lists both legs of each semi-final and no final for weeks. Read as
+    blocks, the first legs became a round and the second legs the semi-final, and every world
+    seated one club in the semi-final more than once: a reach above 1 in 15 stored snapshots.
+    Two checks. (a) In every cup-season we hold, a round with a two-legged label that stands
+    alone (no second legs) never repeats a pairing the round before it already holds. (b) Every
+    finished two-legged cup is cut back to the night before its final was scheduled, semi-final
+    unplayed, as the English League Cup stood on 17 December 2026: it must hand over ONE
+    two-legged semi-final, each of its clubs seated once, then the final.
+    """
+    fails: List[str] = []
+    for (comp, season), g in master[master.kind == "cup"].groupby(["competition", "season"]):
+        rules = CUP_RULES.get(comp)
+        if rules is None or not rules.two_leg_labels:
+            continue
+        ctx = f"{comp} {season}"
+        labelled = split_rounds(g, rules)
+
+        def pairs(idx):
+            return {frozenset((g.loc[i, "home"], g.loc[i, "away"])) for i in idx}
+
+        for (_, a1, a2), (lab, b1, b2) in zip(labelled, labelled[1:]):
+            if lab in rules.two_leg_labels and b2 is None \
+                    and pairs(b1) & pairs(list(a1) + list(a2 or [])):
+                fails.append(f"{ctx}: {lab} repeats a pairing of the round before it, its two "
+                             f"legs were read as two rounds")
+        real = [r for r in labelled if r[0] == "SF" and r[2] is not None]
+        if not real or labelled[-1][0] != "F" or not bool(g["played"].all()):
+            continue
+        _, leg1, leg2 = real[0]
+        final = set(labelled[-1][1])
+        cut = g.loc[[i for i in g.index if i not in final]].copy()
+        legs = set(leg1) | set(leg2)
+        cut.loc[list(legs), "played"] = False
+        cut.loc[list(legs), ["home_goals", "away_goals"]] = np.nan
+        got = split_rounds(cut, rules)
+        if got[-1][0] != "SF" or sorted(got[-1][1]) != sorted(leg1) \
+                or sorted(got[-1][2] or []) != sorted(leg2):
+            fails.append(f"{ctx}: cut back to its semi-final, the legs came out as "
+                         f"{[(lab, len(a), len(b or [])) for lab, a, b in got[-2:]]}")
+            continue
+        hand = cup_handover(cut, None, np.random.default_rng(0))
+        first = hand.rounds[0] if hand.rounds else None
+        clubs = sorted(t for i in leg1 for t in (cut.loc[i, "home"], cut.loc[i, "away"]))
+        if first is None or first.label != "SF" or not first.two_leg \
+                or sorted(t for tie in (first.ties or []) for t in tie) != clubs \
+                or [r.label for r in hand.rounds[1:]] != ["F"]:
+            fails.append(f"{ctx}: cut back to its semi-final, the handover is "
+                         f"{[(r.label, r.n_ties, r.two_leg) for r in hand.rounds]}")
+    return fails
+
+
 def verify(master: pd.DataFrame) -> List[str]:
     """Check the module against every cup-season we hold. Returns failures, empty when clean.
 
@@ -914,6 +989,8 @@ def verify(master: pd.DataFrame) -> List[str]:
         real = [lab for lab in labels if not lab.startswith("PR")]
         if real[-3:] != ["QF", "SF", "F"]:
             fails.append(f"{ctx}: tail is {real[-3:]}, expected QF SF F")
+
+    fails += _verify_two_leg_tail(master)
 
     # the draw itself, over a field big enough for the host split to mean something
     rng = np.random.default_rng(7)
