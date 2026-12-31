@@ -2063,7 +2063,7 @@ def main() -> int:
               (odds.stderr or odds.stdout).strip())
         proof = subprocess.run(["node", "analysis/scenario_adjustments_audit.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=120)
         check(proof.returncode == 0 and "faults caught" in proof.stdout,
-              "Scenario Lab checks 64 run-ins against all results, reconciles expected points and verifies the adjustment identities and deliberate faults",
+              "Scenario Lab checks 256 combined cases against all results, reconciles ranks and verifies adjustment identities and deliberate faults",
               (proof.stderr or proof.stdout).strip())
     else:
         print("  skip    Scenario Lab adjustment identities (node not on PATH)")

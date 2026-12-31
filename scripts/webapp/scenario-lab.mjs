@@ -1,6 +1,6 @@
 // Scenario Lab. Memory-only: nothing here replaces or publishes the dashboard's stored forecast.
 const metrics=[['points','Points'],['position','Position'],['title','Title'],['ucl','UCL'],['uel','UEL'],['uecl','UECL'],['relegation','Relegation']];
-const MAX_ADJUSTMENTS=6,MAX_POINTS=100,SIMS=20000;
+const SIMS=20000;
 const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 const fixed=(v,d)=>Number(v.toFixed(d)).toFixed(d);
 const signed=(v,d,unit='')=>{const x=Number(v.toFixed(d));return(x>0?'+':x<0?'−':'')+fixed(Math.abs(x),d)+unit;};
@@ -10,7 +10,7 @@ const ordinal=n=>{const t=n%100,s=['th','st','nd','rd'];return n+(s[(t-20)%10]||
 const tone=(delta,lowerIsBetter,digits)=>{const x=Number(delta.toFixed(digits));return x===0?0:(x>0)!==lowerIsBetter?1:-1;};
 const toneClass=t=>t>0?'sc-good':t<0?'sc-bad':'sc-flat';
 const arrow=(delta,digits)=>{const x=Number(delta.toFixed(digits));return x>0?'▲ ':x<0?'▼ ':'';};
-const mulberry=seed=>{let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};};
+export const mulberry=seed=>{let s=seed>>>0;return()=>{s=(s+0x6D2B79F5)>>>0;let t=s;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};};
 
 // Rake a clipped club-by-position matrix back to the stored margins: every club fills one position and every
 // position holds one club, so row and column sums must match the stored forecast's.
@@ -139,14 +139,14 @@ function keepFocus(root,render){
 }
 // Before → after finishing-position chart. Bars are the mark; the readout line below is the tooltip's twin
 // (pointer, tap or arrow keys), so every value stays reachable without hovering.
-function chartHtml({base,scen,ucl=0,relegated=0,label,esc}){
+function chartHtml({base,scen,ucl=0,relegated=0,label,esc,baseline="Stored forecast",alternative="With adjustments"}){
  const n=base.length,peak=Math.max(...base,...scen,0.0001),top=[.04,.1,.2,.3,.4,.5,.6,.8,1].find(s=>s>=peak)||1,h=v=>(v/top*100).toFixed(2)+'%';
  const slots=base.map((b,i)=>`<div class="sc-slot" data-i="${i}"><i class="sc-b0" style="height:${h(b)}"></i><i class="sc-b1" style="height:${h(scen[i])}"></i></div>`).join('');
  const marks=base.map((_,i)=>`<span>${i===0||(i+1)%5===0||i===n-1?i+1:''}</span>`).join('');
  const zone=(cls,from,count,text)=>count>0?`<span class="sc-zone ${cls}" style="grid-column:${from}/span ${count}" title="${esc(text)}">${cls==='sc-zg'?'UCL':'Rel.'}</span>`:'';
- return`<figure class="sc-chart"><figcaption class="legend sc-legend"><span><i class="sc-key sc-key0"></i>Stored forecast</span><span><i class="sc-key sc-key1"></i>With adjustments</span>${ucl?'<span><i class="sc-key sc-keyg"></i>UCL places</span>':''}${relegated?'<span><i class="sc-key sc-keyr"></i>Relegation</span>':''}</figcaption>
+ return`<figure class="sc-chart"><figcaption class="legend sc-legend"><span><i class="sc-key sc-key0"></i>${baseline}</span><span><i class="sc-key sc-key1"></i>${alternative}</span>${ucl?'<span><i class="sc-key sc-keyg"></i>UCL places</span>':''}${relegated?'<span><i class="sc-key sc-keyr"></i>Relegation</span>':''}</figcaption>
  <div class="sc-plotwrap"><div class="sc-ylab" aria-hidden="true"><span style="bottom:0">0%</span><span style="bottom:50%">${Math.round(top*50)}%</span><span style="bottom:100%">${Math.round(top*100)}%</span></div>
- <div class="sc-plot" tabindex="0" role="group" aria-label="${esc(label)} finishing position, stored forecast and with adjustments. Arrow keys read each position." style="--n:${n}">${ucl?`<i class="sc-band sc-bg" style="width:${ucl/n*100}%"></i>`:''}${relegated?`<i class="sc-band sc-br" style="width:${relegated/n*100}%"></i>`:''}<i class="sc-grid" style="bottom:50%"></i><i class="sc-grid" style="bottom:100%"></i>${slots}</div></div>
+ <div class="sc-plot" tabindex="0" role="group" aria-label="${esc(label)} finishing position, ${baseline} and ${alternative}. Arrow keys read each position." style="--n:${n}">${ucl?`<i class="sc-band sc-bg" style="width:${ucl/n*100}%"></i>`:''}${relegated?`<i class="sc-band sc-br" style="width:${relegated/n*100}%"></i>`:''}<i class="sc-grid" style="bottom:50%"></i><i class="sc-grid" style="bottom:100%"></i>${slots}</div></div>
  <div class="sc-axes" style="--n:${n}"><div class="sc-xlab" aria-hidden="true">${marks}</div><div class="sc-zrow" aria-hidden="true">${zone('sc-zg',1,ucl,'Champions League places')}${zone('sc-zr',n-relegated+1,relegated,'Relegation places')}</div></div>
  <p class="sc-readout" role="status" aria-live="polite"></p></figure>`;
 }
@@ -156,41 +156,19 @@ function wireChart(scope,{base,scen}){
  for(let i=1;i<n;i++)if(Math.abs(scen[i]-base[i])>Math.abs(scen[at]-base[at]))at=i;
  const moved=Math.abs(scen[at]-base[at])>=5e-4;
  const show=(i,lead='')=>{at=clamp(i,0,n-1);slots.forEach((s,j)=>s.classList.toggle('on',j===at));out.textContent=`${lead}${ordinal(at+1)}: ${pct(base[at])} → ${pct(scen[at])} (${pp(scen[at]-base[at])})`;};
- if(moved)show(at,'Largest change · ');else{out.textContent='No change from the stored forecast. Hover, tap or use arrow keys to read each position.';}
+ if(moved)show(at,'Largest change · ');else{out.textContent='No change from the baseline. Hover, tap or use arrow keys to read each position.';}
  const hit=e=>{const s=e.target.closest?.('.sc-slot');if(s)show(Number(s.dataset.i));};
  plot.addEventListener('pointermove',hit);plot.addEventListener('click',hit);
  plot.addEventListener('keydown',e=>{const step={ArrowRight:1,ArrowLeft:-1}[e.key];if(step)show(at+step);else if(e.key==='Home')show(0);else if(e.key==='End')show(n-1);else return;e.preventDefault();});
 }
 
-// ---- Points adjustments: runs on this device from the stored forecast ---------------------------------
+// ---- Shared finishing distribution, knock-on effects and sortable standings ---------------------------
 const SORTS={rank:{best:'asc'},pts:{best:'desc'},pos:{best:'asc'},title:{best:'desc'},top4:{best:'desc'},ucl:{best:'desc'},releg:{best:'asc'}};
-function mountAdjustments(root,ctx){
- const {esc,block}=ctx,teams=block?.teams||[];
- if(!teams.length)return;
- if(!teams.every(t=>t.pts?.dist?.length)){root.innerHTML='<div class="panel sc-panel"><h2>Points adjustments</h2><p class="note" role="status">This snapshot predates stored points distributions, so adjustments cannot be estimated. Choose a newer snapshot.</p></div>';return;}
- const names=new Set(teams.map(t=>t.team)),code=t=>codeOf(ctx,t);
- const by=(f,dir)=>[...teams].sort((a,b)=>dir*((f(a)??0)-(f(b)??0))||(a.team<b.team?-1:1)),byTitle=by(t=>t.p_win,-1),byPos=by(t=>t.mean_pos,1),byRel=by(t=>t.p_releg,-1);
- const rankBase=new Map(byPos.map((t,i)=>[t.team,i+1])),leader=byTitle[0].team,fallback=(teams.find(t=>/^Man(chester)? City$/.test(t.team))||byTitle[0]).team;
- const clean=list=>{const seen=new Set(),out=[];for(const a of Array.isArray(list)?list:[]){const v=Math.round(Number(a?.points));if(names.has(a?.team)&&!seen.has(a.team)&&Number.isFinite(v)&&v!==0&&Math.abs(v)<=MAX_POINTS&&out.length<MAX_ADJUSTMENTS){seen.add(a.team);out.push({team:a.team,points:v});}}return out;};
- const example=(label,title,adj)=>({label,title,adj});
- const examples=[example(`${code(leader)} −6`,`${leader} docked 6 points`,[{team:leader,points:-6}])];
- if(byTitle[1])examples.push(example(`${code(leader)} −3 · ${code(byTitle[1].team)} +3`,`${leader} docked 3 points, ${byTitle[1].team} awarded 3`,[{team:leader,points:-3},{team:byTitle[1].team,points:3}]));
- if(byPos[4])examples.push(example(`${code(byPos[3].team)} −3 · ${code(byPos[4].team)} +3`,`Top-four race: ${byPos[3].team} docked 3 points, ${byPos[4].team} awarded 3`,[{team:byPos[3].team,points:-3},{team:byPos[4].team,points:3}]));
- if((byRel[0].p_releg||0)>0)examples.push(example(`${code(byRel[0].team)} +6`,`${byRel[0].team}, the likeliest to go down, awarded 6 points`,[{team:byRel[0].team,points:6}]));
- const saved=ctx.adjust&&ctx.adjust.competition===ctx.competition?ctx.adjust:null,legacy=ctx.deduction&&Number.isInteger(ctx.deduction.points)?[{team:ctx.deduction.team,points:-ctx.deduction.points}]:null;
- let adj=clean(saved?saved.adj:legacy||[{team:fallback,points:-10}]);
- let focus=names.has(saved?.focus)?saved.focus:(adj[0]?.team||fallback);
- const sortSaved=saved?.sort||{};
- let sort={key:SORTS[sortSaved.key]?sortSaved.key:'rank',dir:['asc','desc'].includes(sortSaved.dir)?sortSaved.dir:'asc',mode:sortSaved.mode==='change'?'change':'value'};
- let kind=(adj.find(a=>a.team===focus)?.points??-1)>0?'award':'deduct',notice='',methodOpen=false,tableOpen=false,memoKey='',memo=null;
- const impact=()=>{const key=JSON.stringify(adj);if(key!==memoKey){memo=adjustmentImpact(block,adj,{sims:SIMS});memoKey=key;}return memo;};
- const persist=()=>ctx.onAdjust?.({competition:ctx.competition,adj,focus,sort});
- const find=team=>adj.find(a=>a.team===team);
- const setPoints=(team,v)=>{const i=adj.findIndex(a=>a.team===team);notice='';
-  if(!v){if(i>=0)adj.splice(i,1);}
-  else if(i>=0)adj[i].points=v;
-  else if(adj.length>=MAX_ADJUSTMENTS){notice=`Up to ${MAX_ADJUSTMENTS} clubs can be adjusted at once. Remove one first.`;}
-  else adj.push({team,points:v});};
+export function renderFinishes(root,ctx,result,focus,sortSaved,onSort,onFocus){
+ const {esc}=ctx;
+ const rankBase=new Map([...result.rows].sort((a,b)=>a.position.baseline-b.position.baseline||a.team.localeCompare(b.team)).map((t,i)=>[t.team,i+1]));
+ const sort={key:Object.hasOwn(SORTS,sortSaved?.key)?sortSaved.key:'rank',dir:sortSaved?.dir==='desc'?'desc':'asc',mode:sortSaved?.mode==='change'?'change':'value'};
+
  const sortRows=rows=>{
   const val=r=>{if(sort.key==='rank')return sort.mode==='change'?r.rankBase-r.rank:r.rank;const m=sort.key==='pts'?r.points:sort.key==='pos'?r.position:r[sort.key];return m?(sort.mode==='change'?m.scenario-m.baseline:m.scenario):null;};
   const sign=sort.dir==='asc'?1:-1;
@@ -199,63 +177,46 @@ function mountAdjustments(root,ctx){
  const chg=(delta,se,lower,digits,unit,scale,text)=>{const t=tone(delta*(unit?100:1),lower,digits),noise=se>0&&Math.abs(delta)<2*se;
   return`<span class="sc-chg ${toneClass(t)}${noise&&t?' sc-noise':''}" style="--r:${scale?Math.min(1,Math.abs(delta)/scale).toFixed(2):0}"${noise&&t?' title="Within Monte Carlo noise (under 2 standard errors)"':''}${t?'':' aria-hidden="true"'}>${text}</span>`;};
  function draw(){
-  const result=impact(),view=result.rows.map((r,i)=>({...r,rank:i+1,rankBase:rankBase.get(r.team)})),row=view.find(r=>r.team===focus),own=find(focus);
+  const tableOpen=root.querySelector('.sc-values')?.open;
+  const view=result.rows.map((r,i)=>({...r,rank:i+1,rankBase:rankBase.get(r.team)})),row=view.find(r=>r.team===focus);
+  const own=row.adjusted?{points:row.adjustment}:null;
   const showUcl=Boolean(result.uclSpots)&&result.uclSpots!==4,cap=(k,f)=>Math.max(1e-9,...view.map(r=>r[k]?Math.abs(f(r[k])):0));
-  const scale={title:cap('title',m=>m.scenario-m.baseline),top4:cap('top4',m=>m.scenario-m.baseline),ucl:cap('ucl',m=>m.scenario-m.baseline),releg:cap('releg',m=>m.scenario-m.baseline),pos:cap('position',m=>m.scenario-m.baseline)};
+  const scale={pts:cap('points',m=>m.scenario-m.baseline),title:cap('title',m=>m.scenario-m.baseline),top4:cap('top4',m=>m.scenario-m.baseline),ucl:cap('ucl',m=>m.scenario-m.baseline),releg:cap('releg',m=>m.scenario-m.baseline),pos:cap('position',m=>m.scenario-m.baseline)};
   const tile=(k,m,lower,kindOf)=>{const dlt=m.scenario-m.baseline,t=tone(dlt*(kindOf==='pp'?100:1),lower,1),value=kindOf==='pp'?pct(m.scenario):fixed(m.scenario,1);
    return`<div class="sc-tile"><span class="sc-k">${k}</span><b class="sc-v">${value}</b><span class="sc-s ${toneClass(t)}">${arrow(dlt*(kindOf==='pp'?100:1),1)}${kindOf==='pp'?pp(dlt):signed(dlt,1)}</span><span class="sc-w">was ${kindOf==='pp'?pct(m.baseline):fixed(m.baseline,1)}</span></div>`;};
-  const tiles=[tile('Title',row.title,false,'pp'),tile('Top 4',row.top4,false,'pp'),...(showUcl?[tile('Champions League',row.ucl,false,'pp')]:[]),tile('Relegation',row.releg,true,'pp'),tile('Mean points',row.points,false,'n'),tile('Mean position',row.position,true,'n')].join('');
-  const group=(label,body)=>`<div class="sc-group" role="group" aria-label="${label} presets"><span class="sc-gl">${label}</span>${body}</div>`;
-  const chip=(key,text,aria,on,extra='')=>`<button type="button" class="sc-chip" data-sc-key="${key}" ${extra} aria-label="${esc(aria)}" aria-pressed="${on}">${esc(text)}</button>`;
-  const presets=`<div class="sc-groups">${group('Deduct',[1,3,6,9,10,12,15].map(v=>chip('d'+v,'−'+v,`Deduct ${v} points from ${focus}`,own?.points===-v,`data-sc-points="${-v}"`)).join(''))}${group('Award',[1,3,6].map(v=>chip('a'+v,'+'+v,`Award ${v} points to ${focus}`,own?.points===v,`data-sc-points="${v}"`)).join(''))}${group('Examples',examples.map((e,i)=>chip('e'+i,e.label,e.title,JSON.stringify(clean(e.adj))===JSON.stringify(adj),`data-sc-example="${i}"`)).join(''))}<div class="sc-group"><button type="button" class="ghost sc-clear" data-sc-key="clear" data-sc-clear${adj.length?'':' disabled'}>Clear all</button></div></div>`;
-  const applied=adj.length?`<ul class="sc-applied" aria-label="Applied adjustments">${adj.map(a=>`<li class="${a.team===focus?'on':''}"><button type="button" class="sc-pick" data-sc-key="pick:${esc(a.team)}" data-sc-focus="${esc(a.team)}" aria-pressed="${a.team===focus}" aria-label="${esc(a.team)} ${a.points>0?'awarded':'docked'} ${Math.abs(a.points)} points. Show this club.">${teamHtml(ctx,a.team)}<b class="${a.points>0?'sc-good':'sc-bad'}">${signed(a.points,0)}</b></button><button type="button" class="sc-x" data-sc-key="drop:${esc(a.team)}" data-sc-drop="${esc(a.team)}" aria-label="Remove ${esc(a.team)} adjustment of ${signed(a.points,0)} points">✕</button></li>`).join('')}</ul>`:`<p class="note sc-empty">No adjustments · the figures below are the stored forecast. Pick a club and a preset or enter points.</p>`;
+  const tiles=[tile('Title',row.title,false,'pp'),tile('Top 4',row.top4,false,'pp'),...(showUcl?[tile(result.joint?'Top '+result.uclSpots:'Champions League',row.ucl,false,'pp')]:[]),tile('Relegation',row.releg,true,'pp'),tile('Mean points',row.points,false,'n'),tile('Mean position',row.position,true,'n')].join('');
   const swing=[];for(const r of view)if(!r.adjusted)for(const [k,label,lower] of [['title','Title',false],['top4','Top 4',false],['ucl','UCL',false],['releg','Relegation',true]]){const m=r[k];if(!m||(k==='ucl'&&!showUcl))continue;const dlt=m.scenario-m.baseline;if(Math.abs(dlt)>=.005&&tone(dlt*100,lower,1))swing.push({team:r.team,label,dlt,t:tone(dlt*100,lower,1)});}
   swing.sort((a,b)=>Math.abs(b.dlt)-Math.abs(a.dlt)||(a.team<b.team?-1:1));const seen=new Map(),cards=[];for(const s of swing){if((seen.get(s.team)||0)>=1)continue;seen.set(s.team,1);cards.push(s);if(cards.length===4)break;}
-  const swings=cards.length?`<h3>Knock-on effects <span class="sc-hint">biggest changes for clubs without an adjustment</span></h3><ul class="sc-swings">${cards.map(s=>`<li><button type="button" class="sc-swing" data-sc-key="swing:${esc(s.team)}" data-sc-focus="${esc(s.team)}" aria-label="${esc(s.team)} ${s.label} ${pp(s.dlt)}. Show this club.">${teamHtml(ctx,s.team)}<span class="sc-sl">${s.label}</span><b class="${toneClass(s.t)}">${arrow(s.dlt*100,1)}${pp(s.dlt)}</b></button></li>`).join('')}</ul>`:'';
+  const swings=cards.length?`<h3>Knock-on effects <span class="sc-hint">largest shifts among clubs without a points adjustment</span></h3><ul class="sc-swings">${cards.map(s=>`<li><button type="button" class="sc-swing" data-sc-key="swing:${esc(s.team)}" data-sc-focus="${esc(s.team)}" aria-label="${esc(s.team)} ${s.label} ${pp(s.dlt)}. Show this club.">${teamHtml(ctx,s.team)}<span class="sc-sl">${s.label}</span><b class="${toneClass(s.t)}">${arrow(s.dlt*100,1)}${pp(s.dlt)}</b></button></li>`).join('')}</ul>`:'';
   const th=(key,text,cls='')=>{const on=sort.key===key,dir=on?(sort.dir==='asc'?'ascending':'descending'):'none';return`<th class="${cls}" aria-sort="${dir}"><button type="button" class="sc-sort" data-sc-key="sort:${key}" data-sc-sort="${key}" aria-label="Sort by ${text}${sort.mode==='change'&&key!=='rank'?' change':''}">${text}${sort.mode==='change'&&key!=='rank'?' Δ':''}${on?`<span class="arrow">${sort.dir==='asc'?'▲':'▼'}</span>`:''}</button></th>`;};
   const prob=(m,k,lower)=>m?`<td><span class="sc-val">${pct(m.scenario)}</span>${chg(m.scenario-m.baseline,m.se,lower,1,'pp',scale[k],pp(m.scenario-m.baseline))}</td>`:'<td>—</td>';
   const body=sortRows(view).map(r=>{const mv=r.rankBase-r.rank,mt=mv>0?1:mv<0?-1:0;
    return`<tr class="${r.team===focus?'focus':''}${r.adjusted?' sc-adjusted':''}"><td class="team"><span class="sc-rn">${r.rank}</span><button type="button" class="sc-team" data-sc-key="club:${esc(r.team)}" data-sc-focus="${esc(r.team)}" aria-label="${esc(r.team)}${r.adjusted?', adjusted '+signed(r.adjustment,0)+' points':''}. Show this club.">${teamHtml(ctx,r.team)}</button><span class="sc-mv ${toneClass(mt)}">${mt?(mt>0?'▲':'▼')+Math.abs(mv):''}</span></td>
-   <td><span class="sc-val">${fixed(r.points.scenario,1)}</span>${r.adjusted?`<span class="sc-chg ${r.adjustment>0?'sc-good':'sc-bad'}" style="--r:1">${signed(r.adjustment,0)} pts</span>`:'<span class="sc-chg sc-flat" style="--r:0" aria-hidden="true">0 pts</span>'}</td>
+   <td><span class="sc-val">${fixed(r.points.scenario,1)}</span>${chg(r.points.scenario-r.points.baseline,0,false,1,'',scale.pts,signed(r.points.scenario-r.points.baseline,1))}</td>
    <td><span class="sc-val">${fixed(r.position.scenario,1)}</span>${chg(r.position.scenario-r.position.baseline,r.position.se,true,1,'',scale.pos,signed(r.position.scenario-r.position.baseline,1))}</td>${prob(r.title,'title',false)}${prob(r.top4,'top4',false)}${showUcl?prob(r.ucl,'ucl',false):''}${prob(r.releg,'releg',true)}</tr>`;}).join('');
   const dist=row.dist,peak=dist.scenario.map((v,i)=>[v,i]).sort((a,b)=>b[0]-a[0])[0];
   const status=`${focus}${own?` · ${own.points>0?'awarded':'docked'} ${Math.abs(own.points)} points`:' · not adjusted'} · mean points ${fixed(row.points.baseline,1)} → ${fixed(row.points.scenario,1)} · mean position ${fixed(row.position.baseline,1)} → ${fixed(row.position.scenario,1)} · title ${pct(row.title.baseline)} → ${pct(row.title.scenario)} · relegation ${pct(row.releg.baseline)} → ${pct(row.releg.scenario)} · most likely finish ${ordinal(peak[1]+1)}`;
   const tableRows=dist.baseline.map((b,i)=>`<tr><td class="team">${ordinal(i+1)}</td><td>${pct(b)}</td><td>${pct(dist.scenario[i])}</td><td>${pp(dist.scenario[i]-b)}</td></tr>`).join('');
-  const kinds=[['deduct','Deduct'],['award','Award']];
-  const magnitude=own?String(Math.abs(own.points)):'';
-  keepFocus(root,()=>{root.innerHTML=`<div class="panel sc-panel" id="sc-adjust"><h2>Points adjustments</h2><p class="note">Deduct or award league points for one or several clubs and see the rough effect on this season's forecast. <b>Runs on this device</b> from the stored forecast, so it also works offline in MusSim.</p>
-  <div class="row sc-builder"><div><label for="sc-club">Club</label><select id="sc-club">${teams.map(t=>`<option value="${esc(t.team)}"${t.team===focus?' selected':''}>${esc(t.team)}${find(t.team)?' ('+signed(find(t.team).points,0)+')':''}</option>`).join('')}</select></div>
-  <div class="seg small" role="group" aria-label="Adjustment type">${kinds.map(([k,l])=>`<button type="button" data-sc-key="kind:${k}" data-sc-kind="${k}" aria-pressed="${kind===k}">${l}</button>`).join('')}</div>
-  <div><label for="sc-points">Points</label><input id="sc-points" type="number" inputmode="numeric" min="0" max="${MAX_POINTS}" step="1" placeholder="0" value="${magnitude}" aria-describedby="sc-notice"></div></div>
-  <p id="sc-notice" class="note sc-notice" role="status">${esc(notice)}</p>${presets}${applied}
+  keepFocus(root,()=>{root.innerHTML=`<div class="sc-panel" id="sc-adjust">
+  <p class="note">${result.joint?`Estimated from ${result.sims.toLocaleString()} paired seasons with the same unpicked results. Ties are split by random draw. Base has no picks or points changes.`:'Fixture list unavailable. These estimates use stored points distributions with adjustments only.'} UCL shading marks the league places only.</p>
   <p class="sc-sr" role="status">${esc(status)}</p>
   <h3 class="sc-focus-h">${teamHtml(ctx,focus)} <span class="sc-hint">${own?`${own.points>0?'awarded':'docked'} ${Math.abs(own.points)} points`:'not adjusted'} · before → after</span></h3>
   <div class="sc-tiles" role="group" aria-label="${esc(focus)} forecast before and after">${tiles}</div>
-  ${chartHtml({base:dist.baseline,scen:dist.scenario,ucl:result.uclSpots,relegated:result.relegated,label:focus,esc})}
-  <details class="sc-values"${tableOpen?' open':''}><summary>Position values</summary><div class="scroll" tabindex="0" role="region" aria-label="${esc(focus)} finishing position values"><table class="narrow"><thead><tr><th class="team">Finish</th><th>Stored</th><th>Adjusted</th><th>Change</th></tr></thead><tbody>${tableRows}</tbody></table></div></details>
+  ${chartHtml({base:dist.baseline,scen:dist.scenario,ucl:result.uclSpots,relegated:result.relegated,label:focus,esc,baseline:'Base',alternative:'Scenario'})}
+  <details class="sc-values"${tableOpen?' open':''}><summary>Position values</summary><div class="scroll" tabindex="0" role="region" aria-label="${esc(focus)} finishing position values"><table class="narrow"><thead><tr><th class="team">Finish</th><th>Base</th><th>Scenario</th><th>Change</th></tr></thead><tbody>${tableRows}</tbody></table></div></details>
   ${swings}
-  <h3>All clubs</h3><div class="row sc-tablectl"><div class="seg small" role="group" aria-label="Sort columns by"><span class="seglab">Sort by</span><button type="button" data-sc-key="mode:value" data-sc-sortmode="value" aria-pressed="${sort.mode==='value'}">New forecast</button><button type="button" data-sc-key="mode:change" data-sc-sortmode="change" aria-pressed="${sort.mode==='change'}">Change</button></div></div>
-  <div class="scroll" tabindex="0" role="region" aria-label="Forecast changes for every club"><table class="sc-table"><thead><tr>${th('rank','Club','team')}${th('pts','Pts')}${th('pos','Pos')}${th('title','Title')}${th('top4','Top 4')}${showUcl?th('ucl','UCL'):''}${th('releg','Rel.')}</tr></thead><tbody>${body}</tbody></table></div>
-  <p class="note sc-legendline"><b>Value</b> · new forecast · <b>small figure</b> · change from the stored forecast, green better, red worse, grey within Monte Carlo noise · ▲▼ places gained or lost</p>
-  <details class="sc-method"${methodOpen?' open':''}><summary>Method</summary><p class="note"><b>Paired simulation</b> · each club's final points are drawn independently from its stored distribution (${result.sims.toLocaleString()} seasons, fixed seed), with and without the adjustments · ties broken by forecast goal difference · <b>Result</b> · stored forecast plus the paired change · <b>Rough guide</b> · clubs are treated as independent, so one club's results do not move its rivals · adjustments apply in full from today · Champions League counts the league's own places only · changes under two Monte Carlo standard errors are greyed · not a published forecast.</p></details></div>`;});
+  <h3>All clubs</h3><div class="row sc-tablectl"><div class="seg small" role="group" aria-label="Sort columns by"><span class="seglab">Sort by</span><button type="button" data-sc-key="mode:value" data-sc-sortmode="value" aria-pressed="${sort.mode==='value'}">Scenario</button><button type="button" data-sc-key="mode:change" data-sc-sortmode="change" aria-pressed="${sort.mode==='change'}">Change</button></div></div>
+  <div class="scroll" tabindex="0" role="region" aria-label="Forecast changes for every club"><table class="sc-table"><thead><tr>${th('rank','Club','team')}${th('pts','Pts')}${th('pos','Pos')}${th('title','Title')}${th('top4','Top 4')}${showUcl?th('ucl',result.joint?'Top '+result.uclSpots:'UCL'):''}${th('releg','Rel.')}</tr></thead><tbody>${body}</tbody></table></div>
+  <p class="note sc-legendline">Small figures show the change from base. Grey indicates a change within two sampling errors. Arrows show places gained or lost by mean finish.</p></div>`;});
   wire(row);
  }
  function wire(row){
-  const q=s=>root.querySelector(s),all=s=>[...root.querySelectorAll(s)];
+  const all=s=>[...root.querySelectorAll(s)];
   wireChart(root,{base:row.dist.baseline,scen:row.dist.scenario});
-  const commit=(next)=>{notice=next??notice;persist();draw();};
-  q('#sc-club').onchange=e=>{focus=e.target.value;const a=find(focus);if(a)kind=a.points>0?'award':'deduct';notice='';persist();draw();};
-  q('#sc-points').onchange=e=>{const v=Math.round(Number(e.target.value));setPoints(focus,Number.isFinite(v)&&v>0?(kind==='award'?1:-1)*Math.min(MAX_POINTS,v):0);commit();};
-  q('#sc-points').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.target.blur();e.target.dispatchEvent(new Event('change'));}};
-  all('[data-sc-kind]').forEach(b=>b.onclick=()=>{kind=b.dataset.scKind;const a=find(focus);if(a)setPoints(focus,(kind==='award'?1:-1)*Math.abs(a.points));commit('');});
-  all('[data-sc-points]').forEach(b=>b.onclick=()=>{const v=Number(b.dataset.scPoints);kind=v>0?'award':'deduct';setPoints(focus,find(focus)?.points===v?0:v);commit();});
-  all('[data-sc-example]').forEach(b=>b.onclick=()=>{const e=examples[Number(b.dataset.scExample)];adj=clean(e.adj);focus=adj[0].team;kind=adj[0].points>0?'award':'deduct';commit('');});
-  q('[data-sc-clear]').onclick=()=>{adj=[];commit('');q('#sc-club')?.focus({preventScroll:true});};
-  all('[data-sc-focus]').forEach(b=>b.onclick=()=>{focus=b.dataset.scFocus;const a=find(focus);if(a)kind=a.points>0?'award':'deduct';persist();draw();});
-  all('[data-sc-drop]').forEach(b=>b.onclick=()=>{const team=b.dataset.scDrop,i=adj.findIndex(a=>a.team===team);adj.splice(i,1);notice='';persist();draw();(q(`[data-sc-key="pick:${CSS.escape(adj[Math.min(i,adj.length-1)]?.team||'')}"]`)||q('#sc-club')).focus({preventScroll:true});});
+  const persist=()=>onSort({...sort});
+  all('[data-sc-focus]').forEach(b=>b.onclick=()=>onFocus(b.dataset.scFocus));
   all('[data-sc-sort]').forEach(b=>b.onclick=()=>{const key=b.dataset.scSort;if(sort.key===key)sort.dir=sort.dir==='asc'?'desc':'asc';else{sort.key=key;sort.dir=key==='rank'&&sort.mode==='change'?'desc':SORTS[key].best;}persist();draw();});
   all('[data-sc-sortmode]').forEach(b=>b.onclick=()=>{sort.mode=b.dataset.scSortmode;sort.dir=sort.key==='rank'&&sort.mode==='change'?'desc':SORTS[sort.key].best;persist();draw();});
-  q('.sc-method').ontoggle=e=>{methodOpen=e.target.open;};q('.sc-values').ontoggle=e=>{tableOpen=e.target.open;};
  }
  draw();
 }
@@ -371,7 +332,6 @@ async function mountExperiments(root,ctx){
 }
 
 export async function mount(host,ctx){
- host.innerHTML='<div class="sc-lab"><div id="deduction-host"></div><div id="sim-host"></div></div>';
- mountAdjustments(host.querySelector('#deduction-host'),ctx);
- if(!ctx.offline)return mountExperiments(host.querySelector('#sim-host'),ctx);
+ host.innerHTML='<div class="sc-lab" id="sim-host"></div>';
+ return mountExperiments(host.querySelector('#sim-host'),ctx);
 }

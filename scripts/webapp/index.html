@@ -415,6 +415,46 @@
 /* Scenario Lab · run-in */
 .ri-columns{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:16px;align-items:start}
 .ri-top,.ri-columns{font-variant-numeric:tabular-nums}
+#ri-host [hidden],#ri-applied:empty,#ri-warning:empty{display:none!important}
+#ri-host .ri-complete{grid-template-columns:1fr}
+.ri-actions,.ri-links,.ri-presets{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ri-actions{margin-top:12px}.ri-actions button:first-child{margin-right:auto}
+.ri-top :is(button.ghost,.sc-pick,.sc-x,.sc-chip),.ri-edit-line :is(select,input,button){min-height:44px}
+.ri-actions button[aria-expanded=true],.ri-links button[aria-expanded=true]{color:var(--on-accent);background:var(--accent)}
+.ri-links{margin:12px 0 6px}.ri-method summary{display:flex;align-items:center;gap:6px;min-height:44px}
+.ri-method summary:before{content:'▸'}.ri-method[open] summary:before{content:'▾'}
+#ri-editor{margin:10px 0;background:var(--panel2);border-radius:10px;padding:12px}
+.ri-edit-line{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(76px,1fr) auto;align-items:end;gap:8px}
+.ri-edit-line :is(select,input){min-width:0;width:100%;background:var(--panel)}
+#ri-example{margin-top:10px;min-width:0;max-width:100%;min-height:44px;background:var(--panel)}
+.ri-presets{margin-top:10px}.ri-presets .sc-chip{font-size:14px;min-width:44px}
+#ri-applied .sc-x{width:44px;padding:0;font-size:20px;border-left:1px solid var(--line)}
+#ri-back{margin-top:8px}
+#ri-finish{border-top:1px solid var(--line);padding-top:8px}
+#ri-finish .sc-tile{padding:9px}
+#ri-finish .sc-table{width:100%}
+#ri-host .ri-league :is(td,th):not(.team){text-align:right}
+#ri-host .ri-league th{white-space:nowrap}
+#ri-host .ri-league .scroll{max-width:100%}
+@media(max-width:640px){
+ .ri-actions,.ri-links{gap:6px}.ri-top button.ghost{padding:7px 10px;font-size:13px}
+ .ri-edit-line{grid-template-columns:minmax(0,1.4fr) minmax(65px,1fr) auto}
+ #ri-example{width:100%}
+ .ri-edit-line>div:first-child{grid-column:1/-1}
+ .ri-edit-line :is(select,input){padding:6px}
+ .ri-presets{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+ .ri-top .ri-presets button{padding:4px 6px}
+ .ri-links button.ghost{flex:1 1 auto;padding-inline:6px;font-size:12px}
+ #ri-host :is(.ri-labels,.ri-league,#ri-applied) .sc-name{display:none}
+ #ri-host :is(.ri-labels,.ri-league,#ri-applied) .sc-code{display:inline;font-weight:650;text-decoration:none}
+ #ri-applied .sc-pick{gap:4px;padding-inline:7px}
+ #ri-applied li{max-width:100%}
+ .ri-labels .sc-club{gap:3px}
+ #ri-host .ri-league .sc-club{gap:3px}
+ #ri-host .ri-league :is(th,td){font-variant-numeric:tabular-nums;padding:8px 4px}
+ #ri-finish .sc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #ri-finish .sc-val{font-size:13px}
+}
 .ri-heading,.ri-labels{display:flex;align-items:center;gap:8px;justify-content:space-between}
 .ri-heading{margin-bottom:10px;flex-wrap:wrap}.ri-heading h2{margin:0 auto 0 0}
 .ri-controls,.ri-stats,.ri-outcomes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
@@ -434,7 +474,7 @@
 .ri-league abbr,.ri-labels abbr{text-decoration:none}
 #ri-jump{position:sticky;top:env(safe-area-inset-top,0px);width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line);z-index:4;margin:6px 0;font-size:12px}
 .ri-stakes{font-size:12px;margin-top:8px}.ri-stakes summary{color:var(--dim);cursor:pointer;padding:6px 0}
-.ri-stakes table{width:100%}.ri-stakes td,.ri-stakes th{font-size:11px;padding:6px}
+.ri-stakes summary{min-height:44px;line-height:2.4}.ri-stakes table{width:100%}.ri-stakes td,.ri-stakes th{font-size:11px;padding:6px}
 .ri-game{border-top:1px solid var(--line);padding:14px 0}
 .ri-game .fixture-away{justify-content:flex-start}
 .ri-game .fixture-meta{justify-content:center;margin:3px 0 9px}
@@ -461,7 +501,7 @@
 /* Scenario Lab (sc- prefix): points adjustments, tiles, before/after chart, movers table and experiment results. */
 .sc-lab code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:11.5px}.sc-panel h3{margin:20px 0 8px}.sc-panel>h3:first-of-type{margin-top:16px}.sc-hint{margin-left:6px;color:var(--dim);font-size:11px;font-weight:500;text-transform:none;letter-spacing:0}
 .sc-club{display:inline-flex;align-items:center;gap:6px;min-width:0;vertical-align:middle}.sc-club .centre-badge{width:20px;height:20px;object-fit:contain;flex:none}.sc-code{display:none}
-.sc-builder{margin:14px 0 6px;align-items:end}.sc-builder>div{min-width:0}.sc-builder select{min-width:220px;max-width:100%}.sc-builder input[type=number]{width:92px}.sc-builder .seg{margin:0}.sc-notice{min-height:1.4em;margin:2px 0 8px}
+.sc-notice{min-height:1.4em;margin:2px 0 8px}
 .sc-groups{display:flex;flex-wrap:wrap;gap:8px 22px;margin:8px 0 12px}.sc-group{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.sc-gl{color:var(--dim);font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;margin-right:2px}
 .sc-chip{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:4px 12px;min-height:32px;font-size:12.5px;font-weight:500;font-variant-numeric:tabular-nums}.sc-chip:hover:not(:disabled){border-color:var(--dim)}.sc-chip[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:650}.sc-clear{min-height:32px;padding:4px 12px;border-radius:999px;font-size:12.5px}
 .sc-applied{list-style:none;margin:6px 0 4px;padding:0;display:flex;flex-wrap:wrap;gap:8px}.sc-applied li{display:inline-flex;align-items:stretch;border:1px solid var(--line);border-radius:999px;background:var(--panel2);overflow:hidden}.sc-applied li.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
@@ -482,7 +522,7 @@
 .sc-cands{list-style:none;margin:8px 0;padding:0}.sc-cand{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px;padding:10px 0;border-top:1px solid var(--line)}.sc-cand:last-child{border-bottom:1px solid var(--line)}.sc-cand .fixture-summary{flex:1 1 380px;min-width:0}.sc-res{display:flex;flex-wrap:wrap;gap:6px}
 .sc-menu,.sc-method,.sc-values,.sc-detail{margin:12px 0}.sc-menu summary,.sc-method summary,.sc-values summary{cursor:pointer;color:var(--dim)}.sc-pill{align-self:center;padding:3px 10px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);font-size:12px}.sc-remove{margin-left:auto}.sc-warn{padding:8px 12px;border-left:3px solid var(--warn);border-radius:0 7px 7px 0;background:var(--panel2);color:var(--ink)}
 .sc-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
-@media(max-width:720px){.sc-builder{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}.sc-builder>div:first-child{grid-column:1/-1}.sc-builder select,.sc-builder input[type=number]{width:100%}.sc-builder .seg button{min-height:44px}.sc-chip,.sc-clear,.sc-pick,.sc-x,.sc-swing,.sc-team,.sc-sort{min-height:44px}.sc-chip,.sc-clear{padding:6px 14px}.sc-tablectl .seg button{min-height:44px}.sc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.sc-v{font-size:21px}.sc-table .sc-name{display:none}.sc-table .sc-code{display:inline;font-weight:650}.sc-plotwrap{grid-template-columns:30px minmax(0,1fr);column-gap:4px}.sc-axes{margin-left:34px}.sc-plot,.sc-ylab{height:150px}.sc-res{width:100%}.sc-res .sc-chip{flex:1}.sc-remove{margin-left:0}.sc-swings{grid-template-columns:minmax(0,1fr)}.sc-mini{display:none}}
+@media(max-width:720px){.sc-chip,.sc-clear,.sc-pick,.sc-x,.sc-swing,.sc-team,.sc-sort{min-height:44px}.sc-chip,.sc-clear{padding:6px 14px}.sc-tablectl .seg button{min-height:44px}.sc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.sc-v{font-size:21px}.sc-table .sc-name{display:none}.sc-table .sc-code{display:inline;font-weight:650}.sc-plotwrap{grid-template-columns:30px minmax(0,1fr);column-gap:4px}.sc-axes{margin-left:34px}.sc-plot,.sc-ylab{height:150px}.sc-res{width:100%}.sc-res .sc-chip{flex:1}.sc-remove{margin-left:0}.sc-swings{grid-template-columns:minmax(0,1fr)}.sc-mini{display:none}}
 @media(max-width:720px){
  .home-day-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;width:100%}.home-day-nav>div{width:auto!important;min-width:0}.home-day-nav input{width:100%;max-width:100%}#home-today{grid-column:2;justify-self:center}.home-day-nav button{padding:8px}
  .workspace-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.workspace-nav button{padding:8px 2px;min-height:44px;font-size:12px}
@@ -904,7 +944,7 @@ async function drawMatchCentre(){
  const body=MATCH_TAB==='preview'?centrePreviewHtml(data):MATCH_TAB==='timeline'?MC.timelineHtml(data,MATCH_REPLAY,PALETTE,{ratingColor,positionOf:centrePositionOf}):MATCH_TAB==='chances'?centreChancesHtml(data):MATCH_TAB==='stats'?centreStatsHtml(data):centreImpactHtml(data);
  $('view').innerHTML=MC.headerHtml(data,MATCH_TAB,{label,badge:centreBadge})+(data.unavailable?`<div class="panel"><p class="note zbad">${esc(data.unavailable)}</p></div>`:'')+body+`<details class="panel"><summary>Evidence coverage</summary><p class="note">${esc(data.facts?.revised_source_notice||'Only forecasts stored before kickoff are eligible for Preview. Match facts appear only after the selected cutoff records a result.')}</p>${data.facts?`<p class="note">${data.facts.events.length} events · ${data.facts.shots.length} shots · ${data.facts.coverage.excluded_shootout_shots} shootout shots excluded · ${data.facts.coverage.unusable_shots} unusable shots · ${data.facts.coverage.duplicate_shots} duplicate shots removed</p>`:''}${data.evidence?`<p class="note evidence-id">Provider match ${esc(data.evidence.provider_id)} · evidence ${esc(data.evidence.sha256)}</p>`:''}</details>`;
  if(MATCH_TAB==='timeline'&&!POSITIONS&&data.facts?.coverage.players)ensurePositions().then(()=>{if(POSITIONS&&MATCH_PAGE&&MATCH_TAB==='timeline'&&MATCH_CENTRE_CACHE.get(key)===data){const y=scrollY;drawMatchCentre();scrollTo(0,y);}});
- if(data.mode==='preview'&&kindOf(data.fixture.competition)==='league'){const panel=document.createElement('div');panel.className='panel';panel.innerHTML='<h3>Try a combination of results</h3><p class="note">Pick a result for this fixture and see how the race changes.</p><button id="centre-scenario" class="ghost">Open Scenario Lab</button>';$('view').append(panel);$('centre-scenario').onclick=()=>{SCENARIO_DEFINITION={};SCENARIO_JOB='';SCENARIO_ADJUST=null;SCENARIO_FIXTURE=data.fixture;TAB=data.fixture.competition;VIEWSEL.league='scenarios';WORKSPACE_SECTION='races';MATCH_PAGE=false;MATCH_FOCUS=null;TEAM_PAGE=false;render(true);};}
+ if(data.mode==='preview'&&kindOf(data.fixture.competition)==='league'){const panel=document.createElement('div');panel.className='panel';panel.innerHTML='<h3>Try a combination of results</h3><p class="note">Combine this result with other picks and points deductions.</p><button id="centre-scenario" class="ghost">Open Scenario Lab</button>';$('view').append(panel);$('centre-scenario').onclick=()=>{SCENARIO_DEFINITION={};SCENARIO_JOB='';SCENARIO_ADJUST=null;SCENARIO_FIXTURE=data.fixture;TAB=data.fixture.competition;VIEWSEL.league='scenarios';WORKSPACE_SECTION='races';MATCH_PAGE=false;MATCH_FOCUS=null;TEAM_PAGE=false;render(true);};}
  $('centre-back').onclick=leaveMatchCentre;$('centre-section').onchange=()=>{MATCH_TAB=$('centre-section').value;writeHash(true);drawMatchCentre();$('centre-section')?.focus({preventScroll:true});};
  const go=(index,focus)=>{MATCH_REPLAY=Math.max(0,Math.min(index,frames.length-1));MATCH_TAB='timeline';writeHash(false);drawMatchCentre();if(focus)$('centre-replay')?.focus({preventScroll:true});};
  if($('centre-replay'))$('centre-replay').oninput=ev=>go(+ev.target.value,true);
@@ -2113,7 +2153,7 @@ function oddsSpan(p, cls) {
 async function jget(u) {
   const r = await fetch(u);
   const j = await r.json().catch(() => ({error: `HTTP ${r.status}`}));
-  if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(j.error || `HTTP ${r.status}`),{status:r.status});
   return j;
 }
 
@@ -2554,9 +2594,9 @@ async function hydrateCompetitionEvidence(root){
 }
 async function drawScenarioLab(block){
  const root=$('cview'),result=RESULT,source=result.source||{},fixture=SCENARIO_FIXTURE;
- const competition=block.competition,active=()=>root.isConnected&&RESULT===result;
+ const competition=block.competition,active=()=>host.isConnected&&RESULT===result;
  root.innerHTML=`<div id="ri-host"><div class="panel"><h2>Scenario Lab</h2><p role="status">Loading fixtures…</p></div></div>
-   <details class="ri-extra" id="ri-extra"><summary>${window.MUSSIM_STATIC?'Points adjustments':'Points adjustments and laptop experiments'}</summary><div id="ri-extra-host"></div></details>`;
+   ${window.MUSSIM_STATIC?'':'<details class="ri-extra" id="ri-extra"><summary>Laptop experiments</summary><div id="ri-extra-host"></div></details>'}`;
  const extra=$('ri-extra'),host=$('ri-host'),extraHost=$('ri-extra-host');
  const adjustments=SCENARIO_ADJUST?.competition===competition?SCENARIO_ADJUST:null;
  const experiments=SCENARIO_DEFINITION.competition===competition;
@@ -2567,24 +2607,26 @@ async function drawScenarioLab(block){
      const module=await import('/assets/scenario-lab.mjs');
      if(!active())return;
      const cleanup=await module.mount(extraHost,{source,block,competition,definition:experiments?SCENARIO_DEFINITION:{},job:SCENARIO_JOB,fixture,
-       adjust:adjustments||{competition,adj:[]},offline:window.MUSSIM_STATIC,
-       onAdjust:state=>{if(active()){SCENARIO_ADJUST=state;writeHash(false);}},badge:centreBadge,code:ROUTES.teamCode,esc,label,
+       badge:centreBadge,code:ROUTES.teamCode,esc,label,
        normaliseSearch:ROUTES.normaliseSearch,fixtureHtml:f=>ROUTES.fixtureHtml(f,label(f.competition),{badge:centreBadge}),
        fixtureLabel:f=>ROUTES.kickoffLabel(f.kickoff,f.competition)+' · '+f.home+' v '+f.away,
        onState:(definition,job)=>{if(active()){SCENARIO_DEFINITION=definition;SCENARIO_JOB=job;writeHash(false);}}});
      if(active())SCENARIO_CLEANUP=cleanup;else cleanup?.();
    }catch(e){if(active())extraHost.innerHTML=`<p role="alert">${esc(e.message)}</p>`;}
  };
- extra.ontoggle=loadExtra;
- extra.open=Boolean(adjustments||(!window.MUSSIM_STATIC&&(experiments||SCENARIO_JOB||fixture)));
+ if(extra){extra.ontoggle=loadExtra;extra.open=Boolean(experiments||SCENARIO_JOB);}
  try{
    const query=new URLSearchParams({date:GW_FOR});
    if(source.projection_sha256)query.set('pr',source.projection_sha256);
-   const [module,gw]=await Promise.all([import('/assets/scenario-run-in.mjs'),GW||jget('/api/gw?'+query)]);
+   const fixtures=GW||jget('/api/gw?'+query).catch(e=>{
+     if(e.status===404)return null; // Older bundles may still support points-only estimates.
+     throw e;
+   });
+   const [module,gw]=await Promise.all([import('/assets/scenario-run-in.mjs'),fixtures]);
    if(!active())return;
    GW=gw;SCENARIO_FIXTURE=null;
-   module.mountRunIn(host,{block,gw:gw.leagues?.[competition],source,fixture,esc,badge:centreBadge,label,stakeName,cutoff:result.as_of,
-     state:RUN_IN,onChange:state=>{if(active()){RUN_IN=state;writeHash(false);}}});
+   module.mountRunIn(host,{block,gw:gw?.leagues?.[competition],source,fixture,esc,badge:centreBadge,label,stakeName,cutoff:result.as_of,
+     adjust:adjustments,code:ROUTES.teamCode,state:RUN_IN,onChange:state=>{if(active()){RUN_IN=state;SCENARIO_ADJUST=null;writeHash(false);}}});
    restoreWorkspaceScroll();
    if(fixture)host.scrollIntoView({block:'start'});
  }catch(e){if(active())host.innerHTML=`<div class="panel"><h2>Scenario Lab</h2><p role="alert">Run-in unavailable. ${esc(e.message)}</p></div>`;}

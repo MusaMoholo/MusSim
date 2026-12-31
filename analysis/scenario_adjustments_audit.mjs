@@ -1,4 +1,4 @@
-// Read-only accounting identities for Scenario Lab's offline points adjustments (stored marginals only).
+// Offline Scenario Lab, joint fixture samples and the older stored-marginal fallback.
 // Usage: node analysis/scenario_adjustments_audit.mjs [projection.json ...]   (default: newest retained snapshot)
 // Then mutates a private copy of the module five ways and requires every deliberate fault to be caught.
 import {readFileSync,readdirSync,existsSync,mkdtempSync,writeFileSync,rmSync} from 'node:fs';
@@ -7,7 +7,7 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import {gunzipSync} from 'node:zlib';
-import {calculate,schedule} from '../scripts/webapp/scenario-run-in.mjs';
+import {calculate,schedule,finishSampler} from '../scripts/webapp/scenario-run-in.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),source=path.join(root,'scripts/webapp/scenario-lab.mjs');
 const SIMS=3000;
@@ -32,11 +32,14 @@ function checkRunIn() {
    home,away,round:i+1,kickoff:'2027-01-0'+(i+1)+' 15:00:00',ladder:{h1:0.5,d:0.3,a1:0.2}
  }))};
  const games=schedule(block,gw),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10, `${a} vs ${b}`);
- for(const a of [-1,0,1,2])for(const b of [-1,0,1,2])for(const c of [-1,0,1,2]){
+ const cases=[[],[['A',-3]],[['B',-3]],[['A',-1],['B',2],['C',-5]]];
+ const sample=finishSampler(block,games,300);
+ for(const changes of cases)for(const a of [-1,0,1,2])for(const b of [-1,0,1,2])for(const c of [-1,0,1,2]){
    const states=[a,b,c],picks=new Map(games.flatMap((g,i)=>states[i]<0?[]:[[g.id,states[i]]]));
    const expected={ahead:0,behind:0,level:0,reach:0,A:0,B:0,C:0};
    for(let n=0;n<27;n++){
      const table={A:3,B:3,C:3};let weight=1;
+     for (const [name,adjustment] of changes) table[name]+=adjustment;
      gw.fixtures.forEach((g,i)=>{
        const result=Math.floor(n/3**i)%3;
        weight*=states[i]<0?[.5,.3,.2][result]:Number(states[i]===result);
@@ -47,10 +50,24 @@ function checkRunIn() {
      expected[table.A>table.B?'ahead':table.A<table.B?'behind':'level']+=weight;
      if(table.A>=6)expected.reach+=weight;
    }
-   const got=calculate(block,games,picks,'A','B',6);
+   const got=calculate(block,games,picks,'A','B',6,new Map(changes));
+   const {rows}=sample(picks,new Map(changes));
+   for(const row of rows) {
+     near(row.points.scenario,expected[row.team]);
+     near(row.dist.scenario.reduce((a,b)=>a+b),1);
+     if(picks.size===3){
+       const above=rows.filter(x=>expected[x.team]>expected[row.team]).length;
+       const below=rows.filter(x=>expected[x.team]<expected[row.team]).length;
+       row.dist.scenario.forEach((v,i)=>{if(i<above||i>=3-below)near(v,0);});
+     }
+   }
+   for(let i=0;i<3;i++)near(rows.reduce((s,r)=>s+r.dist.scenario[i],0),1);
    for(const key of ['ahead','behind','level','reach'])near(got[key],expected[key]);
    for(const row of got.table)near(row.expected,expected[row.team]);
    near(got.expected,expected.A);
+ }
+ for(const change of [['A',101],['A',1.5],['B',NaN],['Other',-1]]){
+   assert.throws(()=>calculate(block,games,new Map(),'A','B',6,new Map([change])));
  }
  assert.throws(()=>calculate(block,games,new Map([[999,1]]),'A','B',6),/unavailable/);
  for(const corrupt of [g=>g[0].ladder.a1=1.4,g=>g[0].ladder.d=null,g=>g.pop(),g=>g.push(g[0])]){
@@ -73,10 +90,30 @@ function checkRunIn() {
        assert.ok(Math.abs(row.expected-t.mean_pts)<=0.061,`${t.team} points do not reconcile with saved forecasts`);
        near(draws.table.find(r=>r.team===t.team).expected,t.now.pts+2*(league.teams.length-1)-t.now.pl);
      }
+     const simulate=finishSampler(league,games,2000);
+     const picks=new Map(games.slice(0,10).map((g,i)=>[g.id,i%3]));
+     const adj=new Map([[club,-10],[rival,3]]);
+     const joint=simulate(picks,adj),neutral=simulate(new Map(),new Map());
+     const alone=simulate(picks,new Map()),docked=simulate(picks,new Map([[club,-10]]));
+     assert.deepEqual(simulate(picks,new Map([...adj].reverse())),joint);
+     for(const row of neutral.rows)assert.deepEqual(row.dist.baseline,row.dist.scenario);
+     const share=(res,team)=>res.rows.find(r=>r.team===team).dist.scenario;
+     let cumulative=0;
+     const after=share(docked,club);
+     for(const [i,v] of share(alone,club).entries()){
+       cumulative+=v-after[i];assert.ok(cumulative>=-1e-10,'deduction helped a club');
+     }
+     for(const [key,total] of [['title',1],['top4',4],['releg',league.relegated||0]])
+       near(joint.rows.reduce((s,r)=>s+r[key].scenario,0),total);
+     for(const row of joint.rows) {
+       near(row.dist.scenario.reduce((s,v)=>s+v,0),1);
+       near(row.dist.scenario.reduce((s,v,i)=>s+v*(i+1),0),row.position.scenario);
+       near(row.points.scenario,alone.rows.find(r=>r.team===row.team).points.scenario+(adj.get(row.team)||0));
+     }
      checked++;
    }
  }
- console.log(`Scenario run-in: 64 combinations against exhaustive results, 5 invalid inputs refused, ${checked} full league checks`);
+ console.log(`Scenario run-in: 256 combined cases against exhaustive results, 9 invalid inputs refused, ${checked} full league checks`);
 }
 checkRunIn();
 

@@ -25,10 +25,11 @@ same app works on a laptop browser. Each device imports separately and browses o
 Keep the source file as the backup: browser storage can be cleared. Wide tables and charts scroll
 inside their panels. Touch marks show values on the first tap and act on the second.
 
-In **Comps → league → Scenario Lab**, choose a club, rival and points target. Pick results to
-see projected points, the chance of reaching the target and the race against the rival. This
-works offline. Unpicked games are treated as independent. For one pick, expand **Season chances
-with this result** where available. Points adjustments are a separate tool.
+In **Comps → league → Scenario Lab**, pick results and use **Adjust points** to deduct or award
+points for up to six clubs. Try three wins and a ten-point deduction together. **Table** separates
+the effects. **Finishing chances** samples the same run-in, treating unpicked games as independent
+and splitting points ties at random. **Clear picks** keeps the points changes. **Undo** reverses
+either kind of edit. Save the view to reopen the whole scenario offline.
 
 **Saved views & preferences → Implied odds** controls decimal estimates alongside probabilities.
 Use fair odds, turn them off or edit the default margins of 5% for results, 5% for two-way
