@@ -609,7 +609,7 @@ export function routeHash(state) {
 }
 
 // Club command centre: selectors share one cutoff and never combine overlapping aggregates.
-export const CLUB_SECTIONS=[['season','Season'],['performance','Performance'],['atlas','Tactical Atlas'],['squad','Squad'],['schedule','Schedule'],['history','History']];
+export const CLUB_SECTIONS=[['season','Season'],['performance','Performance'],['atlas','Tactical Atlas'],['lineups','Lineups'],['squad','Squad'],['schedule','Schedule'],['history','History']];
 export const clubFixtureId=f=>[f.competition,f.home,f.away,String(f.kickoff).slice(0,10)].join('|');
 const clubDayFormat=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'});
 export const clubDay=f=>clubDayFormat.format(new Date(fixtureInstant(f.kickoff,f.competition)));
