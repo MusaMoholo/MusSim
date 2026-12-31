@@ -1,4 +1,5 @@
 // Pure workspace selectors and versioned local preferences. No DOM, network or model imports.
+import {readOddsPrefs} from './implied-odds.mjs';
 export const SECTIONS = [['home','Home'],['races','Comps'],['clubs','Clubs'],['players','Players'],['explore','Explore']];
 export const PREF_VERSION = 1;
 export const SECTION_IDS = new Set([...SECTIONS.map(([id])=>id),'matches']);
@@ -66,7 +67,7 @@ export function sectionFromRoute(hash,landing='home') {
   if(h.has('tab'))return extraTabs.has(h.get('tab'))?'explore':'races';
   return SECTION_IDS.has(canonicalSection(landing))?canonicalSection(landing):'home';
 }
-export function emptyPreferences() {return {version:PREF_VERSION,following:[],followLabels:{},savedViews:[],landing:'home'};}
+export function emptyPreferences() {return {version:PREF_VERSION,following:[],followLabels:{},savedViews:[],landing:'home',odds:readOddsPrefs()};}
 export function preferences(value,{strict=false}={}) {
   const fail=message=>{if(strict)throw new Error(message);return emptyPreferences();};
   if(value==null)return emptyPreferences();
@@ -83,7 +84,7 @@ export function preferences(value,{strict=false}={}) {
   }
   const labels=value.followLabels??{};
   if(typeof labels!=='object'||Array.isArray(labels)||Object.entries(labels).some(([id,name])=>!value.following.includes(id)||!cleanString(name,200)))return fail('Invalid saved follow labels.');
-  return {version:PREF_VERSION,following:[...new Set(value.following)],followLabels:Object.fromEntries(Object.entries(labels)),savedViews:saved,landing:SECTION_IDS.has(value.landing)?value.landing:'home'};
+  return {version:PREF_VERSION,following:[...new Set(value.following)],followLabels:Object.fromEntries(Object.entries(labels)),savedViews:saved,landing:SECTION_IDS.has(value.landing)?value.landing:'home',odds:readOddsPrefs(value.odds)};
 }
 export function loadPreferences(storage) {
   try{return preferences(JSON.parse(storage.getItem('football.workspace.v1')));}catch{return emptyPreferences();}

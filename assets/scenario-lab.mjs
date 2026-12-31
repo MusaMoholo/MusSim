@@ -19,7 +19,45 @@ function rake(matrix,stored){
  for(let pass=0;pass<500;pass++){let worst=0;
   matrix.forEach((row,i)=>{const sum=row.reduce((a,b)=>a+b,0);if(sum>0){const f=rows[i]/sum;worst=Math.max(worst,Math.abs(f-1));for(let c=0;c<n;c++)row[c]*=f;}});
   for(let c=0;c<n;c++){const sum=matrix.reduce((a,row)=>a+row[c],0);if(sum>0){const f=cols[c]/sum;worst=Math.max(worst,Math.abs(f-1));for(const row of matrix)row[c]*=f;}}
-  if(worst<1e-12)break;}
+  if(worst<1e-12)return;}
+ // Sparse tails can make scaling converge very slowly. Columns already balance.
+ // Transfer any remaining row surplus within those same columns.
+ const pool=new Float64Array(n),missing=new Float64Array(n);
+ let need=0;
+ matrix.forEach((row,i)=>{
+  const sum=row.reduce((a,b)=>a+b,0);
+  if(sum>rows[i]){
+   const fraction=(sum-rows[i])/sum;
+   row.forEach((v,c)=>{pool[c]+=v*fraction;row[c]-=v*fraction;});
+  }else{missing[i]=rows[i]-sum;need+=missing[i];}
+ });
+ if(need>0)matrix.forEach((row,i)=>pool.forEach((v,c)=>{row[c]+=v*missing[i]/need;}));
+}
+
+// With one adjustment, every paired draw moves that club in the same direction.
+// Raking can reverse a small change in a tail. Bound its cumulative chances at
+// each rank, exchanging the necessary mass with peers in those same columns.
+function keepDirection(rows,club){
+ const {baseline,scenario}=club.dist,peers=rows.filter(r=>r!==club).map(r=>r.dist.scenario);
+ let before=0,after=0,last=0;
+ const target=scenario.map((p,c)=>{
+  before+=baseline[c];after+=p;
+  const total=c===scenario.length-1?after:club.adjustment>0?Math.max(before,after):Math.min(before,after);
+  const mass=Math.max(0,total-last);last=total;return mass;
+ });
+ const give=scenario.map((p,c)=>Math.max(0,p-target[c])),sum=give.reduce((a,b)=>a+b,0);
+ if(sum<1e-12)return;
+ for(let c=0;c<target.length;c++){
+  const need=target[c]-scenario[c];if(need<=0)continue;
+  const available=peers.reduce((a,row)=>a+row[c],0);
+  if(!available)continue;
+  // Each peer contributes in proportion to its probability at this rank.
+  for(const row of peers){
+   const take=row[c]*Math.min(1,need/available);row[c]-=take;
+   give.forEach((mass,j)=>{row[j]+=take*mass/sum;});
+  }
+ }
+ club.dist.scenario=target;
 }
 
 // ---- Stored-marginals engine (no server, no model: also runs in the offline PWA) -------------------
@@ -69,7 +107,11 @@ export function adjustmentImpact(block,adjustments,{sims=SIMS,seed=1,sampler}={}
   points:{baseline:t.mean_pts,scenario:t.mean_pts+shift[i],se:0},
   position:{baseline:t.mean_pos,scenario:clamp(t.mean_pos+d('pos',i),1,n),se:se('pos',i)},
   title:p(t.p_win,'title',i),top4:p(t.p_top4,'top4',i),ucl:ucl?p(t.p_ucl,'ucl',i):null,releg:p(t.p_releg,'releg',i),dist:distribution(t,i)};});
- if(live&&teams.every(t=>Array.isArray(t.dist)&&t.dist.length===n))rake(rows.map(r=>r.dist.scenario),teams.map(t=>t.dist.map(Number)));
+ if(live&&teams.every(t=>Array.isArray(t.dist)&&t.dist.length===n)){
+  rake(rows.map(r=>r.dist.scenario),teams.map(t=>t.dist.map(Number)));
+  const changed=rows.filter(r=>r.adjusted);
+  if(changed.length===1)keepDirection(rows,changed[0]);
+ }
  // Title, top-four and relegation are partial sums of the adjusted finishing distribution, so a club's
  // headline figures and its chart always agree (the stored values already satisfy this to 1e-16).
  if(live)for(const [r,t] of rows.map((r,i)=>[r,teams[i]]))if(Array.isArray(t.dist)&&t.dist.length===n){const part=(from,to)=>r.dist.scenario.slice(from,to).reduce((a,b)=>a+b,0);
@@ -331,5 +373,5 @@ async function mountExperiments(root,ctx){
 export async function mount(host,ctx){
  host.innerHTML='<div class="sc-lab"><div id="deduction-host"></div><div id="sim-host"></div></div>';
  mountAdjustments(host.querySelector('#deduction-host'),ctx);
- return mountExperiments(host.querySelector('#sim-host'),ctx);
+ if(!ctx.offline)return mountExperiments(host.querySelector('#sim-host'),ctx);
 }

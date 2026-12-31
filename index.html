@@ -412,6 +412,52 @@
 :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .scroll{overscroll-behavior-x:contain;max-width:100%}
 .scenario-controls{align-items:end;margin:16px 0}.scenario-controls>div{min-width:0}.scenario-fixture-picker{flex:1;min-width:220px}.scenario-controls select,.scenario-controls input{max-width:100%}.scenario-controls input[type=search]{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 9px;font-family:inherit}.scenario-fixture-picker select{width:100%}.scenario-assumption{padding:16px 0;border-top:1px solid var(--line)}.scenario-assumption>.row{align-items:end;margin-top:12px}.scenario-assumption input{width:90px}.scenario-assumption .fixture-main{max-width:780px}#scenario-progress progress{width:100%;accent-color:var(--accent)}#scenario-progress{margin-top:16px}
+/* Scenario Lab · run-in */
+.ri-columns{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:16px;align-items:start}
+.ri-top,.ri-columns{font-variant-numeric:tabular-nums}
+.ri-heading,.ri-labels{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.ri-heading{margin-bottom:10px;flex-wrap:wrap}.ri-heading h2{margin:0 auto 0 0}
+.ri-controls,.ri-stats,.ri-outcomes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.ri-controls{grid-template-columns:repeat(2,minmax(0,1fr)) minmax(84px,120px)}
+.ri-controls :is(select,input){width:100%;min-width:0}
+.ri-stats{margin:14px 0 12px}.ri-stats>div{border-radius:8px;background:var(--panel2);padding:10px 14px}
+.ri-stats>div>span:first-child,.ri-stats small,.ri-labels,.ri-method,.ri-method summary{font-size:12px;color:var(--dim)}
+.ri-stats>div>span:first-child,.ri-stats strong{display:block}
+.ri-stats strong{font-size:23px;line-height:1.35;margin:2px 0}
+.ri-stats small{margin-right:10px}.ri-stats span:last-child{font-size:12px;font-weight:650}
+.ri-race{display:flex;height:7px;border-radius:6px;overflow:hidden;margin-bottom:7px}
+.ri-race i{background:var(--line)}.ri-race i:first-child{background:var(--home)}.ri-race i:last-child{background:var(--away)}
+.ri-labels>span{display:flex;gap:6px;align-items:center}.ri-labels>span:first-child{color:var(--home)}.ri-labels>span:last-child{color:var(--away)}
+.ri-method summary,.ri-extra summary{cursor:pointer}.ri-top p.note,#ri-info{margin:8px 0 4px}
+.ri-league table{width:100%}.ri-league td.team{max-width:none}
+.ri-league .ri-home td{color:var(--home)}.ri-league .ri-away td{color:var(--away)}
+.ri-league abbr,.ri-labels abbr{text-decoration:none}
+#ri-jump{position:sticky;top:env(safe-area-inset-top,0px);width:100%;background:var(--surface);color:var(--ink);border:1px solid var(--line);z-index:4;margin:6px 0;font-size:12px}
+.ri-stakes{font-size:12px;margin-top:8px}.ri-stakes summary{color:var(--dim);cursor:pointer;padding:6px 0}
+.ri-stakes table{width:100%}.ri-stakes td,.ri-stakes th{font-size:11px;padding:6px}
+.ri-game{border-top:1px solid var(--line);padding:14px 0}
+.ri-game .fixture-away{justify-content:flex-start}
+.ri-game .fixture-meta{justify-content:center;margin:3px 0 9px}
+.ri-outcomes button{display:flex;justify-content:center;gap:7px;align-items:center;border:1px solid var(--line);background:var(--panel);padding:6px;color:var(--ink)}
+.ri-outcomes button small{font-size:12px;color:var(--dim);font-weight:400}
+.ri-outcomes button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+.ri-outcomes button[aria-pressed=true] small{color:inherit}
+.ri-fixtures .ri-heading select{flex:1;min-width:0;max-width:100%}
+.ri-columns :is(button,select),.ri-controls :is(select,input){min-height:44px}
+.ri-extra{margin-top:4px}.ri-extra>summary{color:var(--dim);padding:12px 0;font-size:13px}
+@media(max-width:960px){.ri-outcomes button{flex-direction:column;gap:0}.ri-columns{grid-template-columns:1fr 1fr}}
+@media(max-width:820px){.ri-columns{display:block}}
+@media(max-width:640px){
+ .ri-top,.ri-columns .panel{padding:12px}
+ .ri-controls,.ri-stats,.ri-outcomes{gap:5px}
+ .ri-controls{grid-template-columns:repeat(2,minmax(0,1fr)) 86px}
+ .ri-controls :is(select,input){padding:6px;font-size:16px}.ri-controls label{letter-spacing:.02em}
+ .ri-stats>div{padding:8px 6px}.ri-stats strong{font-size:19px}.ri-stats small{display:block;margin:0}
+ .ri-stats>div>span:first-child,.ri-stats small,.ri-labels,.ri-stats span:last-child{font-size:11px}
+ .ri-labels,.ri-labels>span{gap:3px}.ri-labels .centre-badge{width:15px;height:15px}
+ .ri-league :is(th,td){padding:7px 5px;font-size:12px}.ri-league td.team{width:auto;min-width:0}
+ .ri-fixtures button.ghost{padding:7px 10px}.ri-heading select{font-size:16px}
+}
 /* Scenario Lab (sc- prefix): points adjustments, tiles, before/after chart, movers table and experiment results. */
 .sc-lab code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:11.5px}.sc-panel h3{margin:20px 0 8px}.sc-panel>h3:first-of-type{margin-top:16px}.sc-hint{margin-left:6px;color:var(--dim);font-size:11px;font-weight:500;text-transform:none;letter-spacing:0}
 .sc-club{display:inline-flex;align-items:center;gap:6px;min-width:0;vertical-align:middle}.sc-club .centre-badge{width:20px;height:20px;object-fit:contain;flex:none}.sc-code{display:none}
@@ -522,6 +568,19 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
   @media (max-width:640px){td.team:has(abbr.pos){width:144px;min-width:144px;max-width:144px!important}.centre-player-grid td.team small.note{display:block}.centre-player-grid td.team small.note .sep{display:none}}
   .vs-bar.empty{opacity:.5}.stat-note{margin:2px 0 0}.rtg{display:inline-block;min-width:34px;text-align:center;font-size:12px;font-weight:700;border-radius:11px;padding:2px 6px;background:var(--rc,var(--panel2));color:var(--on-accent);font-variant-numeric:tabular-nums}
   .hda-key{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  /* implied odds: small, grey, after the percentage; a table cell keeps its text and draws the figure from data-odds */
+  .odds{margin-left:.45em;color:var(--dim);font-size:.82em;font-weight:400;font-variant-numeric:tabular-nums;white-space:nowrap}
+  .centre-odds:has([data-centre-odds]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .centre-odds:has([data-centre-odds])>div{display:flex;flex-direction:column;justify-content:flex-end;min-width:0;overflow-wrap:anywhere}
+  @media(max-width:640px){.centre-odds:has([data-centre-odds])>div{padding:10px 7px;font-size:12px}.centre-odds [data-centre-odds]{font-size:18px;margin-top:4px}.hda-key{gap:6px;flex-wrap:wrap}.hda-key .odds{display:block;margin:0}}
+  .centre-odds .odds{display:block;margin:2px 0 0;font-size:13px}
+  td[data-odds]::after{content:attr(data-odds);margin-left:.45em;color:var(--dim);font-size:.82em;font-weight:400;font-variant-numeric:tabular-nums}
+  td.heat[data-odds]::after{margin-left:.35em;color:inherit;opacity:.9}
+  @media(max-width:640px){td[data-odds]::after,td.heat[data-odds]::after{display:block;margin:1px 0 0;font-size:11px;line-height:1.2}}
+  .workspace-saved .odds-prefs :is(input,select){font-size:16px;min-height:44px;max-width:100%}
+  .workspace-saved .odds-prefs input[type=number]{width:96px}
+  @media(max-width:720px){.workspace-saved .odds-prefs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.workspace-saved .odds-prefs>div:first-child{grid-column:1/-1}.workspace-saved .odds-prefs label{min-height:2.9em;display:flex;align-items:end}.workspace-saved .odds-prefs select{width:100%}.workspace-saved .odds-prefs input[type=number]{min-width:0;width:100%}}
+  .workspace-saved .odds-note{margin:8px 0 0}
   /* Player profile: Shot map and Form & match log */
   .pshot-layout{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:24px;align-items:start;margin-top:8px}
   .pshot-pitch,.pshot-side{min-width:0}.pshot-pitch .match-pitch{max-height:none;display:block}
@@ -647,7 +706,7 @@ function setWorkspaceServices(services){
 }
 
 // Match Centre: cache-only evidence tied to a published snapshot.
-let MC=null,PF=null,LU=null,MATCH_PAGE=false,MATCH_TAB='preview',MATCH_REPLAY=-1,MATCH_CENTRE_CACHE=new Map();
+let MC=null,PF=null,LU=null,ODDS=null,MATCH_PAGE=false,MATCH_TAB='preview',MATCH_REPLAY=-1,MATCH_CENTRE_CACHE=new Map();
 let HOME_MATCH='',HOME_LIMIT=5,HOME_LOADS=new Map();
 let ATLAS_TEAM='Arsenal',ATLAS_COMP='all',ATLAS_SIDE='for',ATLAS_TYPE='all',ATLAS_VENUE='all',ATLAS_PERIOD='season',ATLAS_CHART='atlas',ATLAS_COMPARE='',ATLAS_BIN='',ATLAS_CACHE=new Map(),ATLAS_LOADS=new Map(),ATLAS_SHOT_TARGET=null;
 let MATCHES_VIEW='agenda',AGENDA_PERIOD='week',AGENDA_COMP='all',AGENDA_SCOPE='all',AGENDA_DATE='',AGENDA_CACHE=new Map(),WATCH_PLAN=new Set();
@@ -701,13 +760,13 @@ async function drawWorkspaceAgenda(){
  if(AGENDA_SCOPE==='following'&&workspacePreferences().following.some(id=>id.startsWith('player:'))&&!playersSettled())ensurePlayers().then(()=>{if(RESULT===result&&!MATCH_PAGE&&WORKSPACE_SECTION==='matches')drawWorkspaceAgenda();});
 }
 // ---- Predicted game: the stored pre-match forecast, drawn FotMob-style. Nothing here is refitted. ----
-function vsRowHtml(key, name, home, away, {dp = 2, pctValues = false, mode = "share", format = null} = {}) {
+function vsRowHtml(key, name, home, away, {dp = 2, pctValues = false, mode = "share", format = null, odds = null} = {}) {
   if (![home, away].every(v => Number.isFinite(v) && v >= 0 && (!pctValues || v <= 1))) return "";
   const show = v => format ? format(v) : pctValues ? pct(v) : Number(v).toFixed(dp), total = home + away;
   const hs = total > 0 ? 100 * home / total : 50;
   const bar = mode === "share" ? `<span class="vs-bar"><i class="h" style="width:${hs.toFixed(1)}%"></i><i class="a" style="width:${(100 - hs).toFixed(1)}%"></i></span>`
     : `<span class="vs-bar dual"><span class="half h"><i class="h" style="--p:${(100 * home).toFixed(1)}"></i></span><span class="half a"><i class="a" style="--p:${(100 * away).toFixed(1)}"></i></span></span>`;
-  return `<div class="vs-row" data-vs-metric="${esc(key)}" data-home="${home}" data-away="${away}" data-mode="${mode}" role="group" aria-label="${esc(`${name}: home ${show(home)}, away ${show(away)}`)}"><span class="vs-val h">${show(home)}</span><span class="vs-name">${esc(name)}</span><span class="vs-val a">${show(away)}</span>${bar}</div>`;
+  return `<div class="vs-row" data-vs-metric="${esc(key)}" data-home="${home}" data-away="${away}" data-mode="${mode}" role="group" aria-label="${esc(`${name}: home ${show(home)}, away ${show(away)}`)}"><span class="vs-val h">${show(home)}${odds ? oddsSpan(home, odds) : ""}</span><span class="vs-name">${esc(name)}</span><span class="vs-val a">${show(away)}${odds ? oddsSpan(away, odds) : ""}</span>${bar}</div>`;
 }
 const PROFILE_REAL_KEYS = ["pl", "pts", "xpts", "npxg", "npxga", "gf", "ga", "xg", "xga", "n_xg", "n_stats", "shots", "shots_a", "sot", "sot_a", "bigch", "bigch_a", "corners", "poss"];
 // Compact [team, ...columns] rows from the stored pre-match response back into the entries teamProfile ranks.
@@ -755,11 +814,11 @@ function centreForecastHtml(data) {
   const l = f.ladder, sum = l ? l.h1 + l.d + l.a1 : NaN, strip = l && [l.h1, l.d, l.a1].every(v => Number.isFinite(v) && v >= 0) && Math.abs(sum - 1) < 0.002
     ? `<div class="hda" data-hda="${[l.h1, l.d, l.a1].join("|")}" role="img" aria-label="${esc(`${f.home} ${pct(l.h1)}, draw ${pct(l.d)}, ${f.away} ${pct(l.a1)}`)}"><i class="h" style="width:${(100 * l.h1).toFixed(2)}%"></i><i class="d" style="width:${(100 * l.d).toFixed(2)}%"></i><i class="a" style="width:${(100 * l.a1).toFixed(2)}%"></i></div>` : "";
   const goals = vsRowHtml("mean_goals", "Expected goals", f.mean_h, f.mean_a, {dp: 2});
-  const more = [vsRowHtml("cs", "Clean sheet", f.cs_h, f.cs_a, {pctValues: true, mode: "dual"}),
-    Number.isFinite(f.over25) && f.over25 >= 0 && f.over25 <= 1 ? `<div class="vs-row" data-vs-metric="over25" data-value="${f.over25}"><span class="vs-val">${pct(f.over25)}</span><span class="vs-name">Over 2.5 goals</span><span></span></div>` : "",
-    Number.isFinite(f.btts) && f.btts >= 0 && f.btts <= 1 ? `<div class="vs-row" data-vs-metric="btts" data-value="${f.btts}"><span class="vs-val">${pct(f.btts)}</span><span class="vs-name">Both teams score</span><span></span></div>` : ""].join("");
+  const more = [vsRowHtml("cs", "Clean sheet", f.cs_h, f.cs_a, {pctValues: true, mode: "dual", odds: "twoWay"}),
+    Number.isFinite(f.over25) && f.over25 >= 0 && f.over25 <= 1 ? `<div class="vs-row" data-vs-metric="over25" data-value="${f.over25}"><span class="vs-val">${pct(f.over25)}${oddsSpan(f.over25, "twoWay")}</span><span class="vs-name">Over 2.5 goals</span><span></span></div>` : "",
+    Number.isFinite(f.btts) && f.btts >= 0 && f.btts <= 1 ? `<div class="vs-row" data-vs-metric="btts" data-value="${f.btts}"><span class="vs-val">${pct(f.btts)}${oddsSpan(f.btts, "twoWay")}</span><span class="vs-name">Both teams score</span><span></span></div>` : ""].join("");
   const side = (team, cls) => `<span>${cls === "h" ? '<i class="dot h"></i>' : ""}${esc(WORKSPACE.shortTeamName(team))}${cls === "a" ? '<i class="dot a"></i>' : ""}</span>`;
-  return `<div class="predicted" data-centre-forecast="1">${strip}${strip ? `<div class="hda-key"><span>${esc(WORKSPACE.shortTeamName(f.home))} ${pct(l.h1)}</span><span>Draw ${pct(l.d)}</span><span>${esc(WORKSPACE.shortTeamName(f.away))} ${pct(l.a1)}</span></div>` : ""}
+  return `<div class="predicted" data-centre-forecast="1">${strip}
     ${goals ? `<div class="vs-head">${side(f.home, "h")}${side(f.away, "a")}</div>${goals}` : ""}
     ${more.trim() ? `<details class="match-support"><summary>More forecast markets</summary><p class="note">90 minutes · from the stored pre-match simulation · clean sheets are separate chances for each side</p>${more}</details>` : ""}${centreProfileHtml(data)}</div>`;
 }
@@ -767,7 +826,7 @@ function centrePreviewHtml(data){
  const pre=data.pre_match,f=pre?.fixture,realised=MC.realisedForecast(data),entry=f?{f,keys:pre.keys,competition:data.fixture.competition,kind:kindOf(data.fixture.competition),realisedOutcome:realised?.index}:null;
  if(!f)return '<div class="panel"><h2>Preview</h2><p class="note">No eligible pre-match forecast is retained for this pairing. Later forecasts are not used as its preview.</p></div>';
  const odds=f.ladder?[f.ladder.h1,f.ladder.d,f.ladder.a1]:null;
- return `<div class="panel"><h2>Pre-match forecast</h2><p class="note"><b>Stored before kickoff</b> · snapshot ${esc(pre.snapshot)} · data through ${esc(pre.as_of)} · 90-minute win / draw / loss</p>${odds?`<div class="centre-odds">${[f.home,'Draw',f.away].map((t,i)=>`<div><span>${esc(t)}</span><strong data-centre-odds="${odds[i]}">${pct(odds[i])}</strong></div>`).join('')}</div>`:'<p class="note">Match odds unavailable.</p>'}
+ return `<div class="panel"><h2>Pre-match forecast</h2><p class="note"><b>Stored before kickoff</b> · snapshot ${esc(pre.snapshot)} · data through ${esc(pre.as_of)} · 90-minute win / draw / loss${oddsNote()}</p>${odds?`<div class="centre-odds">${[f.home,'Draw',f.away].map((t,i)=>`<div><span>${esc(t)}</span><strong data-centre-odds="${odds[i]}">${pct(odds[i])}</strong>${oddsSpan(odds[i], "result")}</div>`).join('')}</div>`:'<p class="note">Match odds unavailable.</p>'}
  ${centreForecastHtml(data)}
  ${data.fixture.result?MC.realisedHtml(data):''}${f.top?.length?`<details class="centre-original-scores"${data.fixture.result?'':' open'}><summary>Original likeliest scores</summary><p class="note">${f.top.slice(0,5).map(([score,p])=>esc(score)+' '+pct(p)).join(' · ')}</p></details>`:''}
  <p class="note">Conditional fate chances · win / draw / loss from each side’s perspective · SWING in percentage points${realised?.score?' · outlined column is the actual 90-minute result':''}</p><div class="grid2">${matchStakesHtml(entry,true)}${matchStakesHtml(entry,false)}</div>${MC.h2hHtml(data,{label,badge:centreBadge})}${centreContextHtml(data)}</div>`;
@@ -804,7 +863,7 @@ function centreFvaHtml(data) {
   const xg = provider && Number.isFinite(provider[2]) && Number.isFinite(provider[3]) ? [provider[2], provider[3]] : shotXg;
   const goalRows = [vsRowHtml("fva_expected", "Expected before kickoff", f.mean_h, f.mean_a, {dp: 2}), xg ? vsRowHtml("fva_xg", "Chances created (xG)", xg[0], xg[1], {dp: 2}) : "", score ? vsRowHtml("fva_goals", extra ? "Goals after 90 minutes" : "Goals", score[0], score[1], {dp: 0}) : ""].join("");
   const strip = L && [L.h1, L.d, L.a1].every(v => Number.isFinite(v) && v >= 0) ? `<div class="hda" data-hda="${[L.h1, L.d, L.a1].join("|")}" data-actual="${realised?.score ? ["h", "d", "a"][realised.index] : ""}" role="img" aria-label="${esc(`Win chance before kickoff: ${f.home} ${pct(L.h1)}, draw ${pct(L.d)}, ${f.away} ${pct(L.a1)}${realised?.score ? "; actual result " + realised.outcome.label : ""}`)}">${[["h", L.h1], ["d", L.d], ["a", L.a1]].map(([c, v], i) => `<i class="${c}${realised?.score && realised.index === i ? " on" : ""}" style="width:${(100 * v).toFixed(2)}%"></i>`).join("")}</div>
-    <div class="hda-key"><span>${esc(WORKSPACE.shortTeamName(f.home))} ${pct(L.h1)}</span><span>Draw ${pct(L.d)}</span><span>${esc(WORKSPACE.shortTeamName(f.away))} ${pct(L.a1)}</span></div>` : "";
+    <div class="hda-key"><span>${esc(WORKSPACE.shortTeamName(f.home))} ${pct(L.h1)}${oddsSpan(L.h1, "result")}</span><span>Draw ${pct(L.d)}${oddsSpan(L.d, "result")}</span><span>${esc(WORKSPACE.shortTeamName(f.away))} ${pct(L.a1)}${oddsSpan(L.a1, "result")}</span></div>` : "";
   const side = (team, cls) => `<span>${cls === "h" ? '<i class="dot h"></i>' : ""}${esc(WORKSPACE.shortTeamName(team))}${cls === "a" ? '<i class="dot a"></i>' : ""}</span>`;
   return `<div class="panel" data-centre-fva="1"><h2>Forecast versus actual</h2><p class="note"><b>Stored before kickoff</b> (snapshot ${esc(data.pre_match.snapshot)}) beside the recorded match · ${realised?.score ? `outlined segment is the actual 90-minute result (${esc(realised.outcome.label)})` : "90-minute result unavailable for the win chances"}${xg ? " · xG from the provider’s full-match totals" : ""}</p>${strip}${goalRows ? `<div class="vs-head">${side(f.home, "h")}${side(f.away, "a")}</div>${goalRows}` : ""}</div>`;
 }
@@ -845,7 +904,7 @@ async function drawMatchCentre(){
  const body=MATCH_TAB==='preview'?centrePreviewHtml(data):MATCH_TAB==='timeline'?MC.timelineHtml(data,MATCH_REPLAY,PALETTE,{ratingColor,positionOf:centrePositionOf}):MATCH_TAB==='chances'?centreChancesHtml(data):MATCH_TAB==='stats'?centreStatsHtml(data):centreImpactHtml(data);
  $('view').innerHTML=MC.headerHtml(data,MATCH_TAB,{label,badge:centreBadge})+(data.unavailable?`<div class="panel"><p class="note zbad">${esc(data.unavailable)}</p></div>`:'')+body+`<details class="panel"><summary>Evidence coverage</summary><p class="note">${esc(data.facts?.revised_source_notice||'Only forecasts stored before kickoff are eligible for Preview. Match facts appear only after the selected cutoff records a result.')}</p>${data.facts?`<p class="note">${data.facts.events.length} events · ${data.facts.shots.length} shots · ${data.facts.coverage.excluded_shootout_shots} shootout shots excluded · ${data.facts.coverage.unusable_shots} unusable shots · ${data.facts.coverage.duplicate_shots} duplicate shots removed</p>`:''}${data.evidence?`<p class="note evidence-id">Provider match ${esc(data.evidence.provider_id)} · evidence ${esc(data.evidence.sha256)}</p>`:''}</details>`;
  if(MATCH_TAB==='timeline'&&!POSITIONS&&data.facts?.coverage.players)ensurePositions().then(()=>{if(POSITIONS&&MATCH_PAGE&&MATCH_TAB==='timeline'&&MATCH_CENTRE_CACHE.get(key)===data){const y=scrollY;drawMatchCentre();scrollTo(0,y);}});
- if(data.mode==='preview'&&kindOf(data.fixture.competition)==='league'){const panel=document.createElement('div');panel.className='panel';panel.innerHTML='<h3>Try a combination of results</h3><p class="note">Add this future fixture to Scenario Lab and compare the season with other assumptions.</p><button id="centre-scenario" class="ghost">Open Scenario Lab</button>';$('view').append(panel);$('centre-scenario').onclick=()=>{SCENARIO_DEFINITION={};SCENARIO_JOB='';SCENARIO_FIXTURE=data.fixture;TAB=data.fixture.competition;VIEWSEL.league='scenarios';WORKSPACE_SECTION='races';MATCH_PAGE=false;MATCH_FOCUS=null;TEAM_PAGE=false;render(true);};}
+ if(data.mode==='preview'&&kindOf(data.fixture.competition)==='league'){const panel=document.createElement('div');panel.className='panel';panel.innerHTML='<h3>Try a combination of results</h3><p class="note">Pick a result for this fixture and see how the race changes.</p><button id="centre-scenario" class="ghost">Open Scenario Lab</button>';$('view').append(panel);$('centre-scenario').onclick=()=>{SCENARIO_DEFINITION={};SCENARIO_JOB='';SCENARIO_ADJUST=null;SCENARIO_FIXTURE=data.fixture;TAB=data.fixture.competition;VIEWSEL.league='scenarios';WORKSPACE_SECTION='races';MATCH_PAGE=false;MATCH_FOCUS=null;TEAM_PAGE=false;render(true);};}
  $('centre-back').onclick=leaveMatchCentre;$('centre-section').onchange=()=>{MATCH_TAB=$('centre-section').value;writeHash(true);drawMatchCentre();$('centre-section')?.focus({preventScroll:true});};
  const go=(index,focus)=>{MATCH_REPLAY=Math.max(0,Math.min(index,frames.length-1));MATCH_TAB='timeline';writeHash(false);drawMatchCentre();if(focus)$('centre-replay')?.focus({preventScroll:true});};
  if($('centre-replay'))$('centre-replay').oninput=ev=>go(+ev.target.value,true);
@@ -1117,6 +1176,13 @@ function chooseWorkspaceSection(section) {
   }
   render(true);return true;
 }
+function oddsPrefsHtml(prefs) {
+  if(!ODDS)return '';
+  const od=ODDS.readOddsPrefs(prefs.odds);
+  return `<div class="row odds-prefs" style="margin-top:12px"><div><label for="odds-mode">Implied odds beside probabilities</label><select id="odds-mode">${[['off','Off'],['fair','Fair odds (1 ÷ p)'],['margin','With margin']].map(([v,name])=>`<option value="${v}"${od.mode===v?' selected':''}>${name}</option>`).join('')}</select></div>
+      ${[['result','Result %'],['twoWay','Two-way %'],['outright','Season %']].map(([k,name])=>`<div><label for="odds-${k}">${name}</label><input id="odds-${k}" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="${od[k]}"${od.mode==="margin"?"":" disabled"}></div>`).join('')}</div>
+      <p class="note odds-note">Decimal odds are estimates. Each margin increases the implied probabilities proportionally across match results, yes/no markets or season outcomes. At 50%, fair odds are 2.00 and a 5% margin gives 1.90. Minimum 1.01.</p>`;
+}
 function workspaceNavHtml() {
   const prefs=workspacePreferences();
   return `<nav class="workspace-nav" aria-label="Main navigation">${WORKSPACE.SECTIONS.map(([id,name])=>
@@ -1125,6 +1191,7 @@ function workspaceNavHtml() {
       <div class="row" style="margin-top:12px"><div><label for="workspace-view-name">Save this view as</label><input id="workspace-view-name" maxlength="100" placeholder="e.g. Title race this week"></div>
       <button class="ghost" id="workspace-save">Save view</button><div><label for="workspace-landing">Start on</label><select id="workspace-landing">${WORKSPACE.SECTIONS.map(([id,name])=>`<option value="${id}"${prefs.landing===id?' selected':''}>${name}</option>`).join('')}</select></div>
       <button class="ghost" id="workspace-export">Export preferences</button><div><label for="workspace-import">Import preferences</label><input type="file" accept="application/json,.json" id="workspace-import"></div></div>
+      ${oddsPrefsHtml(prefs)}
       ${prefs.savedViews.length?`<ul class="saved-views">${prefs.savedViews.map(v=>`<li><button class="ghost" data-saved-view="${esc(v.id)}">${esc(v.name)}</button><button class="ghost" data-remove-view="${esc(v.id)}" aria-label="Remove ${esc(v.name)}">Remove</button></li>`).join('')}</ul>`:'<p class="note" style="margin-top:10px">Save a snapshot, view and change window together. Export also keeps your followed clubs, players and races.</p>'}</details>
     ${WORKSPACE.snapshotIssues(RESULT).length?'<p class="note zbad" role="alert">This snapshot contains invalid forecast probabilities. Open Home for the affected evidence; these values are not valid percentages.</p>':''}
     <p class="note" id="workspace-notice" role="status"${WORKSPACE_NOTICE?'':' hidden'}>${esc(WORKSPACE_NOTICE)}</p>`;
@@ -1152,6 +1219,10 @@ function wireWorkspace(root=document) {
     writeHash(false);p.savedViews.push({id:'view-'+Date.now()+'-'+Math.random().toString(36).slice(2,8),name,hash:location.hash});saveWorkspacePreferences();render();
   };
   const landing=$('workspace-landing');if(landing)landing.onchange=()=>{workspacePreferences().landing=landing.value;saveWorkspacePreferences();};
+  // Implied odds: save the setting, redraw the current view and give the focus back to the control that changed.
+  const setOdds=(patch,id)=>{WORKSPACE_SAVED_OPEN=true;const p=workspacePreferences();p.odds=ODDS.readOddsPrefs({...ODDS.readOddsPrefs(p.odds),...patch});saveWorkspacePreferences();render();$(id)?.focus({preventScroll:true});};
+  const oddsMode=$('odds-mode');if(oddsMode&&ODDS)oddsMode.onchange=()=>setOdds({mode:oddsMode.value},'odds-mode');
+  for(const k of ['result','twoWay','outright']){const el=$('odds-'+k);if(el&&ODDS)el.onchange=()=>{const v=parseFloat(el.value);setOdds(Number.isFinite(v)?{[k]:v}:{},'odds-'+k);};}
   const exp=$('workspace-export');if(exp)exp.onclick=()=>{
     const blob=new Blob([JSON.stringify(workspacePreferences(),null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),link=document.createElement('a');
     link.href=url;link.download='mussim-workspace.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -1523,9 +1594,10 @@ function chooseColumns(value) {
   return true;
 }
 const tableCells = (markup, tag) => markup.match(new RegExp(`<${tag}\\b[\\s\\S]*?<\\/${tag}>`, "g")) || [];
+const OVERVIEW_PROB_UNIT = "percent of simulated seasons";
 function overviewColumns(block, kind) {
   const phase = kind === "uefa", world = perWorldQualification(block), columns = [];
-  const add = (key, name, head, cell, profiles, field, definition, unit = "percent of simulated seasons") =>
+  const add = (key, name, head, cell, profiles, field, definition, unit = OVERVIEW_PROB_UNIT) =>
     columns.push({key, name, head, cell, profiles, field, definition, unit});
   add("team", "Team", '<th class="team">Team</th>', t => teamTd(t.team), ["forecast", "next"], "team", "The same competition's sides in every column profile.", "club");
   if (block.teams.some(t => t.now)) {
@@ -1623,9 +1695,13 @@ function overviewHead(columns) {
   return `<tr>${columns.map(c => overviewTag(c.head, "th", c).replace('</th>', ["team", "pos", "rank"].includes(c.key) ? '</th>' :
     `<button type="button" class="metric-help" data-metric="${c.key}" aria-label="About ${esc(c.name)}" title="About this metric"></button></th>`)).join("")}</tr>`;
 }
+// The columns with the default unit are the season-long probabilities: they all take the outright margin.
+function overviewOdds(cell, block, column, team) {
+  return column.unit === OVERVIEW_PROB_UNIT ? withOdds(cell, overviewValue(block, column)(team), "outright") : cell;
+}
 function overviewRow(block, team, columns) {
   const context = {next: tableCells(nextCells(block.competition, team.team), "td")};
-  return `<tr>${columns.map(c => overviewTag(c.cell(team, context), "td", c)).join("")}</tr>`;
+  return `<tr>${columns.map(c => overviewTag(overviewOdds(c.cell(team, context), block, c, team), "td", c)).join("")}</tr>`;
 }
 function overviewControls() {
   return `<div><label for="overview-columns">Columns</label><select id="overview-columns" aria-describedby="overview-columns-note">${COLUMN_PROFILES.map(([key, name]) => `<option value="${key}"${COLUMN_PROFILE === key ? " selected" : ""}>${name}</option>`).join("")}</select></div>`;
@@ -1635,14 +1711,18 @@ function overviewNote(block, columns) {
   const sort = OVERVIEW_SORT[block.competition] || (columns.some(c => c.key === "pos") ? {key: "pos", dir: "asc"} : null), column = sort && columns.find(c => c.key === sort.key);
   return `<div class="note column-note" id="overview-columns-note">${hidden.length ? `<span title="${hidden.map(esc).join(' · ')}">${hidden.length} columns hidden.</span>` : "Every available column shown."} <span id="overview-sort-note">${column ? `Sorted by ${esc(column.name)} ${sort.dir === "asc" ? "ascending" : "descending"}${columnVisible(column) ? "" : " (hidden)"}.` : "Default forecast order."}</span></div>`;
 }
-function overviewEvidence(block, column) {
+// One number per column and side, the one its cell shows: the evidence counts and the implied odds both read it.
+function overviewValue(block, column) {
   const path = column.field?.split(".");
-  const value = t => column.key === "xpos" ? t.mean_pos ?? t.mean_seed
+  return t => column.key === "xpos" ? t.mean_pos ?? t.mean_seed
     : column.key === "mid" ? t.p_mid ?? (t.p_top8 == null || t.p_out == null ? null : 1 - t.p_top8 - t.p_out)
     : column.key === "ucl" && !perWorldQualification(block) ? t.p_ucl ?? t.p_top4
     : column.key === "europe" ? europeOf(block, t)
     : column.key === "top_half" ? topHalfOf(block, t)
     : path?.reduce((v, key) => v?.[key], t);
+}
+function overviewEvidence(block, column) {
+  const path = column.field?.split("."), value = overviewValue(block, column);
   const known = path ? block.teams.filter(t => {const v = value(t); return column.key === "team" ? typeof v === "string" : column.key === "next5" ? Array.isArray(v) : Number.isFinite(v);}).length : null;
   return {eligible: block.teams.length, known, unknown: known == null ? null : block.teams.length - known,
     worlds: block.worlds ?? RESULT.worlds, cutoff: RESULT.as_of ?? RESULT.fitted_through ?? RESULT.params?.as_of ?? null};
@@ -1736,7 +1816,7 @@ let EXPLORE_STATE={};
 let FORECAST_STATE={};
 let TIME_STATE={};
 let STUDIO_STATE={},COMP_EVIDENCE_STATE={};
-let SCENARIO_DEFINITION={},SCENARIO_JOB="",SCENARIO_FIXTURE=null,SCENARIO_CLEANUP=null,SCENARIO_ADJUST=null;
+let RUN_IN=null,SCENARIO_DEFINITION={},SCENARIO_JOB="",SCENARIO_FIXTURE=null,SCENARIO_CLEANUP=null,SCENARIO_ADJUST=null;
 function applyHash() {
   const h = readHash();
   try{const d=JSON.parse(h.xviz||"{}");EXPLORE_STATE=d&&typeof d==="object"&&!Array.isArray(d)?d:{};}catch{EXPLORE_STATE={};}
@@ -1745,6 +1825,8 @@ function applyHash() {
   try{const d=JSON.parse(h.studio||"{}");STUDIO_STATE=d&&typeof d==="object"&&!Array.isArray(d)?d:{};}catch{STUDIO_STATE={};}
   try{const d=JSON.parse(h.evidence||"{}");COMP_EVIDENCE_STATE=d&&typeof d==="object"&&!Array.isArray(d)?d:{};}catch{COMP_EVIDENCE_STATE={};}
   try{const d=JSON.parse(h.scenario||"{}");SCENARIO_DEFINITION=d&&typeof d==="object"&&!Array.isArray(d)?d:{};}catch{SCENARIO_DEFINITION={};}
+  SCENARIO_FIXTURE=null;
+  try{RUN_IN=JSON.parse(h.runin||"null");}catch{RUN_IN=null;}
   SCENARIO_JOB=/^[a-f0-9]{16}$/.test(h.scjob||"")?h.scjob:"";
   try{const d=JSON.parse(h.scadj||"null");SCENARIO_ADJUST=d&&typeof d==="object"&&!Array.isArray(d)?d:null;}catch{SCENARIO_ADJUST=null;}
   if (h.tab) TAB = h.tab === "Track record" ? FORECAST_LAB : h.tab;
@@ -1835,7 +1917,7 @@ function writeHash(push) {
   if(TAB===TIME_MACHINE||['tmbridge','tmfates','tmstrength'].includes(VIZSEL)&&viewOf(TAB)==='viz'){const route=new URLSearchParams(next.slice(1));if(Object.keys(TIME_STATE).length)route.set('time',JSON.stringify(TIME_STATE));next='#'+route.toString();}
   if(TAB===PERFORMANCE||WORKSPACE&&WORKSPACE_SECTION==='clubs'&&(TEAM_PAGE&&CLUB_SECTION==='performance'||CLUB_VIEW==='compare')||['trajectory','expectation','quality'].includes(VIZSEL)&&viewOf(TAB)==='viz'){const route=new URLSearchParams(next.slice(1));if(Object.keys(STUDIO_STATE).length)route.set('studio',JSON.stringify(STUDIO_STATE));next='#'+route.toString();}
   if(viewOf(TAB)==='viz'&&['fm','sq','gx','xp'].includes(VIZSEL)&&Object.keys(COMP_EVIDENCE_STATE).length){const route=new URLSearchParams(next.slice(1));route.set('evidence',JSON.stringify(COMP_EVIDENCE_STATE));next='#'+route.toString();}
-  if(viewOf(TAB)==='scenarios'){const route=new URLSearchParams(next.slice(1));if(Object.keys(SCENARIO_DEFINITION).length)route.set('scenario',JSON.stringify(SCENARIO_DEFINITION));if(SCENARIO_JOB)route.set('scjob',SCENARIO_JOB);if(SCENARIO_ADJUST)route.set('scadj',JSON.stringify(SCENARIO_ADJUST));next='#'+route.toString();}
+  if(viewOf(TAB)==='scenarios'){const route=new URLSearchParams(next.slice(1));if(RUN_IN?.competition===TAB&&RUN_IN.date===RESULT.source?.date&&RUN_IN.revision===RESULT.source?.projection_sha256)route.set('runin',JSON.stringify(RUN_IN));if(SCENARIO_DEFINITION.competition===TAB)route.set('scenario',JSON.stringify(SCENARIO_DEFINITION));if(SCENARIO_JOB)route.set('scjob',SCENARIO_JOB);if(SCENARIO_ADJUST?.competition===TAB)route.set('scadj',JSON.stringify(SCENARIO_ADJUST));next='#'+route.toString();}
   if(next!==location.hash)history[push?'pushState':'replaceState'](null,'',next);
 }
 let META = null, RESULT = null, HISTORY = null, TAB = null, POLL = null, SEASONS = null;
@@ -1973,7 +2055,7 @@ function fixtureCells(n, empty = "no fixture") {
     n.top && n.top.length ? "likeliest " + n.top.slice(0, 3).map(([sc, p]) => `${sc} (${pct(p)})`).join(", ") : "",
     stakesText(n.stakes, n.keys || STAKES_OF[n.kind] || [], n.team || "this side")].filter(Boolean).join("\n");
   return `<td${hook} class="team" style="font-size:12.5px;max-width:none"${tip ? ` title="${esc(tip)}"` : ""}>${who}${xg}</td>`
-    + NEXT_COLS.map(([k]) => `<td${hook}>${n[k] == null ? "—" : pct(n[k])}</td>`).join("");
+    + NEXT_COLS.map(([k]) => withOdds(`<td${hook}>${n[k] == null ? "—" : pct(n[k])}</td>`, n[k], ODDS?.marketClass(k))).join("");
 }
 
 // A side's step over round x in a block's run totals: it plays once a round, so the step IS that
@@ -2004,6 +2086,30 @@ function heatTip(p, tip) {
   return `<td class="heat"${t} style="${heatStyle(alpha)}">${txt}</td>`;
 }
 
+// ---- Implied odds: a small grey figure beside a probability (implied-odds.mjs; settings in Saved views & preferences). ----
+// In a table cell the figure is drawn by CSS from data-odds, so the cell's text never changes; data-p is the unrounded
+// probability the % came from and data-oc the market class. A cell that shows no percentage (blank, a dot, a dash) gets none.
+function oddsNote(){
+  const p=ODDS?.readOddsPrefs(WORKSPACE_PREFS?.odds);
+  if(!p||p.mode==='off')return '';
+  return p.mode==='fair'?' · Fair decimal odds':` · Estimated odds with ${p.result}% result margin`;
+}
+function impliedOdds(p, cls) { return ODDS && typeof p === "number" ? ODDS.oddsView(p, cls, WORKSPACE_PREFS?.odds) : null; }
+const ODDS_TD = /^<td\b((?:[^>"']|"[^"]*"|'[^']*')*)>/;
+function withOdds(cell, p, cls) {
+  const v = impliedOdds(p, cls), m = v && ODDS_TD.exec(cell);
+  if (!m || !/\d/.test(cell.slice(m[0].length).replace(/<[^>]*>/g, ""))) return cell;
+  const t = /(\s)title="([^"]*)"/.exec(m[1]);
+  const attrs = t ? m[1].replace(t[0], `${t[1]}title="${t[2]}\n${esc(v.title)}"`) : `${m[1]} title="${esc(v.title)}"`;
+  return `<td${attrs} data-odds="${esc(v.text)}" data-p="${p}" data-oc="${cls}">${cell.slice(m[0].length)}`;
+}
+function heatOdds(p) { return withOdds(heat(p), p, "outright"); }
+// Outside a table the figure is a real span after the percentage.
+function oddsSpan(p, cls) {
+  const v = impliedOdds(p, cls);
+  return v ? `<span class="odds" data-odds="${esc(v.text)}" data-p="${p}" data-oc="${cls}" title="${esc(v.title)}">${esc(v.text)}</span>` : "";
+}
+
 async function jget(u) {
   const r = await fetch(u);
   const j = await r.json().catch(() => ({error: `HTTP ${r.status}`}));
@@ -2017,6 +2123,7 @@ async function boot() {
   MC = await import('/MusSim/assets/match-centre.mjs');
   PF = await import('/MusSim/assets/player-form.mjs');
   LU = await import('/MusSim/assets/lineups.mjs');
+  ODDS = await import('/MusSim/assets/implied-odds.mjs');
   setWorkspaceServices(WORKSPACE);
   WORKSPACE_PREFS = WORKSPACE.loadPreferences(workspaceStorage());
   META = await jget("/api/meta");
@@ -2105,6 +2212,7 @@ async function loadSnapshot(date, restore=false) {
     HISTORY = null; MATCHES = null; MATCHES_FOR = date; GW = null; GW_FOR = date;
     PATHS = null; PATHS_FOR = date;
     if (HASH0||restore) { applyHash(); HASH0 = false; }
+    else { RUN_IN=null; SCENARIO_FIXTURE=null; SCENARIO_ADJUST=null; SCENARIO_DEFINITION={}; SCENARIO_JOB=''; }
     if($("snap"))$("snap").value=date;
     // the overview shows each team's next-game W/D/L, so this is needed up front now, not lazily
     try { MATCHES = await jget("/api/matches?date=" + encodeURIComponent(date)); }
@@ -2445,10 +2553,41 @@ async function hydrateCompetitionEvidence(root){
  }catch(e){if(root.isConnected)root.innerHTML=`<p class="note" role="alert">Fixture evidence unavailable: ${esc(e.message)}. Restart scripts/serve.py if it predates this update, then refresh.</p>`;}
 }
 async function drawScenarioLab(block){
- const root=$("cview"),source=RESULT.source,fixture=SCENARIO_FIXTURE;SCENARIO_FIXTURE=null;
- root.innerHTML='<div class="panel"><h2>Scenario Lab</h2><p role="status">Loading experiment controls…</p></div>';
- try{const module=await import("/MusSim/assets/scenario-lab.mjs");if(!root.isConnected)return;const cleanup=await module.mount(root,{source,block,competition:block.competition,definition:SCENARIO_DEFINITION,job:SCENARIO_JOB,fixture,adjust:SCENARIO_ADJUST,onAdjust:state=>{if(root.isConnected){SCENARIO_ADJUST=state;writeHash(false);}},badge:centreBadge,code:ROUTES.teamCode,esc,label,normaliseSearch:ROUTES.normaliseSearch,fixtureHtml:f=>ROUTES.fixtureHtml(f,label(f.competition),{badge:centreBadge}),fixtureLabel:f=>new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(ROUTES.fixtureInstant(f.kickoff,f.competition)))+" · "+f.home+" v "+f.away,onState:(definition,job)=>{if(root.isConnected){SCENARIO_DEFINITION=definition;SCENARIO_JOB=job;writeHash(false);}}});if(root.isConnected)SCENARIO_CLEANUP=cleanup;else cleanup?.();}
- catch(e){if(root.isConnected)root.innerHTML=`<div class="panel"><h2>Scenario Lab</h2><p role="alert">Scenario Lab could not load. Restart scripts/serve.py if it predates this update, then refresh. ${esc(e.message)}</p></div>`;}
+ const root=$('cview'),result=RESULT,source=result.source||{},fixture=SCENARIO_FIXTURE;
+ const competition=block.competition,active=()=>root.isConnected&&RESULT===result;
+ root.innerHTML=`<div id="ri-host"><div class="panel"><h2>Scenario Lab</h2><p role="status">Loading fixtures…</p></div></div>
+   <details class="ri-extra" id="ri-extra"><summary>${window.MUSSIM_STATIC?'Points adjustments':'Points adjustments and laptop experiments'}</summary><div id="ri-extra-host"></div></details>`;
+ const extra=$('ri-extra'),host=$('ri-host'),extraHost=$('ri-extra-host');
+ const adjustments=SCENARIO_ADJUST?.competition===competition?SCENARIO_ADJUST:null;
+ const experiments=SCENARIO_DEFINITION.competition===competition;
+ const loadExtra=async()=>{
+   if(!extra.open||extraHost.childNodes.length)return;
+   extraHost.textContent='Loading…';
+   try{
+     const module=await import('/MusSim/assets/scenario-lab.mjs');
+     if(!active())return;
+     const cleanup=await module.mount(extraHost,{source,block,competition,definition:experiments?SCENARIO_DEFINITION:{},job:SCENARIO_JOB,fixture,
+       adjust:adjustments||{competition,adj:[]},offline:window.MUSSIM_STATIC,
+       onAdjust:state=>{if(active()){SCENARIO_ADJUST=state;writeHash(false);}},badge:centreBadge,code:ROUTES.teamCode,esc,label,
+       normaliseSearch:ROUTES.normaliseSearch,fixtureHtml:f=>ROUTES.fixtureHtml(f,label(f.competition),{badge:centreBadge}),
+       fixtureLabel:f=>ROUTES.kickoffLabel(f.kickoff,f.competition)+' · '+f.home+' v '+f.away,
+       onState:(definition,job)=>{if(active()){SCENARIO_DEFINITION=definition;SCENARIO_JOB=job;writeHash(false);}}});
+     if(active())SCENARIO_CLEANUP=cleanup;else cleanup?.();
+   }catch(e){if(active())extraHost.innerHTML=`<p role="alert">${esc(e.message)}</p>`;}
+ };
+ extra.ontoggle=loadExtra;
+ extra.open=Boolean(adjustments||(!window.MUSSIM_STATIC&&(experiments||SCENARIO_JOB||fixture)));
+ try{
+   const query=new URLSearchParams({date:GW_FOR});
+   if(source.projection_sha256)query.set('pr',source.projection_sha256);
+   const [module,gw]=await Promise.all([import('/MusSim/assets/scenario-run-in.mjs'),GW||jget('/api/gw?'+query)]);
+   if(!active())return;
+   GW=gw;SCENARIO_FIXTURE=null;
+   module.mountRunIn(host,{block,gw:gw.leagues?.[competition],source,fixture,esc,badge:centreBadge,label,stakeName,cutoff:result.as_of,
+     state:RUN_IN,onChange:state=>{if(active()){RUN_IN=state;writeHash(false);}}});
+   restoreWorkspaceScroll();
+   if(fixture)host.scrollIntoView({block:'start'});
+ }catch(e){if(active())host.innerHTML=`<div class="panel"><h2>Scenario Lab</h2><p role="alert">Run-in unavailable. ${esc(e.message)}</p></div>`;}
 }
 function render(push = false) {
   SCENARIO_CLEANUP?.();SCENARIO_CLEANUP=null;
@@ -2816,8 +2955,8 @@ function cup(c) {
     + `<th>Win</th>${moveTh("win chance, in points")}`
     + nextHead("Next tie") + `</tr>`;
   const body = teams.map((t) => `<tr>${teamTd(t.team)}`
-    + rounds.map((r) => heat(t["p_" + r.toLowerCase()])).join("")
-    + heat(t.p_win) + moveCell(c.competition, t.team, "p_win")
+    + rounds.map((r) => heatOdds(t["p_" + r.toLowerCase()])).join("")
+    + heatOdds(t.p_win) + moveCell(c.competition, t.team, "p_win")
     + nextCells(c.competition, t.team, "not drawn") + `</tr>`).join("");
   const drawn = c.drawn_from
     ? `Drawn to the ${roundName(c.drawn_from)}; later rounds drawn afresh in every world`
@@ -3409,7 +3548,7 @@ function fixtureRow(g, f, keys, lead = "", withScore = true, withWhatif = false,
     // the likeliest score only on hover: nine matches in ten it is 1–1 at around 12%, which says
     // little a row could compare -- the projected xG beside it is the match's predicted score
     score = (f.top || []).length ? `<span style="color:var(--dim)" title="likeliest: ${(f.top || []).map(([sc, p]) => `${sc.replace("-", "–")} ${pct(p)}`).join(", ")}">v</span>` : "v";
-    hda = [f.ladder.h1, f.ladder.d, f.ladder.a1].map((p) => `<td>${pct(p)}</td>`).join("");
+    hda = [f.ladder.h1, f.ladder.d, f.ladder.a1].map((p) => withOdds(`<td>${pct(p)}</td>`, p, "result")).join("");
     const sh = hi >= 0 ? roundStep(g, hi, f.round) : null;
     xg = sh && sh.xg && sh.xg.every((v) => v != null)
       ? `<td class="proj" title="projected xG ${sh.xg[0].toFixed(2)}–${sh.xg[1].toFixed(2)}">${sh.xg[0].toFixed(1)}–${sh.xg[1].toFixed(1)}</td>`
