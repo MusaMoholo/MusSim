@@ -17,13 +17,13 @@ On iPhone open the app address in Safari, choose Share → Add to Home Screen, t
 icon (import inside the installed app: Safari and the installed app can keep separate storage). The
 same app works on a laptop browser. Each device imports separately and browses offline afterwards.
 
-1. **Offline data & installation → Update app** whenever it offers one (new interface code).
+1. Open **Data** on phone or **Offline Data** on laptop. Choose **Update app** when offered.
 2. **Import data**, choose `MusSim.mussim.gz` from Files → iCloud Drive → MusSim, and keep the app
    open and the screen unlocked until it says "Saved through …". The app reads the whole file but
    stores only records it lacks; a failed import keeps the previous data.
 
-Keep the source file as the backup: browser storage can be cleared. Wide tables and charts scroll
-inside their panels. Touch marks show values on the first tap and act on the second.
+Keep the file as backup. Scroll wide tables and charts horizontally. Tap marks twice to act.
+The bookmark opens saved views and preferences. The half-circle switches themes.
 
 In **Comps → league → Overview**, choose a race under **Columns**. Tap a club for a
 points breakdown and **Club form**. Open a fixture, choose **Chances** and select a goal to
@@ -36,7 +36,7 @@ to keep both offline. Comparisons require matching league, snapshot and revision
 **Clubs → Lineups** includes **Usage** and **Partnerships**. Open **Timeline** for pre-match usage.
 In **Knockout paths**, pick a round and opponent. Confirmed fixtures open Match Centre.
 
-**Saved views & preferences → Implied odds** controls decimal estimates alongside probabilities.
+**Implied odds** shows decimal estimates beside probabilities.
 Use fair odds, turn them off or edit the default margins of 5% for results, 5% for two-way
 markets and 15% for season outcomes. The app calculates prices from its own forecasts.
 

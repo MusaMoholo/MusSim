@@ -2837,12 +2837,22 @@ if (RESULT.trophies) {
       X.FOCUS="Alpha";X.TEAM_PAGE=true;X.MATCH_FOCUS="Alpha|Beta|2026-10-22";
       const changed=X.chooseMobileNav(option.value);choices++;
       const selected=X.mobileNavOptions().filter((o)=>o.selected);
+      const markup=X.mobileNavHtml(),viewSelect=markup.match(/<select id="vsel">([\s\S]*?)<\/select>/)?.[1]||"";
+      const views=[...viewSelect.matchAll(/<option value="([^"]+)"([^>]*)>/g)];
+      const retained=expected.filter(o=>o.tab===wanted.tab);
+      const chosen=views.filter(o=>/\bselected\b/.test(o[2]));
+      navOK&&=retained.length<2?!views.length:views.length===retained.length&&chosen.length===1&&chosen[0][1]===wanted.view
+        &&retained.every(o=>views.filter(v=>v[1]===o.view).length===1);
       navOK&&=changed===true&&X.TAB===wanted.tab&&!X.TEAM_PAGE&&X.MATCH_FOCUS===null&&renders.length===before+1&&renders.at(-1)===true&&selected.length===1&&selected[0].value===option.value;
     }
-    const options=X.mobileNavOptions(),markup=X.mobileNavHtml(),domOptions=[...markup.matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g)];
+    const options=X.mobileNavOptions(),markup=X.mobileNavHtml().split('</select>')[0],domOptions=[...markup.matchAll(/<option\b([^>]*)>([\s\S]*?)<\/option>/g)];
     const attr=(text)=>Object.fromEntries([...text.matchAll(/([\w-]+)="([^"]*)"/g)].map((m)=>[m[1],decode(m[2])]));
     navOK&&=options.length===expected.length&&new Set(options.map((o)=>o.value)).size===expected.length&&JSON.stringify(options.map(({group,tab,view})=>({group,tab,view})))===JSON.stringify(expected)
-      &&domOptions.length===options.length&&domOptions.every((m,i)=>attr(m[1]).value===options[i].value&&/\bselected\b/.test(m[1])===options[i].selected)
+      &&domOptions.length===new Set(expected.map(o=>o.tab)).size
+      &&domOptions.every((m,i)=>{
+        const actual=options.find(o=>o.value===attr(m[1]).value);
+        return actual&&actual.tab===[...new Set(expected.map(o=>o.tab))][i]&&/\bselected\b/.test(m[1])===actual.selected;
+      })
       &&JSON.stringify([...markup.matchAll(/<optgroup\b[^>]*label="([^"]*)"/g)].map((m)=>decode(m[1])))===JSON.stringify([...new Set(expected.map((o)=>o.group))]);
     const before=renders.length;navOK&&=X.chooseMobileNav("tab=does-not-exist&view=overview")===false&&renders.length===before;
     check(navOK,`mobile navigation: ${choices} exact competition/view choices across ${new Set(expected.map((o)=>o.tab)).size} tabs preserve desktop groups, selected state, valid views and route transitions; invalid choices ignored`);

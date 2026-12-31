@@ -43,7 +43,7 @@ try{
  await call('Emulation.setDeviceMetricsOverride',{width:1440,height:1100,deviceScaleFactor:1,mobile:false});
  await ev(`document.querySelector('#vsel').focus();document.querySelector('#vsel').value='position';document.querySelector('#vsel').dispatchEvent(new Event('change'))`);assert(await ev(`document.activeElement.id==='vsel'`),'View picker focus lost');
  await call('Emulation.setDeviceMetricsOverride',{width:390,height:1100,deviceScaleFactor:1,mobile:false});
- await ev(`const select=document.querySelector('#mobile-nav');select.focus();select.value=[...select.options].find(o=>o.textContent.includes('Scenario Lab')&&o.value.includes('English')).value;select.dispatchEvent(new Event('change'))`);await wait(`Boolean(document.querySelector('#scenario-run'))`);assert(await ev(`document.activeElement.id==='mobile-nav'`),'mobile View picker focus lost');
+ await ev(`(()=>{const select=document.querySelector('#vsel');select.focus();select.value='scenarios';select.dispatchEvent(new Event('change'))})()`);await wait(`Boolean(document.querySelector('#scenario-run'))`);assert(await ev(`document.activeElement.id==='vsel'`),'mobile View picker focus lost');
  observations.push({matchCentreEntry:true,savedViewDefinitionAndPin:true,viewFocus:true,mobileViewFocus:true});
  assert(!exceptions.length,'browser exceptions');console.log(JSON.stringify({screenshots:dir,observations,exceptions},null,2));
 }finally{ws.close();await fetch(cdp+'/json/close/'+target.id);}
