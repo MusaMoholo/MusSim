@@ -94,8 +94,9 @@ def real_reference(output=None):
         same=service.compare(day,pin,b,dates[b]['projection_sha256'],b,dates[b]['projection_sha256'],comp);assert not same['ledger'] and all(all(v==0 for v in r['delta'].values() if v is not None) for r in same['rows'])
         if comp=='English Premier League':proof=d
     oldest=catalog['dates'][0];history=service.compare(day,pin,oldest['date'],oldest['projection_sha256'],b,dates[b]['projection_sha256'],'English Premier League')
-    invalid=[i for i in history['issues'] if i['competition']=='Italian Coppa Italia' and i['team']=='Fiorentina' and i['field']=='p_r16'];assert len(invalid)==12 and all(i['value']>1 for i in invalid)
-    counts.update(catalog_cold_seconds=cold,comparison_seconds=timings,known_invalid_coppa=len(invalid),json_bytes=len(json.dumps(proof,separators=(',',':')).encode()))
+    from analysis.cup_reach_identity_audit import verify_reported_cups
+    invalid = verify_reported_cups(root, dates, history['issues'])
+    counts.update(catalog_cold_seconds=cold,comparison_seconds=timings,invalid_cup_cells=invalid,json_bytes=len(json.dumps(proof,separators=(',',':')).encode()))
     if output:
         output=Path(output);assert not output.exists() and ROOT/'data' not in output.resolve().parents;output.write_text(json.dumps({'catalog':catalog,'data':proof,'history':history}))
     return counts

@@ -81,6 +81,25 @@ def check_block(block: dict) -> list:
     return out
 
 
+def verify_reported_cups(snapshots, days, issues):
+    """Both history views must report every raw invalid cup cell on the selected dates."""
+    expected = []
+    competitions = set()
+    for day in days:
+        source = json.loads((snapshots / day / 'projection.json').read_bytes())
+        for cup in source.get('cups', []):
+            competition = cup['competition']
+            competitions.add(competition)
+            for team in cup['teams']:
+                for key, value in team.items():
+                    if key.startswith('p_') and value is not None and not 0 <= value <= 1:
+                        expected.append((day, competition, team['team'], key, value))
+    actual = [(i['date'], i['competition'], i['team'], i['field'], i['value'])
+              for i in issues if i['competition'] in competitions]
+    assert sorted(actual) == sorted(expected), 'Cup warnings differ from stored probabilities'
+    return len(actual)
+
+
 def stored(root: Path):
     """[(date, competition, failures)] over every stored snapshot, and how many were read."""
     out, n = [], 0

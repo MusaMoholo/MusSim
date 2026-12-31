@@ -63,7 +63,7 @@ def verify():
         else:raise AssertionError('stale input revision accepted')
         updated={**body,'input_revision':source_manifest(root)['sha256']};key,_=manager.start(updated);state=done(manager,key)
         assert state['status']=='done' and state['result']['source']==payload['source']
-        assert state['result']['params']['as_of'] is None and state['result']['params']['worlds']==200
+        assert state['result']['params']['as_of']==payload['params']['as_of'] and state['result']['params']['worlds']==200
         assert state['result']['input_revision']==updated['input_revision']
         try:manager.cancel('expired')
         except ScenarioError as e:assert e.status==404

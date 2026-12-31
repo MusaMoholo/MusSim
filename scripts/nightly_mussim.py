@@ -90,6 +90,8 @@ def parse_arguments():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', type=Path, default=DEFAULT_OUTPUT,
                         help='Optional override; default: iCloud Drive/MusSim/MusSim.mussim.gz')
+    parser.add_argument('--repair-league-cup', action='store_true',
+                        help='Only rebuild invalid 17–31 Dec 2026 League Cup dates at their original cutoffs, then export')
     parser.add_argument('--export-only', action='store_true',
                         help='Export completed snapshots without collection or simulation')
     parser.add_argument('--full-export', action='store_true',
@@ -97,6 +99,8 @@ def parse_arguments():
     parser.add_argument('--recompute-export', action='store_true',
                         help='Recompute every date instead of reusing the export (slow); after repairing old data')
     args, nightly_args = parser.parse_known_args()
+    if args.repair_league_cup and (nightly_args or args.export_only):
+        parser.error('--repair-league-cup runs separately from nightly and --export-only')
     if args.export_only and nightly_args:
         parser.error('--export-only cannot be combined with nightly options')
     if '--backfill' in nightly_args or '--refresh-players' in nightly_args:
@@ -143,6 +147,10 @@ def main():
     if not dry_run and destination_denied(output):
         return 1
     day = run_day(nightly_args)
+    if args.repair_league_cup:
+        from scripts.repair_league_cup import repair
+        repair()
+        return export(output, args)
     if not args.export_only:
         status = subprocess.run([sys.executable, str(ROOT / 'scripts/nightly.py'), *nightly_args], cwd=ROOT).returncode
         if status:

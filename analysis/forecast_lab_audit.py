@@ -104,10 +104,11 @@ def real_reference(output=None):
         total=sum(map(len,blocks.values()));mean=sum(sum(v) for v in blocks.values())/total;g=len(blocks)
         variance=g/(g-1)*sum((len(v)/total)**2*(sum(v)/len(v)-mean)**2 for v in blocks.values())
         assert abs(mean-data['cohorts']['retrospective']['improvement'][metric])<1e-13 and abs(math.sqrt(variance)-data['cohorts']['retrospective']['weekly_se'][metric])<1e-13;checks+=2
-    assert len(data['archive_issues'])==12 and all(i['team']=='Fiorentina' and i['value']>1 for i in data['archive_issues'])
+    from analysis.cup_reach_identity_audit import verify_reported_cups
+    verify_reported_cups(snaps.root, [s['date'] for s in data['snapshots']], data['archive_issues'])
     if output:
         assert not output.exists();output.write_text(json.dumps(data,allow_nan=False))
-    return {'retained_track_matches_current':retained_matches_current,'fixtures':len(data['fixtures']),'exclusions':len(data['exclusions']),'independent_checks':checks,'cohorts':data['coverage']['timings'],'cold_seconds':cold,'warm_seconds':warm,'json_bytes':len(json.dumps(data,separators=(',',':')).encode()),'historical_invalid_coppa':len(data['archive_issues']),'scores':data['cohorts']['retrospective']}
+    return {'retained_track_matches_current':retained_matches_current,'fixtures':len(data['fixtures']),'exclusions':len(data['exclusions']),'independent_checks':checks,'cohorts':data['coverage']['timings'],'cold_seconds':cold,'warm_seconds':warm,'json_bytes':len(json.dumps(data,separators=(',',':')).encode()),'invalid_cup_cells':len(data['archive_issues']),'scores':data['cohorts']['retrospective']}
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--output',type=Path);args=parser.parse_args();print('PASS '+cases());print(json.dumps(real_reference(args.output),indent=2))
