@@ -2,6 +2,8 @@
 // Picks fix one shared outcome for the two participants, including head-to-head games.
 import {fixtureInstant, fixtureHtml, teamCode} from './workspace.mjs';
 
+import {adjustmentImpact, renderFinishes, mulberry} from './scenario-lab.mjs';
+
 const points = [[3, 0], [1, 1], [0, 3]];
 const probability = p => Number.isFinite(p) && p >= 0 && p <= 1;
 const involves = (game, team) => game.home === team || game.away === team;
@@ -57,11 +59,23 @@ function distribution(games, picks, club, rival, start) {
   return mass;
 }
 
-export function calculate(block, games, picks, club, rival, target) {
-  const rows = new Map(block.teams.map(t => [t.team, {team:t.team, now:t.now.pts, expected:t.now.pts, picked:0}]));
-  if (!rows.has(club) || !rows.has(rival) || rival === club || !Number.isInteger(target)) error('Select two different clubs and a points target.');
-  for (const [id,i] of picks) if (!points[i] || !Number.isInteger(i) || !games.some(g => g.id === id))
+function validated(block, games, picks, adjustments) {
+  const teams = new Set(block.teams.map(t => t.team));
+  const byID = new Map(games.map(g => [g.id, g]));
+  for (const [id,i] of picks) if (!points[i] || !Number.isInteger(i) || !byID.has(id))
     error('A saved pick is unavailable for this snapshot.');
+  if (!(adjustments instanceof Map) || adjustments.size > 6) error('Adjust up to six clubs.');
+  for (const [team,n] of adjustments) if (!teams.has(team) || !Number.isInteger(n) || Math.abs(n)>100)
+    error('Choose a club and up to 100 whole points.');
+}
+
+export function calculate(block, games, picks, club, rival, target, adjustments=new Map()) {
+  validated(block, games, picks, adjustments);
+  const rows = new Map(block.teams.map(t => {
+    const shift = adjustments.get(t.team) || 0;
+    return [t.team, {team:t.team, now:t.now.pts, shift, expected:t.now.pts+shift, picked:0}];
+  }));
+  if (!rows.has(club) || !rows.has(rival) || rival === club || !Number.isInteger(target)) error('Select two different clubs and a points target.');
   for (const g of games) {
     [g.home, g.away].forEach((team, side) => {
       const row = rows.get(team);
@@ -75,14 +89,80 @@ export function calculate(block, games, picks, club, rival, target) {
   }
   const own = rows.get(club), other = rows.get(rival);
   let reach = 0, ahead = 0, level = 0, behind = 0;
-  for (const [pts,p] of distribution(games, picks, club, null, own.now)) if (pts >= target) reach += p;
-  for (const [gap,p] of distribution(games, picks, club, rival, own.now - other.now)) {
+  for (const [pts,p] of distribution(games, picks, club, null, own.now + own.shift)) if (pts >= target) reach += p;
+  for (const [gap,p] of distribution(games, picks, club, rival, own.now + own.shift - other.now - other.shift)) {
     if (gap > 0) ahead += p;
     else if (gap === 0) level += p;
     else behind += p;
   }
   const table = [...rows.values()].sort((a,b) => b.expected - a.expected || a.team.localeCompare(b.team));
   return {table, expected:own.expected, reach, ahead, level, behind};
+}
+
+// Build once per open lab and pinned schedule, only on request. Each sample has one
+// result per fixture and one random tie priority per club, shared by both rankings.
+// Changing a pick replaces the sampled points for both sides. No independent club
+// totals, no transfer of a change from one population to another.
+export function finishSampler(block, games, sims=10000) {
+  const teams=block.teams, n=teams.length, index=new Map(teams.map((t,i)=>[t.team,i]));
+  const ucl=block.ucl_spots||0, relegated=block.relegated||0, random=mulberry(1);
+  const pairs=games.map(g=>({id:g.id,h:index.get(g.home),a:index.get(g.away),p:g.p,draw:new Uint8Array(sims)}));
+  const base=new Float64Array(n*sims), place=new Uint8Array(n*sims), order=Array.from(index.values());
+  const ranks=()=>Array.from({length:n},()=>new Uint32Array(n)), original=ranks();
+  for(let w=0;w<sims;w++){
+    const offset=w*n;
+    for(let i=0;i<n;i++)base[offset+i]=teams[i].now.pts+random();
+    for(const g of pairs){
+      const x=random(), r=g.draw[w]=x<g.p[0]?0:x<g.p[0]+g.p[1]?1:2;
+      base[offset+g.h]+=points[r][0];
+      base[offset+g.a]+=points[r][1];
+    }
+    order.sort((a,b)=>base[offset+b]-base[offset+a]||a-b);
+    for(let r=0;r<n;r++){place[offset+order[r]]=r;original[order[r]][r]++;}
+  }
+  const [club,rival]=teams.map(t=>t.team);
+  const means=(picks,adj)=>new Map(calculate(block,games,picks,club,rival,0,adj).table.map(r=>[r.team,r.expected]));
+  const originalMean=means(new Map(),new Map());
+  return (picks,adj)=>{
+    const expected=means(picks,adj), after=ranks(), scores=new Float64Array(n);
+    const shift=teams.map(t=>adj.get(t.team)||0);
+    const locked=pairs.filter(g=>picks.has(g.id)).map(g=>({...g,value:points[picks.get(g.id)]}));
+    const squares=Array.from({length:n},()=>({position:0,title:0,top4:0,ucl:0,releg:0}));
+    for(let w=0;w<sims;w++){
+      const offset=w*n;
+      for(let i=0;i<n;i++)scores[i]=base[offset+i]+shift[i];
+      for(const g of locked){
+        const prior=points[g.draw[w]];
+        scores[g.h]+=g.value[0]-prior[0];
+        scores[g.a]+=g.value[1]-prior[1];
+      }
+      order.sort((a,b)=>scores[b]-scores[a]||a-b);
+      for(let r=0;r<n;r++){
+        const i=order[r], b=place[offset+i], sq=squares[i];
+        after[i][r]++;
+        sq.position+=(r-b)**2;
+        sq.title+=(r===0)!==(b===0);
+        sq.top4+=(r<4)!==(b<4);
+        sq.ucl+=(r<ucl)!==(b<ucl);
+        sq.releg+=(r>=n-relegated)!==(b>=n-relegated);
+      }
+    }
+    const rows=teams.map(({team},i)=>{
+      const dist={baseline:Array.from(original[i],x=>x/sims),scenario:Array.from(after[i],x=>x/sims)};
+      const measure=(key,f)=>{
+        const baseline=f(dist.baseline),scenario=f(dist.scenario);
+        return {baseline,scenario,se:Math.sqrt(Math.max(0,squares[i][key]/sims-(scenario-baseline)**2)/sims)};
+      };
+      const share=(a,l,r)=>a.slice(l,r).reduce((s,x)=>s+x,0);
+      return {team,adjusted:!!shift[i],adjustment:shift[i],dist,
+        points:{baseline:originalMean.get(team),scenario:expected.get(team),se:0},
+        position:measure('position',a=>a.reduce((s,v,k)=>s+v*(k+1),0)),
+        title:measure('title',a=>a[0]),top4:measure('top4',a=>share(a,0,4)),
+        ucl:ucl?measure('ucl',a=>share(a,0,ucl)):null,
+        releg:measure('releg',a=>share(a,n-relegated,n))};
+    }).sort((a,b)=>a.position.scenario-b.position.scenario||a.team.localeCompare(b.team));
+    return {rows,sims,uclSpots:ucl,relegated,joint:true};
+  };
 }
 
 const pct = value => (100 * value).toFixed(1) + '%';
@@ -92,16 +172,19 @@ const choices = ['Home', 'Draw', 'Away'];
 
 export function mountRunIn(host, ctx) {
   const {block, gw, source, esc, badge, label, fixture, onChange, state} = ctx;
-  const games = schedule(block, gw);
-  if (!games.length) {
-    host.innerHTML = '<div class="panel"><h2>Scenario Lab</h2><p>All league fixtures are complete. Choose an earlier snapshot to try a run-in.</p></div>';
-    return;
+  let games=[], unavailable='';
+  try { games=schedule(block,gw); }
+  catch (e) {
+    if (!block.teams?.every(t=>t.pts?.dist?.length)) throw e;
+    unavailable=e.message;
   }
   const teams = block.teams.map(t => t.team).sort((a,b) => a.localeCompare(b));
-  const max = 6 * (teams.length - 1);
+  const max = 6 * (teams.length - 1) + 100; // A positive points adjustment can exceed the unadjusted ceiling.
   const saved = state?.competition === block.competition && state.date === source.date && state.revision === source.projection_sha256 ? state : null;
   const entry = fixture && games.find(g => g.home === fixture.home && g.away === fixture.away && g.instant === fixtureInstant(fixture.kickoff, block.competition));
-  let club = entry?.home || (teams.includes(saved?.club) ? saved.club : block.teams[0].team);
+  const legacy = ctx.adjust?.competition===block.competition && (!state || saved) ? ctx.adjust : null;
+  const initial = saved?.club || legacy?.focus || legacy?.adj?.[0]?.team;
+  let club = entry?.home || (teams.includes(initial) ? initial : block.teams[0].team);
   const mean = team => block.teams.find(t => t.team === team).mean_pts;
   const nearest = () => teams.filter(t => t !== club).sort((a,b) => Math.abs(mean(a)-mean(club)) - Math.abs(mean(b)-mean(club)) || a.localeCompare(b))[0];
   let rival = entry?.away || (teams.includes(saved?.rival) && saved.rival !== club ? saved.rival : nearest());
@@ -112,7 +195,7 @@ export function mountRunIn(host, ctx) {
   let filter = !entry && filters().some(([key]) => key === saved?.filter) ? saved.filter : 'both';
   let first = entry?.id ?? saved?.first, limit = 6, picks = new Map(), undo = [];
   let notice = fixture && !entry ? 'That match is unavailable on this date. Showing the remaining games.' : '';
-  if (saved?.picks) {
+  if (saved?.picks && !unavailable) {
     for (const g of games) {
       const code = saved.picks[g.id];
       if (['H','D','A'].includes(code)) picks.set(g.id, 'HDA'.indexOf(code));
@@ -122,15 +205,40 @@ export function mountRunIn(host, ctx) {
       picks.clear();
     }
   }
+  let adjustments=new Map(), editClub=!entry && teams.includes(saved?.editor)?saved.editor:club;
+  let sort=saved?.sort || legacy?.sort, sampler=null, finishes=null;
+  let showFinishes=!!(unavailable || saved?.finishes || legacy?.adj?.length);
+  let warning=unavailable && saved?.picks ? 'Saved fixture picks are unavailable on this date.' : '';
+  const restored=saved?.adjustments ?? legacy?.adj ?? [];
+  try {
+    if (!Array.isArray(restored)) error('Invalid adjustments');
+    for (const entry of restored) {
+      if (!entry?.points || adjustments.has(entry.team)) error('Invalid adjustment');
+      adjustments.set(entry.team,entry.points);
+    }
+    validated(block,games,picks,adjustments);
+  } catch {
+    warning='Saved points changes could not be applied to this league. Review the scenario.';
+    adjustments.clear();
+  }
+  const list=()=>Array.from(adjustments,([team,points])=>({team,points}));
   const q = id => host.querySelector('#ri-' + id);
   const options = (rows, value) => rows.map(([v,title]) => `<option value="${esc(v)}"${v===value?' selected':''}>${esc(title)}</option>`).join('');
   const clubOptions = skip => teams.filter(t => t !== skip).map(t => [t,t]);
   const name = t => `<span class="sc-club">${badge(t)}<span class="sc-name">${esc(t)}</span><abbr class="sc-code" title="${esc(t)}" aria-label="${esc(t)}">${esc(teamCode(t))}</abbr></span>`;
+  // Examples change just the named clubs. Picks and other clubs' adjustments survive.
+  const ranked=(field,dir)=>[...block.teams].sort((a,b)=>dir*(a[field]-b[field])||a.team.localeCompare(b.team));
+  const [leader,second]=ranked('p_win',-1), byPlace=ranked('mean_pos',1), danger=ranked('p_releg',-1)[0];
+  const examples=[[[leader.team,-6]],[[leader.team,-3],[second.team,3]]];
+  if (byPlace.length>=5) examples.push([[byPlace[3].team,-3],[byPlace[4].team,3]]);
+  if (danger.p_releg>0) examples.push([[danger.team,6]]);
+  const exampleLabel=entries=>entries.map(([team,n])=>team+' '+(n<0?'−':'+')+Math.abs(n)).join(' · ');
   const persist = () => {
     const codes = Array(teams.length ** 2).fill('-');
     for (const [id,i] of picks) codes[id] = 'HDA'[i];
     onChange({competition:block.competition, date:source.date, revision:source.projection_sha256,
-      club, rival, target, filter, first, picks:codes.join('').replace(/-+$/, '')});
+      club, rival, target, filter, first, picks:unavailable && typeof saved?.picks==='string' ? saved.picks : codes.join('').replace(/-+$/, ''),
+      adjustments:list(), editor:editClub, finishes:showFinishes, sort});
   };
 
   host.innerHTML = `<section class="panel ri-top">
@@ -140,25 +248,50 @@ export function mountRunIn(host, ctx) {
       <div><label for="ri-rival">Rival</label><select id="ri-rival"></select></div>
       <div><label for="ri-target">Target pts</label><input id="ri-target" type="number" inputmode="numeric" min="0" max="${max}" step="1" value="${target}"></div>
     </div>
+    <div class="ri-actions">
+      <button type="button" class="ghost" id="ri-adjust" aria-controls="ri-editor" aria-expanded="false">Adjust points</button>
+      <button type="button" class="ghost" id="ri-undo">Undo</button>
+      <button type="button" class="ghost" id="ri-clear">Clear all</button>
+    </div>
+    <section id="ri-editor" aria-label="Points adjustment" hidden>
+      <div class="ri-edit-line">
+        <div><label for="sc-club">Change points for</label><select id="sc-club">${options(clubOptions(),editClub)}</select></div>
+        <div><label for="sc-kind">Action</label><select id="sc-kind"><option value="-1">Deduct</option><option value="1">Award</option></select></div>
+        <div><label for="sc-points">Points</label><input type="number" inputmode="numeric" min="0" max="100" step="1" id="sc-points" placeholder="0"></div>
+        <button type="button" id="ri-apply">Apply</button>
+      </div>
+      <div class="ri-presets" aria-label="Quick adjustments">${[-3,-6,-9,-10,-12,-15,3,6].map(v=>`<button type="button" class="sc-chip" data-sc-key="${v<0?'d':'a'}${Math.abs(v)}" data-sc-points="${v}">${v<0?'−':'+'}${Math.abs(v)}</button>`).join('')}</div>
+      <select id="ri-example" aria-label="Apply an example points change">${options([['','Try an example…'],...examples.map((a,i)=>[String(i),exampleLabel(a)])],'')}</select>
+      <p class="note">Up to six clubs, 100 points each. A preset or example replaces the points change for each named club.</p>
+    </section>
+    <ul id="ri-applied" class="sc-applied" aria-label="Points changes"></ul>
+    <p id="ri-warning" class="note" role="alert"></p>
     <div id="ri-impact" tabindex="-1" role="status" aria-live="polite"></div>
+    <div class="ri-links">
+      <button class="ghost" id="ri-chances" aria-controls="ri-finish" aria-expanded="false">Finishing chances</button>
+      <button class="ghost" id="ri-see-picks" aria-label="Jump to pick results">Picks ↓</button>
+      <button class="ghost" id="ri-see-table" aria-label="Jump to projected points table">Table ↓</button>
+    </div>
     <details class="ri-method"><summary>How the estimates work</summary>
-      <p>Base shows the league with no picks. Both columns start with points already earned. Each pick awards 3 points for a win or 1 to each club for a draw. Unpicked games use their stored win, draw and loss chances and are treated as independent. A head-to-head counts once.</p>
-      <p>Changes are against the same calculation with no picks. These estimates ignore form updates and tie-breaks, so they can differ from Forecast Overview. A tie means level on points. Saved views keep your picks on this date.</p>
+      <p>Base starts with points earned and the stored win, draw and loss chances. Each pick fixes a single result for both clubs. Each points change applies once to the final total. Unpicked fixtures are independent.</p>
+      <p>The target and head-to-head chances use the full distribution of points. Level means equal points before tie-breaks. Finishing places use paired samples from that same fixture list with random tie-breaks. Estimates can differ from Forecast Overview.</p>
     </details>
+    <div id="ri-finish" hidden></div>
   </section>
-  <div class="ri-columns">
-    <section class="panel ri-fixtures">
-      <div class="ri-heading"><h2>Pick results</h2><button class="ghost" id="ri-undo">Undo</button><button class="ghost" id="ri-clear">Clear all</button></div>
+  <div class="ri-columns" id="ri-columns">
+    <section class="panel ri-fixtures" id="ri-fixtures">
+      <div class="ri-heading"><h2>Pick results</h2><button class="ghost" id="ri-clear-picks">Clear picks</button></div>
       <div class="ri-heading"><select id="ri-filter" aria-label="Show fixtures"></select><button class="ghost" id="ri-wins"></button></div>
       <p class="note" id="ri-info"></p>
       <button id="ri-jump" hidden></button>
       <div id="ri-games"></div><button class="ghost" id="ri-more">More fixtures</button>
     </section>
-    <div><section class="panel ri-league">
+    <div><section class="panel ri-league" id="ri-league" tabindex="-1">
       <div class="ri-heading"><h2>Projected points</h2><span class="note" id="ri-count"></span></div>
       <div class="scroll" tabindex="0" role="region" aria-label="League by expected final points">
-        <table><thead><tr><th class="team">Club</th><th>Base</th><th>With picks</th><th>Change</th></tr></thead><tbody id="ri-table"></tbody></table>
-      </div><p class="note">Ordered by expected points. Clubs level on points can still finish in either order.</p>
+        <table><thead><tr><th class="team">Club</th><th>Base</th><th title="Change from picked results">Picks</th><th title="Points adjustments">Adj.</th><th>Final</th><th>Δ</th></tr></thead><tbody id="ri-table"></tbody></table>
+      </div><p class="note">Base + picks + adjustments = final points before rounding. Δ shows the total change.</p>
+      <button type="button" class="ghost" id="ri-back">Back to scenario ↑</button>
     </section></div>
   </div>`;
   const gamesFor = team => games.filter(g => involves(g, team));
@@ -172,7 +305,7 @@ export function mountRunIn(host, ctx) {
   // These are stored conditional forecasts from the original worlds. They only
   // answer one result at a time, so never combine them across picks.
   function singleResult(g) {
-    if (picks.size !== 1 || !picks.has(g.id) || !g.stakes || !g.p[picks.get(g.id)]) return '';
+    if (adjustments.size || picks.size !== 1 || !picks.has(g.id) || !g.stakes || !g.p[picks.get(g.id)]) return '';
     const index = picks.get(g.id);
     const keys = gw.stakes_of || [];
     const cols = keys.map((key,i) => {
@@ -187,7 +320,7 @@ export function mountRunIn(host, ctx) {
       <div class="scroll" tabindex="0" role="region" aria-label="Stored chances for one result"><table>
       <thead><tr><th class="team">Club</th>${cols.map(c=>`<th>${esc(ctx.stakeName(c.key))}</th>`).join('')}</tr></thead>
       <tbody>${[g.home,g.away].map((team,i)=>`<tr><td class="team">${name(team)}</td>${cols.map(c=>`<td>${pct(c.values[i])}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
-      <p class="note">From the stored seasons with this result. Available for one pick only.</p></details>`;
+      <p class="note">Stored seasons with this result. For multiple picks or points changes, use Finishing chances above.</p></details>`;
   }
   function match(g) {
     const labels = [g.home + ' win', 'Draw', g.away + ' win'];
@@ -205,9 +338,61 @@ export function mountRunIn(host, ctx) {
     q('more').hidden = list.length <= limit;
     q('more').textContent = 'More fixtures · ' + Math.max(0,list.length-limit) + ' left';
   }
+  const editor=host.querySelector('#sc-club'), magnitude=host.querySelector('#sc-points'), kind=host.querySelector('#sc-kind');
+  const signedPoints=n=>n>0?'+'+n:n<0?'−'+Math.abs(n):'0';
+  function edit(team) {
+    editor.value=editClub=team;
+    const n=adjustments.get(team);
+    magnitude.value=n ? Math.abs(n) : '';
+    kind.value=n>0?'1':'-1';
+    for (const chip of q('editor').querySelectorAll('[data-sc-points]')) {
+      chip.setAttribute('aria-pressed',String(n===+chip.dataset.scPoints));
+      chip.setAttribute('aria-label',`${+chip.dataset.scPoints<0?'Deduct':'Award'} ${Math.abs(+chip.dataset.scPoints)} points for ${team}`);
+    }
+  }
+  function toggleEditor(open) {
+    q('editor').hidden=!open;
+    q('adjust').setAttribute('aria-expanded',String(open));
+    q('adjust').textContent=open?'Close editor':'Adjust points';
+    if(open) edit(editClub);
+    else q('warning').textContent=warning;
+  }
+  function drawAdjustments() {
+    q('warning').textContent=warning;
+    q('applied').innerHTML=list().map(({team,points})=>`<li>
+      <button type="button" class="sc-pick" data-edit="${esc(team)}" aria-label="Edit ${esc(team)}, ${signedPoints(points)} points">${name(team)} <b class="${points>0?'sc-good':'sc-bad'}">${signedPoints(points)}</b></button>
+      <button type="button" class="sc-x" data-sc-drop="${esc(team)}" aria-label="Remove points change for ${esc(team)}">×</button></li>`).join('');
+    q('clear').disabled=!picks.size&&!adjustments.size;
+    q('undo').disabled=!undo.length;
+    q('clear-picks').disabled=!picks.size;
+  }
+  function drawFinishes() {
+    q('chances').setAttribute('aria-expanded',String(showFinishes));
+    q('chances').textContent=showFinishes?'Hide chances':'Finishing chances';
+    q('finish').hidden=!showFinishes;
+    if (!showFinishes) return;
+    if (!finishes) {
+      if (unavailable) finishes=adjustmentImpact(block,list());
+      else {
+        sampler ||= finishSampler(block,games);
+        finishes=sampler(picks,adjustments);
+      }
+    }
+    renderFinishes(q('finish'),ctx,finishes,club,sort,
+      next=>{sort=next;persist();}, team=>{
+        selectClub(team);
+        q('finish').querySelector('.sc-focus-h')?.scrollIntoView({block:'start'});
+      });
+  }
+  const countText=()=>[picks.size+' '+(picks.size===1?'pick':'picks'),
+    adjustments.size+' '+(adjustments.size===1?'adjustment':'adjustments')].join(' · ');
   function drawImpact() {
+    if (unavailable) {
+      q('impact').textContent=unavailable;
+      return;
+    }
     const base = calculate(block, games, new Map(), club, rival, target);
-    const next = picks.size ? calculate(block, games, picks, club, rival, target) : base;
+    const next = picks.size || adjustments.size ? calculate(block, games, picks, club, rival, target, adjustments) : base;
     const metric = (title, key, isPct) => {
       const fmt = isPct ? pct : x => x.toFixed(1);
       return `<div><span>${title}</span><strong data-metric="${key}">${fmt(next[key])}</strong><small>${fmt(base[key])} base</small>${delta((next[key]-base[key])*(isPct?100:1),isPct?' pp':' pts')}</div>`;
@@ -216,15 +401,17 @@ export function mountRunIn(host, ctx) {
       ${metric('Exp. points','expected',false)}${metric(target+'+ points','reach',true)}${metric('Ahead of '+esc(teamCode(rival)), 'ahead', true)}
       </div><div class="ri-race" aria-hidden="true"><i style="width:${next.ahead*100}%"></i><i style="width:${next.level*100}%"></i><i style="width:${next.behind*100}%"></i></div>
       <div class="ri-labels"><span>${name(club)} ${pct(next.ahead)}</span><span>Level ${pct(next.level)}</span><span>${pct(next.behind)} ${name(rival)}</span></div>
-      <p class="note">${picks.size} ${picks.size===1?'pick':'picks'} · Unpicked games are treated as independent.</p>`;
+      <p class="note">${countText()} · Unpicked games are independent.</p>`;
     const before = new Map(base.table.map(t => [t.team,t.expected]));
     q('table').innerHTML = next.table.map(t => `<tr class="${t.team===club?'ri-home':t.team===rival?'ri-away':''}">
-      <td class="team">${name(t.team)}</td><td>${before.get(t.team).toFixed(1)}</td><td><b>${t.expected.toFixed(1)}</b></td><td>${delta(t.expected-before.get(t.team))}</td></tr>`).join('');
-    q('jump').hidden = !picks.size;
-    q('jump').textContent = `${teamCode(club)} ${next.expected.toFixed(1)} pts (${signed(next.expected-base.expected)}) · ${picks.size} ${picks.size===1?'pick':'picks'} · See impact ↑`;
-    q('count').textContent = next.table.filter(t => t.picked).length + ' clubs affected';
-    q('undo').disabled = !undo.length;
-    q('clear').disabled = !picks.size;
+      <td class="team">${name(t.team)}</td><td>${before.get(t.team).toFixed(1)}</td>
+      <td>${t.picked?delta(t.expected-t.shift-before.get(t.team)):'—'}</td>
+      <td>${t.shift?`<span class="${t.shift>0?'sc-good':'sc-bad'}">${signedPoints(t.shift)}</span>`:'—'}</td>
+      <td><b>${t.expected.toFixed(1)}</b></td><td>${delta(t.expected-before.get(t.team))}</td></tr>`).join('');
+    q('jump').hidden=!picks.size&&!adjustments.size;
+    q('jump').textContent=`${teamCode(club)} ${next.expected.toFixed(1)} pts (${signed(next.expected-base.expected)}) · See impact ↑`;
+    const count=next.table.filter(t=>t.picked||t.shift).length;
+    q('count').textContent=count+(count===1?' club':' clubs')+' affected';
   }
   function controls() {
     q('rival').innerHTML = options(clubOptions(club),rival);
@@ -234,19 +421,77 @@ export function mountRunIn(host, ctx) {
     q('wins').textContent = count ? teamCode(club)+' win next '+count : 'No games left';
   }
   function update(focus) {
+    drawAdjustments();
     drawGames();
     drawImpact();
+    drawFinishes();
     persist();
     if (focus) (q(focus) || q('filter')).focus({preventScroll:true});
   }
-  function change(next, focus) {
-    if (next.size === picks.size && [...next].every(([k,v]) => picks.get(k) === v)) { update(focus); return; }
-    undo.push(picks);
-    picks = next;
-    notice = '';
+  const equal=(a,b)=>a.size===b.size && [...a].every(([k,v])=>b.get(k)===v);
+  function change(next, focus, changes=adjustments) {
+    if (!equal(next,picks) || !equal(changes,adjustments)) {
+      undo.push({picks,adjustments});
+      picks=next;
+      adjustments=changes;
+      finishes=null;
+    }
+    notice=warning='';
     update(focus);
   }
-  q('jump').onclick = () => { q('impact').focus({preventScroll:true}); host.scrollIntoView({block:'start'}); };
+  function apply(entries) {
+    const next=new Map(adjustments);
+    for (const [team,value] of entries) {
+      if (value) next.set(team,value);
+      else next.delete(team);
+    }
+    if (next.size>6) {
+      q('warning').textContent='Remove one adjustment before adding a seventh club.';
+      return;
+    }
+    editClub=entries[0][0];
+    change(picks,null,next);
+    edit(editClub);
+  }
+  q('adjust').onclick=()=>toggleEditor(q('editor').hidden);
+  editor.onchange=()=>{edit(editor.value);persist();};
+  q('apply').onclick=()=>{
+    if (!magnitude.value || !magnitude.validity.valid) {
+      q('warning').textContent='Enter a whole number from 0 to 100.';
+      magnitude.focus();return;
+    }
+    apply([[editClub,+kind.value*magnitude.valueAsNumber]]);
+  };
+  magnitude.onkeydown=e=>{
+    if (e.key==='Enter') { e.preventDefault();q('apply').click(); }
+    if (e.key==='Escape') { e.preventDefault();e.stopPropagation();edit(editClub); }
+  };
+  q('editor').onclick=e=>{
+    const chip=e.target.closest('[data-sc-points]');
+    if (chip) apply([[editClub,+chip.dataset.scPoints]]);
+  };
+  q('example').onchange=e=>{
+    const key=e.target.value;
+    e.target.value='';
+    if (key!=='' && examples[key]) apply(examples[key]);
+  };
+  q('applied').onclick=e=>{
+    const btn=e.target.closest('button');
+    if (!btn) return;
+    if (btn.dataset.edit) {
+      editClub=btn.dataset.edit;toggleEditor(true);magnitude.focus();persist();
+    } else {
+      const next=new Map(adjustments);
+      next.delete(btn.dataset.scDrop);
+      change(picks,null,next);edit(editClub);
+      (q('applied').querySelector('button')||q('adjust')).focus({preventScroll:true});
+    }
+  };
+  q('chances').onclick=()=>{showFinishes=!showFinishes;drawFinishes();persist();};
+  q('jump').onclick=q('back').onclick=()=>{q('impact').focus({preventScroll:true});host.scrollIntoView({block:'start'});};
+  q('see-picks').hidden=!games.length;
+  q('see-picks').onclick=()=>{q('filter').focus({preventScroll:true});q('fixtures').scrollIntoView({block:'start'});};
+  q('see-table').onclick=()=>{q('league').focus({preventScroll:true});q('league').scrollIntoView({block:'start'});};
   q('games').onclick = event => {
     const button = event.target.closest('button[data-game]');
     if (!button) return;
@@ -258,9 +503,11 @@ export function mountRunIn(host, ctx) {
     const moved = host.querySelector('#'+button.id);
     if (moved) window.scrollBy(0,moved.getBoundingClientRect().top-y);
   };
-  q('club').onchange = e => {
+  q('club').onchange = e => selectClub(e.target.value);
+  function selectClub(team) {
     const old = club;
-    club = e.target.value;
+    q('club').value=club=team;
+    edit(club);
     if (club === rival) rival = old;
     q('target').value = target = defaultTarget();
     filter = 'both'; first = null; limit = 6; notice = '';
@@ -279,8 +526,21 @@ export function mountRunIn(host, ctx) {
     for (const g of gamesFor(club).slice(0,3)) next.set(g.id, g.home === club ? 0 : 2);
     first=null; filter='club'; limit=6; controls(); change(next);
   };
-  q('clear').onclick = () => change(new Map(),'undo');
-  q('undo').onclick = () => { if (undo.length) { picks=undo.pop(); update(undo.length?'undo':'filter'); } };
+  q('clear-picks').onclick=()=>change(new Map(),'filter');
+  q('clear').onclick=()=>{change(new Map(),'undo',new Map());edit(editClub);};
+  q('undo').onclick=()=>{
+    if(!undo.length)return;
+    ({picks,adjustments}=undo.pop());
+    finishes=null;warning=notice='';edit(editClub);update(undo.length?'undo':'adjust');
+  };
+  if (unavailable) {
+    q('columns').hidden=q('see-table').hidden=q('chances').hidden=host.querySelector('.ri-method').hidden=true;
+    q('target').parentElement.hidden=q('rival').parentElement.hidden=true;
+  } else if(!games.length) {
+    q('fixtures').hidden=true;
+    q('columns').classList.add('ri-complete');
+  }
+  edit(editClub);
   controls();
   update();
 }
