@@ -25,15 +25,13 @@ same app works on a laptop browser. Each device imports separately and browses o
 Keep the source file as the backup: browser storage can be cleared. Wide tables and charts scroll
 inside their panels. Touch marks show values on the first tap and act on the second.
 
-In **Comps → league → Overview**, choose Title, Top four, Europe or Safety under **Columns**.
-Tap a club for a dated points breakdown. Pick a rival, **Compare run-ins** and tap a date
-to try a fixture in Scenario Lab.
+In **Comps → league → Overview**, choose a race under **Columns**. Tap a club for a
+points breakdown and **Club form**. Open a fixture, choose **Chances** and select a goal to
+replay the score, shots and timeline. **Compare run-ins** opens the rival gap chart.
 
-In **Comps → league → Scenario Lab**, pick results and use **Adjust points** to deduct or award
-points for up to six clubs. Try three wins and a ten-point deduction together. **Table** separates
-the effects. **Finishing chances** samples the same run-in, treating unpicked games as independent
-and splitting points ties at random. **Clear picks** keeps the points changes. **Undo** reverses
-either kind of edit. Save the view to reopen the whole scenario offline.
+In **Scenario Lab**, pick results and **Adjust points** for up to six clubs. **Save A & edit B**
+copies the case. Change a pick or deduction and compare both outcomes. Save the view
+to keep both offline. Comparisons require matching league, snapshot and revision.
 
 **Saved views & preferences → Implied odds** controls decimal estimates alongside probabilities.
 Use fair odds, turn them off or edit the default margins of 5% for results, 5% for two-way

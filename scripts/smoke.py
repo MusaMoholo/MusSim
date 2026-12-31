@@ -2061,6 +2061,13 @@ def main() -> int:
         check(odds.returncode == 0 and "0 failed" in odds.stdout,
               "Implied odds reconcile with fair probabilities, margins, rounding and preferences",
               (odds.stderr or odds.stdout).strip())
+        for module, title in (
+            ("scenario_cases", "Saved scenario cases share samples and respect source pins"),
+            ("club_form_windows", "League form uses disjoint windows with strict fixture coverage"),
+            ("match_review", "Game states reconcile shots, score and known xG at each replay cutoff"),
+        ):
+            audit = subprocess.run(["node", f"analysis/{module}_audit.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=60)
+            check(audit.returncode == 0, title, (audit.stderr or audit.stdout).strip())
         gap = subprocess.run(["node", "analysis/race_gap_audit.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=30)
         check(gap.returncode == 0, "Run-in gap means and central ranges reconcile by UK date", (gap.stderr or gap.stdout).strip())
         proof = subprocess.run(["node", "analysis/scenario_adjustments_audit.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=120)
@@ -2068,7 +2075,7 @@ def main() -> int:
               "Scenario Lab checks 256 combined cases against all results, reconciles ranks and verifies adjustment identities and deliberate faults",
               (proof.stderr or proof.stdout).strip())
     else:
-        print("  skip    Scenario Lab adjustment identities (node not on PATH)")
+        print("  skip    Dashboard module audits (node not on PATH)")
 
     print("stored time machine")
     from analysis.time_machine_audit import cases as time_cases, real_reference as time_reference

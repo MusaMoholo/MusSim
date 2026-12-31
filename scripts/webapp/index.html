@@ -710,8 +710,10 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
     .race-table th{min-width:44px}
     .race-team{gap:4px;font-size:12px}
     .race-name{display:none}.race-code{display:inline}
-    .race-detail .row{display:grid;grid-template-columns:auto minmax(0,1fr)}
-    #race-compare{grid-column:1/-1}
+    .race-detail .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+    .race-detail .row label{grid-column:1/-1}
+    #race-rival{grid-column:1/-1}
+    .race-detail button{padding-inline:6px}
     #gap-fixtures button{justify-content:center}
     #lcgap text{font-size:20px}
   }
@@ -753,6 +755,68 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
     [data-club-competition] .club-kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:4px 0 8px}
     [data-club-competition] .club-kpis>div{min-width:0;padding:5px;text-align:center}
     [data-club-competition] .club-kpis strong{font-size:16px;margin-top:0}
+  }
+  #studio-form{border-block:1px solid var(--line);margin:10px 0;padding:4px 0;font-variant-numeric:tabular-nums}
+  #studio-form summary{cursor:pointer;min-height:44px;align-content:center;font-size:13px;font-weight:600}
+  #studio-form>summary{color:var(--accent)}
+  #studio-form .scroll{max-width:630px;margin:8px 0}
+  #studio-form table{width:100%;min-width:0}
+  #studio-form :is(th,td){padding:7px 5px;font-size:12px}
+  #studio-form th:first-child{text-align:left;letter-spacing:0}
+  #studio-form :is(tbody,tfoot) th{position:static;text-transform:none;font-weight:500}
+  #studio-form tbody td:nth-child(2){font-weight:650;background:var(--panel2)}
+  #studio-form tfoot td{color:var(--dim)}
+  #studio-form .form-ledger{border-top:1px solid var(--line)}
+  #studio-form .form-ledger summary{color:var(--dim)}
+  #studio-form [data-form-match]{display:grid;gap:5px;width:100%;margin-bottom:8px;padding:10px;text-align:left;font-size:12px;white-space:normal}
+  #studio-form [data-form-match] small{font-size:11px}
+.match-goals{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 0}
+.match-goals button{padding:7px 11px;min-height:44px}
+.match-goals button[aria-pressed=true]{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
+#lcmatch [data-line-event]{cursor:pointer}
+#lcmatch [data-line-event][aria-pressed=true] circle:first-child{stroke-width:5}
+.match-pitch [data-cutoff-shot] circle:first-child{stroke:var(--ink);stroke-width:.8}
+.centre-event-list [aria-current=step]{box-shadow:inset 0 0 0 1px var(--accent)}
+.review-states{max-width:700px;margin:16px 0}
+.review-states table{width:100%;font-variant-numeric:tabular-nums}
+.review-states th,.review-states td{position:static;padding:6px}
+.review-states th:first-child,.review-states td:first-child{text-align:left}
+.review-states th[colspan]{text-align:center}
+.review-states .state-total td{font-weight:700;background:var(--panel2)}
+.review-states [data-review-side=home]{border-bottom:2px solid var(--home-colour)}
+.review-states [data-review-side=away]{border-bottom:2px solid var(--away-colour)}
+.review-states .state-code{display:none}
+.review-clock{font-size:13px;line-height:1.5}
+@media(max-width:720px){
+ .review-states .state-name{display:none}
+ .review-states .state-code{display:inline;text-decoration:none}
+ .review-states th,.review-states td{padding:5px 3px}
+ [data-match-replay] input.replay-slider{height:44px;margin:0 0 6px}
+}
+  #ri-cases .ri-links{margin:8px 0;align-items:center}
+  #ri-case-saved{max-width:100%;min-height:44px}
+  #ri-case-alert:empty{display:none}
+  #ri-case-live b{color:var(--accent);margin-right:auto}
+  #ri-case-impact,#ri-case-details{max-width:760px;margin:10px auto}
+  #ri-case-impact .ri-heading{justify-content:flex-start;flex-wrap:wrap;margin-bottom:8px}
+  #ri-case-impact table,#ri-case-ranks table{width:100%}
+  #ri-case-impact th:first-child{text-align:left}
+  #ri-case-impact th[scope=row]{text-transform:none;letter-spacing:normal;font-size:12px}
+  #ri-case-impact tr>:nth-child(3){font-weight:700;background:var(--panel2)}
+  #ri-case-details summary{cursor:pointer;min-height:44px;align-content:center;border-top:1px solid var(--line);font-size:13px}
+  .ri-case-list>div{display:flex;gap:8px 18px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px;border-top:1px solid var(--line);font-size:13px}
+  .ri-case-list .ri-different{background:var(--panel2);border-left:3px solid var(--accent)}
+  .ri-case-list .fixture-summary{flex:1 1 310px;min-width:0}
+  #ri-case-ranks .ri-home td{color:var(--home)}
+  #ri-case-ranks .ri-away td{color:var(--away)}
+  @media(max-width:720px){
+    #ri-case-ranks .sc-name{display:none}
+    #ri-case-ranks .sc-code{display:inline;text-decoration:none}
+    #ri-case-ranks .sc-club{gap:4px}
+    #ri-case-ranks .team{width:auto}
+    :is(#ri-case-impact,#ri-case-ranks) :is(th,td){padding:7px 4px;font-size:12px}
+    #ri-case-impact th:first-child{width:auto}
+    #ri-case-saved{width:100%;min-width:0}
   }
 </style>
 </head>
@@ -842,7 +906,7 @@ function openMatchCentre(key,competition){
  WORKSPACE_SECTION='home';TAB=BIG;TEAM_PAGE=false;FOCUS=null;PLAYER_FOCUS=null;
  if(KEYBOARD_MODE)REQUESTED_FOCUS='id:centre-section';render(true);
 }
-function leaveMatchCentre(){MATCH_PAGE=false;MATCH_FOCUS=null;MATCH_COMP=null;PLAYER_FOCUS=null;FOCUS=null;MATCHES_VIEW='agenda';if(KEYBOARD_MODE)REQUESTED_FOCUS='id:home-date';render(true);}
+function leaveMatchCentre(){if(returnToParent())return;MATCH_PAGE=false;MATCH_FOCUS=null;MATCH_COMP=null;PLAYER_FOCUS=null;FOCUS=null;MATCHES_VIEW='agenda';if(KEYBOARD_MODE)REQUESTED_FOCUS='id:home-date';render(true);}
 function workspaceAgendaHtml(data){
  const rows=MC.agendaRows(RESULT,data,playersPayload(),BADGES,workspacePreferences().following,{period:AGENDA_PERIOD,competition:AGENDA_COMP,scope:AGENDA_SCOPE,date:AGENDA_DATE});
  const competitions=[...new Set(data.fixtures.map(f=>f.competition))].sort((a,b)=>COMP_ORDER.indexOf(a)-COMP_ORDER.indexOf(b)||a.localeCompare(b));
@@ -1012,7 +1076,8 @@ function centreChancesHtml(data){
  if(!data.facts?.coverage.shotmap)return '<div class="panel"><h2>Chances</h2><p class="note">No retained shot map. Missing shot xG is not treated as zero.</p></div>';
  const curve=MC.curveData(data,{code:riCode}),f=data.fixture,comp='match-centre:'+f.id,block={competition:comp,teams:[f.home,f.away].map(team=>({team}))};
  if(!HL[comp])HL[comp]=[f.home,f.away];HLCOL[comp]={[f.home]:0,[f.away]:1};
- return `<div class="panel"><h2>Chances</h2>${MC.pitchHtml(data,Infinity,PALETTE)}<p class="note"><b>Known shot xG</b> · penalties included · own goals and shootouts excluded · ${(data.facts.summary.home.unknown_xg+data.facts.summary.away.unknown_xg)||0} shots missing xG · <b>Score markers</b> · goals on the scoring team’s line · score is home–away · hover or focus for scorer,minute and team codes · source minutes, evenly spaced events</p>${lineChart({block,id:'lcmatch',vals:curve.vals,labels:curve.labels,readout:curve.frames.map(f=>f.label+'′'),what:'a match minute',ylab:'Known shot xG',annotations:curve.goals,fmt:v=>v.toFixed(2)})}</div>`;
+ const chart=lineChart({block,id:'lcmatch',vals:curve.vals,labels:curve.labels,readout:curve.frames.map(f=>f.label+'′'),what:'a match minute',ylab:'Known shot xG',annotations:curve.goals,fmt:v=>v.toFixed(2),mark:MATCH_REPLAY<curve.frames.length-1?MATCH_REPLAY:null});
+ return MC.reviewHtml(data,MATCH_REPLAY,PALETTE,curve,chart);
 }
 async function drawMatchCentre(){
  const result=RESULT,key=centreCacheKey();
@@ -1024,16 +1089,21 @@ async function drawMatchCentre(){
  if(data.mode==='preview'&&!['preview','impact'].includes(MATCH_TAB))MATCH_TAB='preview';
  const frames=MC.replayFrames(data.facts);if(ATLAS_SHOT_TARGET?.key===MC.fixtureKey(data.fixture)&&ATLAS_SHOT_TARGET.competition===data.fixture.competition){MATCH_TAB='timeline';MATCH_REPLAY=Math.max(0,frames.findIndex(f=>f.order===ATLAS_SHOT_TARGET.order));ATLAS_SHOT_TARGET=null;}if(MATCH_REPLAY<0)MATCH_REPLAY=frames.length-1;MATCH_REPLAY=Math.min(MATCH_REPLAY,frames.length-1);
  const body=MATCH_TAB==='preview'?centrePreviewHtml(data):MATCH_TAB==='timeline'?MC.timelineHtml(data,MATCH_REPLAY,PALETTE,{ratingColor,positionOf:centrePositionOf}):MATCH_TAB==='chances'?centreChancesHtml(data):MATCH_TAB==='stats'?centreStatsHtml(data):centreImpactHtml(data);
- $('view').innerHTML=MC.headerHtml(data,MATCH_TAB,{label,badge:centreBadge})+(data.unavailable?`<div class="panel"><p class="note zbad">${esc(data.unavailable)}</p></div>`:'')+body+`<details class="panel"><summary>Evidence coverage</summary><p class="note">${esc(data.facts?.revised_source_notice||'Only forecasts stored before kickoff are eligible for Preview. Match facts appear only after the selected cutoff records a result.')}</p>${data.facts?`<p class="note">${data.facts.events.length} events · ${data.facts.shots.length} shots · ${data.facts.coverage.excluded_shootout_shots} shootout shots excluded · ${data.facts.coverage.unusable_shots} unusable shots · ${data.facts.coverage.duplicate_shots} duplicate shots removed</p>`:''}${data.evidence?`<p class="note evidence-id">Provider match ${esc(data.evidence.provider_id)} · evidence ${esc(data.evidence.sha256)}</p>`:''}</details>`;
+ $('view').innerHTML=MC.headerHtml(data,MATCH_TAB,{label,badge:centreBadge,selected:frames[MATCH_REPLAY].order})+(data.unavailable?`<div class="panel"><p class="note zbad">${esc(data.unavailable)}</p></div>`:'')+body+`<details class="panel"><summary>Evidence coverage</summary><p class="note">${esc(data.facts?.revised_source_notice||'Only forecasts stored before kickoff are eligible for Preview. Match facts appear only after the selected cutoff records a result.')}</p>${data.facts?`<p class="note">${data.facts.events.length} events · ${data.facts.shots.length} shots · ${data.facts.coverage.excluded_shootout_shots} shootout shots excluded · ${data.facts.coverage.unusable_shots} unusable shots · ${data.facts.coverage.duplicate_shots} duplicate shots removed</p>`:''}${data.evidence?`<p class="note evidence-id">Provider match ${esc(data.evidence.provider_id)} · evidence ${esc(data.evidence.sha256)}</p>`:''}</details>`;
  if(MATCH_TAB==='timeline'&&!POSITIONS&&data.facts?.coverage.players)ensurePositions().then(()=>{if(POSITIONS&&MATCH_PAGE&&MATCH_TAB==='timeline'&&MATCH_CENTRE_CACHE.get(key)===data){const y=scrollY;drawMatchCentre();scrollTo(0,y);}});
  if(data.mode==='preview'&&kindOf(data.fixture.competition)==='league'){const panel=document.createElement('div');panel.className='panel';panel.innerHTML='<h3>Try a combination of results</h3><p class="note">Combine this result with other picks and points deductions.</p><button id="centre-scenario" class="ghost">Open Scenario Lab</button>';$('view').append(panel);$('centre-scenario').onclick=()=>{SCENARIO_DEFINITION={};SCENARIO_JOB='';SCENARIO_ADJUST=null;SCENARIO_FIXTURE=data.fixture;TAB=data.fixture.competition;VIEWSEL.league='scenarios';WORKSPACE_SECTION='races';MATCH_PAGE=false;MATCH_FOCUS=null;TEAM_PAGE=false;render(true);};}
+ if(parentVisit()){
+   $('centre-back').textContent='Back to '+parentVisit().label;
+   if(parentVisit().steps===1 && MATCH_TAB==='preview')$('view').scrollIntoView({block:'start'});
+ }
  $('centre-back').onclick=leaveMatchCentre;$('centre-section').onchange=()=>{MATCH_TAB=$('centre-section').value;writeHash(true);drawMatchCentre();$('centre-section')?.focus({preventScroll:true});};
- const go=(index,focus)=>{MATCH_REPLAY=Math.max(0,Math.min(index,frames.length-1));MATCH_TAB='timeline';writeHash(false);drawMatchCentre();if(focus)$('centre-replay')?.focus({preventScroll:true});};
+ const go=(index,focus)=>{MATCH_REPLAY=Math.max(0,Math.min(index,frames.length-1));if(MATCH_TAB!=='chances')MATCH_TAB='timeline';writeHash(false);drawMatchCentre();if(focus)$('centre-replay')?.focus({preventScroll:true});};
  if($('centre-replay'))$('centre-replay').oninput=ev=>go(+ev.target.value,true);
  $('view').querySelectorAll('[data-replay-step]').forEach(b=>b.onclick=()=>go(MATCH_REPLAY+Number(b.dataset.replayStep),true));
  $('view').querySelectorAll('[data-replay-end]').forEach(b=>b.onclick=()=>go(frames.length-1,true));
  $('view').querySelectorAll('[data-replay-order]').forEach(b=>{b.onclick=()=>go(Math.max(0,frames.findIndex(f=>f.order===+b.dataset.replayOrder)),true);if(b.tagName.toLowerCase()==='g')b.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();b.onclick();}};});
  if(MATCH_TAB==='chances'){
+  MC.wireReview($('view'),MATCH_REPLAY,go);
   attachLineCrosshair('lcmatch');const comp='match-centre:'+data.fixture.id;
   $('view').querySelectorAll('[data-hl]').forEach(b=>b.onclick=()=>{toggleHl(comp,b.dataset.hl);drawMatchCentre();});
  }
@@ -1224,7 +1294,10 @@ function wireClubControls(team=null){
  root.querySelectorAll('[data-club-open]').forEach(b=>b.onclick=()=>openClubCentre(b.dataset.clubOpen));
  wireMatchCentreLinks(root);wireWorkspace(root);
  if(team)root.querySelectorAll('[data-team]').forEach(el=>el.onclick=ev=>{ev.stopPropagation();openClubCentre(el.dataset.team);});
- if($('team-page-close'))$('team-page-close').onclick=closeTeam;
+ if($('team-page-close')){
+   $('team-page-close').onclick=closeTeam;
+   if(parentVisit())$('team-page-close').textContent='Back to '+parentVisit().label;
+ }
  if($('club-compare-this'))$('club-compare-this').onclick=()=>openClubComparison(team);
  root.querySelectorAll('[data-open-performance]').forEach(b=>b.onclick=()=>openPerformanceStudio(team?[team]:CLUB_COMPARE,team?CLUB_SCOPE:CLUB_COMPARE_SCOPE));
  if($('club-open-comparison'))$('club-open-comparison').onclick=()=>openClubComparison();
@@ -1711,15 +1784,41 @@ const RACES = new Map([['title','Title'], ['four','Top four'], ['europe','Europe
 let RACE = {}, GAP_DAY = '', GAP_PICK = null;
 // A route can be restored after the old page has already shrunk while
 // reading its snapshot. Remember the launching control for this entry only.
-function rememberRaceControl(selector) {
-  history.replaceState({...history.state,raceReturn:{selector,y:window.scrollY}},'',location.href);
+function rememberViewControl(selector) {
+  history.replaceState({...history.state,controlReturn:{selector,y:window.scrollY}},'',location.href);
 }
-function restoreRaceControl(root) {
-  const saved=history.state?.raceReturn;
-  if(!saved || !root.querySelector(saved.selector))return;
+function restoreViewControl(root) {
+  const saved=globalThis.history?.state?.controlReturn;
+  if(!saved)return false;
   const trigger=root.querySelector(saved.selector);
+  if(!trigger)return false;
+  const {controlReturn,...rest}=history.state;
+  history.replaceState(rest,'',location.href);
   trigger.focus({preventScroll:true});
   window.scrollTo(0,saved.y);
+  return true;
+}
+// Only visits opened from a contributing row have a parent. Browser Back
+// keeps individual tab changes. The page's Back link returns to that row.
+let openingFrom='';
+function openFromView(selector,label,open) {
+  rememberViewControl(selector);
+  openingFrom=label;
+  try {open();} finally {openingFrom='';}
+}
+function linkedPage() {
+  if(!MATCH_PAGE&&!TEAM_PAGE)return '';
+  return JSON.stringify([RESULT?.source?.projection_sha256,MATCH_PAGE?[MATCH_COMP,MATCH_FOCUS]:[FOCUS,CLUB_SECTION]]);
+}
+function parentVisit(){
+  const parent=globalThis.history?.state?.parentVisit;
+  return parent && parent.page===linkedPage()?parent:null;
+}
+function returnToParent(){
+  const parent=parentVisit();
+  if(!parent)return false;
+  history.go(-parent.steps);
+  return true;
 }
 const raceMode = () => RACE.competition === TAB && RACES.has(RACE.mode) ? RACE.mode : '';
 const OVERVIEW_SORT = {};
@@ -2077,7 +2176,11 @@ function writeHash(push) {
   if(TAB===PERFORMANCE||WORKSPACE&&WORKSPACE_SECTION==='clubs'&&(TEAM_PAGE&&CLUB_SECTION==='performance'||CLUB_VIEW==='compare')||['trajectory','expectation','quality'].includes(VIZSEL)&&viewOf(TAB)==='viz'){const route=new URLSearchParams(next.slice(1));if(Object.keys(STUDIO_STATE).length)route.set('studio',JSON.stringify(STUDIO_STATE));next='#'+route.toString();}
   if(viewOf(TAB)==='viz'&&['fm','sq','gx','xp'].includes(VIZSEL)&&Object.keys(COMP_EVIDENCE_STATE).length){const route=new URLSearchParams(next.slice(1));route.set('evidence',JSON.stringify(COMP_EVIDENCE_STATE));next='#'+route.toString();}
   if(viewOf(TAB)==='scenarios'){const route=new URLSearchParams(next.slice(1));if(RUN_IN?.competition===TAB&&RUN_IN.date===RESULT.source?.date&&RUN_IN.revision===RESULT.source?.projection_sha256)route.set('runin',JSON.stringify(RUN_IN));if(SCENARIO_DEFINITION.competition===TAB)route.set('scenario',JSON.stringify(SCENARIO_DEFINITION));if(SCENARIO_JOB)route.set('scjob',SCENARIO_JOB);if(SCENARIO_ADJUST?.competition===TAB)route.set('scadj',JSON.stringify(SCENARIO_ADJUST));next='#'+route.toString();}
-  if(next!==location.hash)history[push?'pushState':'replaceState'](null,'',next);
+  if(next!==location.hash) {
+    const from=openingFrom&&push?{label:openingFrom,page:linkedPage(),steps:0}:parentVisit();
+    const state=from?{parentVisit:{...from,steps:from.steps+Number(Boolean(push))}}:null;
+    history[push?'pushState':'replaceState'](state,'',next);
+  }
 }
 let META = null, RESULT = null, HISTORY = null, TAB = null, POLL = null, SEASONS = null;
 let MATCHES = null, MATCHES_FOR = null, NEXT = {};
@@ -2621,6 +2724,7 @@ function closeMatch() {
   if(WORKSPACE){renderMatchCard();writeHash(false);workspaceLayout();afterRender();}else render();
 }
 function closeTeam() {
+  if(TEAM_PAGE&&!MATCH_PAGE&&returnToParent())return;
   const wasPage=TEAM_PAGE;
   FOCUS = null; TEAM_PAGE = false;
   if (KEYBOARD_MODE) REQUESTED_FOCUS = TEAM_OPENER || dashboardFocusKey();
@@ -2691,10 +2795,21 @@ async function hydratePerformance(root){
  await module.mount(root,{source:result.source,state:{...STUDIO_STATE,...(competition?{competition,clubs}:{}),...(chart?{chart}:{}),...(hosted?{clubs,competition,venue:CLUB_VENUE}:{}),...(hosted&&CLUB_PERIOD==='window'&&!STUDIO_STATE.from&&dwin()?.date?{from:new Date(Date.parse(dwin().date+'T00:00:00Z')+86400000).toISOString().slice(0,10)}:{})},chart,hosted,embedded:Boolean(chart),esc,label,badge:centreBadge,chartPicker:chartPickerHtml,
  onState:state=>{if(root.isConnected&&RESULT===result){STUDIO_STATE=state;writeHash(false);}},
  fixtureHtml:f=>ROUTES.fixtureHtml(f,label(f.competition),{badge:centreBadge}),
- openMatch:f=>openMatchCentre(MC.fixtureKey(f),f.competition),
+ openMatch:(f,button)=>{
+   const selector=`[data-form-match="${CSS.escape(String(f.id))}"]`;
+   const open=()=>openMatchCentre(MC.fixtureKey(f),f.competition);
+   if(button?.matches?.(selector))openFromView(selector,'form',open);
+   else open();
+ },
  openAtlas:(team,scope)=>{FOCUS=team;TEAM_PAGE=true;WORKSPACE_SECTION='clubs';CLUB_SECTION='atlas';CLUB_SCOPE=scope;ATLAS_TEAM=team;ATLAS_COMP=scope;ATLAS_PERIOD='season';ATLAS_BIN='';MATCH_PAGE=false;MATCH_FOCUS=null;render(true);},
  line:({names,vals,dates,ylabel,fmt,mark,references})=>{const comp='Performance Studio '+names.slice().sort().join('|'),block={competition:comp,teams:names.map(team=>({team}))};if(!HL[comp])HL[comp]=names.slice();const every=Math.max(1,Math.ceil(dates.length/8));return lineChart({block,id:'lcperformance',vals,labels:dates.map((d,i)=>i===0||i===dates.length-1||i%every===0?d.slice(5):''),readout:dates,ylab:ylabel,fmt,mark,references,markLabel:'Inspect',what:'a UK match date'});},
  lineInfo:()=>LC.lcperformance,wireLine:(scope,redraw)=>{attachLineCrosshair('lcperformance');scope.querySelectorAll('details[data-chart-highlights]').forEach(el=>el.ontoggle=()=>{if(el.isConnected)VIZ_HIGHLIGHTS_OPEN=el.open;});scope.querySelectorAll('[data-hl]').forEach(b=>b.onclick=()=>{const comp='Performance Studio '+STUDIO_STATE.clubs.slice().sort().join('|');toggleHl(comp,b.dataset.hl);redraw();});},tips:attachTips});
+ if(root.isConnected&&result===RESULT){
+   const summary=root.querySelector('#studio-form[open] > summary');
+   if(!restoreViewControl(root)&&summary&&parentVisit()?.label==='race'){
+     summary.focus({preventScroll:true});summary.scrollIntoView({block:'start'});
+   }
+ }
  }catch(e){if(root.isConnected)root.innerHTML=`<div class="panel"><h2>Team Performance Studio</h2><p role="alert">Performance Studio could not load. Restart scripts/serve.py if it predates this update, then refresh. ${esc(e.message)}</p></div>`;}
 }
 function competitionEvidenceRootHtml(competition,mode){
@@ -2760,7 +2875,7 @@ async function drawScenarioLab(block){
    if(!active())return;
    GW=gw;SCENARIO_FIXTURE=null;
    module.mountRunIn(host,{block,gw:gw?.leagues?.[competition],source,fixture,esc,badge:centreBadge,label,stakeName,cutoff:result.as_of,
-     adjust:adjustments,code:ROUTES.teamCode,state:RUN_IN,onChange:state=>{if(active()){RUN_IN=state;SCENARIO_ADJUST=null;writeHash(false);}}});
+     adjust:adjustments,code:ROUTES.teamCode,state:RUN_IN,savedViews:workspacePreferences().savedViews,onChange:state=>{if(active()){RUN_IN=state;SCENARIO_ADJUST=null;writeHash(false);}}});
    restoreWorkspaceScroll();
    if(fixture)host.scrollIntoView({block:'start'});
    if(jump!=null){
@@ -3093,10 +3208,15 @@ async function drawRace(block) {
     btn.closest('tr').insertAdjacentHTML('afterend',`<tr data-race-detail id="race-detail"><td colspan="5">
       <div class="race-detail"><b>${esc(t.team)}</b><div id="race-points">${raceBreakdown(t,before.get(t.team),day)}</div>
       <div class="row"><label for="race-rival">Rival</label><select id="race-rival">${rows.filter(x=>x!==t).map(x=>`<option${x===rival?' selected':''}>${esc(x.team)}</option>`).join('')}</select>
-      <button id="race-compare">Compare run-ins</button></div></div></td></tr>`);
+      <button id="race-compare">Compare run-ins</button>
+      <button id="race-form" class="ghost">Club form</button></div></div></td></tr>`);
     $('race-rival').onchange=()=>{state.rival=$('race-rival').value;writeHash(false);};
+    $('race-form').onclick=()=>openFromView('#race-form','race',()=>{
+      CLUB_PERIOD='season';STUDIO_STATE={};
+      openPerformanceStudio([t.team],block.competition,{chart:'trajectory',venue:'all',formOpen:true});
+    });
     $('race-compare').onclick=()=>{
-      rememberRaceControl('#race-compare');
+      rememberViewControl('#race-compare');
       VIZOPT.rivalTeam=t.team;VIZOPT.rivalOpponent=$('race-rival').value;GAP_DAY='';
       VIZSEL='gap';VIEWSEL.league='viz';render(true);
       $('chart-select')?.focus({preventScroll:true});$('cview').scrollIntoView({block:'start'});
@@ -3117,7 +3237,7 @@ async function drawRace(block) {
     th.dataset.dir=dir==='asc'?'desc':'asc';sortTable(th);
   }
   sortRace();
-  restoreRaceControl($('cview'));
+  restoreViewControl($('cview'));
   try {
     const hist=HISTORY||await jget('/api/history?season='+result.params.season);
     if(!active())return;
@@ -4729,7 +4849,7 @@ async function drawGap(block, host) {
         const first=Number(b.dataset.gapGame), competition=block.competition;
         const keep=RUN_IN?.competition===competition && RUN_IN.date===date && RUN_IN.revision===revision ? RUN_IN : {};
         RUN_IN={...keep,competition,date,revision,club,rival,target:keep.club===club?keep.target:undefined,first,filter:'both'};
-        rememberRaceControl(`[data-gap-game="${first}"]`);
+        rememberViewControl(`[data-gap-game="${first}"]`);
         GAP_PICK=first;SCENARIO_FIXTURE=null;VIEWSEL.league='scenarios';render(true);
       };
       writeHash(false);
@@ -4742,7 +4862,7 @@ async function drawGap(block, host) {
     };
     const index=path.findIndex(pt=>(pt.day||'now')===GAP_DAY);
     select(index<0?1:index);
-    wireAccessibility(host);restoreWorkspaceScroll();restoreRaceControl(host);
+    wireAccessibility(host);restoreWorkspaceScroll();restoreViewControl(host);
   } catch(e) {
     if(active())host.innerHTML=`<p role="alert" class="note err">Run-in unavailable. ${esc(e.message)}</p>`;
   }
