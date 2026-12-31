@@ -29,6 +29,43 @@ def key(f):
     return '|'.join([f['competition'], f['home'], f['away'], str(f['kickoff'])[:10]])
 
 
+FORM_FIELDS = ['competition', 'home', 'away', 'kickoff', 'home_goals', 'away_goals', 'home_xg', 'away_xg', 'outcome']
+H2H_LIMIT, VENUE_LIMIT = 8, 5
+
+
+def whole(value):
+    n = number(value)
+    return int(n) if n is not None and n >= 0 and n.is_integer() else None
+
+
+def meeting_context(rows, fixture, known):
+    """Head to head and venue form from the master table (every retained season and competition), mirrored rule for
+    rule by `meetingContext` in scripts/webapp/head-to-head.mjs (the PWA path; parity-checked). A result counts only
+    when it is played, not tbd, and both strictly before the fixture's day and within what the pre-match snapshot knew
+    (`known`, the same cut as the existing `form`). A club is its master name, so Coupe de France's "Arsenal (Coupe de
+    France)" is never Arsenal FC. Score as played: a shootout is not counted, so a level score is a draw.
+    Returns (h2h, venue) with venue = {'home': newest-first rows at the home side's ground, 'away': at the away side's}."""
+    match_day, home, away = fixture['kickoff'][:10], fixture['home'], fixture['away']
+    prior = [r for r in rows if flag(r.get('played')) and not flag(r.get('tbd')) and r['kickoff'][:10] <= known and r['kickoff'][:10] < match_day]
+    newest = lambda found: sorted(found, key=lambda r: (r['kickoff'], r['competition'], r['home'], r['away']), reverse=True)
+    meetings, tally, seasons = [], {'home': 0, 'draw': 0, 'away': 0}, []
+    for r in newest([r for r in prior if {r['home'], r['away']} == {home, away} and home != away]):
+        goals = [whole(r.get('home_goals')), whole(r.get('away_goals'))]
+        if None in goals:continue
+        ours, theirs = goals if r['home'] == home else goals[::-1]
+        tally['home' if ours > theirs else 'away' if ours < theirs else 'draw'] += 1
+        season = whole(r.get('season'))
+        if season is not None:seasons.append(season)
+        meetings.append({'competition': r.get('competition'), 'season': season, 'kickoff': r.get('kickoff'), 'home': r['home'], 'away': r['away'],
+                         'home_goals': goals[0], 'away_goals': goals[1], 'home_xg': number(r.get('home_xg')), 'away_xg': number(r.get('away_xg')),
+                         'outcome': r.get('outcome')})
+    h2h = {'meetings': len(meetings), 'home_wins': tally['home'], 'draws': tally['draw'], 'away_wins': tally['away'],
+           'first_season': min(seasons) if seasons else None, 'last': meetings[:H2H_LIMIT]}
+    venue = {side: [{field: r.get(field) for field in FORM_FIELDS} for r in newest([r for r in prior if r[side] == team])[:VENUE_LIMIT]]
+             for side, team in [('home', home), ('away', away)]}
+    return h2h, venue
+
+
 PROFILE_REAL = ('pl', 'pts', 'xpts', 'npxg', 'npxga', 'gf', 'ga', 'xg', 'xga', 'n_xg', 'n_stats', 'shots', 'shots_a',
                 'sot', 'sot_a', 'bigch', 'bigch_a', 'corners', 'poss')
 PROFILE_RATING = ('elo', 'att', 'def')
@@ -319,14 +356,16 @@ class MatchCentre:
                 for comp, block in gw.get(category, {}).items():
                     schedule += [{**f, 'competition': comp} for f in block.get('fixtures', []) if not f.get('result')]
             schedule += (self.snaps.matches(before['snapshot']) or {}).get('fixtures', [])
+            h2h, venue = meeting_context(self.master(), fixture, known)
             for team in [fixture['home'],fixture['away']]:
                 past = [r for r in self.master() if str(r.get('season')) == str(season) and flag(r.get('played')) and not flag(r.get('tbd')) and team in [r.get('home'),r.get('away')] and r['kickoff'][:10] <= known and r['kickoff'][:10] < match_day]
                 past.sort(key=lambda r:(r['kickoff'],r['competition'],r['home'],r['away']),reverse=True)
                 rating = next((r for r in ratings.get('teams',[]) if r['team']==team),None)
                 strength = None if rating is None else {'elo':rating.get('elo'), 'att':rating.get('att')*factor[0] if factor and rating.get('att') is not None else None, 'def':rating.get('def')*factor[1] if factor and rating.get('def') is not None else None}
                 following = {key(f):f for f in schedule if team in [f.get('home'),f.get('away')] and f['kickoff'] > fixture['kickoff'] and not f.get('result') and (number(f.get('p_occurs')) is None or number(f.get('p_occurs'))==1)}
-                context[team] = {'rating':strength,'form':[{field:r.get(field) for field in ['competition','home','away','kickoff','home_goals','away_goals','home_xg','away_xg','outcome']} for r in past[:5]],'next':[{field:f.get(field) for field in ['competition','home','away','kickoff']} for f in sorted(following.values(),key=lambda f:(f['kickoff'],f['competition'],f['home'],f['away']))[:3]]}
+                context[team] = {'rating':strength,'form':[{field:r.get(field) for field in FORM_FIELDS} for r in past[:5]],'venue_form':venue['home' if team == fixture['home'] else 'away'],'next':[{field:f.get(field) for field in ['competition','home','away','kickoff']} for f in sorted(following.values(),key=lambda f:(f['kickoff'],f['competition'],f['home'],f['away']))[:3]]}
             before['context'] = context
+            before['h2h'] = h2h
             before['profile'] = profile_cohorts(p, [fixture['home'], fixture['away']])
         bridge = []
         if before and after:

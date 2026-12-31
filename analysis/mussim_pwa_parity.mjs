@@ -27,6 +27,12 @@ try {
   const agenda = await (await fetch(`${server}/api/agenda?date=${source.date}`)).json();
   const played = agenda.fixtures.filter(f => f.result && f.match_id), upcoming = agenda.fixtures.filter(f => !f.result && f.ladder);
   const pick = [upcoming[0], ...played.slice(-2), played.find(f => f.competition === 'English Premier League'), played.find(f => f.competition === 'UEFA Champions League'), played.find(f => /Cup|Pokal|Coupe|Coppa|Copa/.test(f.competition))].filter(Boolean);
+  // Head to head and venue form (pre_match.h2h, context[team].venue_form): upcoming UEFA and cup ties, the Coupe de France
+  // namesake that must stay apart from Arsenal FC, and a played cup tie between clubs with no earlier meeting.
+  const isCup = f => /Cup|Pokal|Coupe|Coppa|Copa/.test(f.competition), query = f => new URLSearchParams({date: source.date, pr: source.pr, competition: f.competition, home: f.home, away: f.away, day: f.kickoff.slice(0, 10)});
+  let noHistory = null;
+  for (const f of played.filter(isCup).slice(0, 80)) { if ((await (await fetch(`${server}/api/match-centre?${query(f)}`)).json()).pre_match?.h2h?.meetings === 0) { noHistory = f; break; } }
+  pick.push(...[upcoming.find(f => /^UEFA/.test(f.competition)), upcoming.find(isCup), played.find(f => /^UEFA/.test(f.competition) && f !== played.find(g => g.competition === 'UEFA Champions League')), agenda.fixtures.find(f => f.result && [f.home, f.away].includes('Arsenal (Coupe de France)')), noHistory].filter(Boolean));
   const unique = [...new Map(pick.map(f => [f.competition + f.home + f.away + f.kickoff, f])).values()];
   for (const f of unique) {
     const q = new URLSearchParams({date: source.date, pr: source.pr, competition: f.competition, home: f.home, away: f.away, day: f.kickoff.slice(0, 10)});
@@ -35,7 +41,7 @@ try {
     const found = diffs(stored, live).filter(d => !/^\.(source|evidence)\b/.test(d));
     const profile = Boolean(stored.pre_match?.profile) === Boolean(live.pre_match?.profile);
     if (found.length || !profile) failures++;
-    console.log(`${found.length || !profile ? 'FAIL' : 'ok  '} ${f.competition} | ${f.home} v ${f.away} ${f.kickoff.slice(0, 10)} · ${stored.mode} · profile ${stored.pre_match?.profile ? 'yes' : 'no'}/${live.pre_match?.profile ? 'yes' : 'no'} · team_stats ${stored.facts?.team_stats?.length ?? '-'}/${live.facts?.team_stats?.length ?? '-'}${found.length ? ' · ' + found.slice(0, 4).join(' | ') + (found.length > 4 ? ` … +${found.length - 4}` : '') : ''}`);
+    console.log(`${found.length || !profile ? 'FAIL' : 'ok  '} ${f.competition} | ${f.home} v ${f.away} ${f.kickoff.slice(0, 10)} · ${stored.mode} · profile ${stored.pre_match?.profile ? 'yes' : 'no'}/${live.pre_match?.profile ? 'yes' : 'no'} · team_stats ${stored.facts?.team_stats?.length ?? '-'}/${live.facts?.team_stats?.length ?? '-'} · h2h ${stored.pre_match?.h2h?.meetings ?? '-'}/${live.pre_match?.h2h?.meetings ?? '-'} venue ${stored.pre_match?.context ? Object.values(stored.pre_match.context).map(c => c.venue_form?.length ?? '-').join('+') : '-'}${found.length ? ' · ' + found.slice(0, 4).join(' | ') + (found.length > 4 ? ` … +${found.length - 4}` : '') : ''}`);
   }
 } finally { await call('Page.close').catch(() => {}); ws.close(); }
 console.log(failures ? failures + ' fixture(s) differ' : 'PWA and server agree'); process.exit(failures ? 1 : 0);

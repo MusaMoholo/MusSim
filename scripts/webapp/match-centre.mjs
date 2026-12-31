@@ -1,5 +1,6 @@
 // Match evidence views/selectors. Source normalization and cutoff gates live on the read server.
-import {esc,pct,kickoffLabel,followingScope,clubId,fixtureInstant,POSITION_NAMES} from './workspace.mjs';
+import {esc,pct,kickoffLabel,followingScope,clubId,fixtureInstant,fixtureHtml,fixtureSentence,shortTeamName,teamCode,POSITION_NAMES} from './workspace.mjs';
+import {H2H_LIMIT,VENUE_LIMIT,venueSummary,restDays} from './head-to-head.mjs';
 export const SECTIONS=[['preview','Preview'],['timeline','Timeline'],['chances','Chances'],['stats','Stats'],['impact','Season impact']];
 export const fixtureKey=f=>[f.home,f.away,f.kickoff.slice(0,10)].join('|');
 export const ukDay=(value,competition='')=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(fixtureInstant(value,competition)));
@@ -137,6 +138,30 @@ export function realisedHtml(data){
  if(!r.score)return `<section class="match-section"><h3>How the result was priced</h3><p class="note">${esc(r.reason)} Probabilities unavailable for a comparable actual score.</p></section>`;
  const f=data.fixture,exact=r.exact==null?'—':pct(r.exact),explain=r.exact_source==='full-grid'?`${r.count.toLocaleString()} of ${r.n.toLocaleString()} simulated matches`:r.exact_source==='retained-score'?'Exact score retained in the pre-match forecast':r.exact_source==='overflow'?`${r.cap}+ goals share an overflow bin; an exact score is unavailable`:`Score not retained in this older forecast${r.bound==null?'':' · probability at most '+pct(r.bound)}`;
  return `<section class="match-section" data-realised-score="${r.score.join('-')}"><h3>How the result was priced</h3><p class="note"><b>Actual after 90 minutes</b> · ${esc(f.home)} ${r.score.join('–')} ${esc(f.away)} · probabilities from the saved pre-match forecast · shootout excluded</p><div class="centre-odds realised-odds"><div><span>Exact score · ${r.score.join('–')}</span><strong data-realised-prob="score" data-value="${r.exact??''}">${exact}</strong><small>${esc(explain)}</small></div><div><span>Result · ${esc(r.outcome.label)}</span><strong data-realised-prob="result" data-value="${r.outcome.value??''}">${r.outcome.value==null?'—':pct(r.outcome.value)}</strong></div><div><span>Goal margin · ${esc(r.margin.label)}</span><strong data-realised-prob="margin" data-value="${r.margin.value??''}">${r.margin.value==null?'—':pct(r.margin.value)}</strong><small>${r.index===1?'Level score':Math.abs(r.score[0]-r.score[1])>=3?'Three or more goals':'Exactly this winning margin'}</small></div></div><p class="note">Three views of the same outcome · do not add them together${r.exact===0?' · zero simulated occurrences does not mean impossible':''}</p></section>`;
+}
+
+// Head to head and venue form (pre_match.h2h and pre_match.context[team].venue_form, built from the master results strictly
+// before kickoff); rest days come from the existing form list. Open for an upcoming match, folded once it has been played.
+const seasonName=s=>`${s}/${String(s+1).slice(-2)}`;
+export function h2hHtml(data,{label=c=>c,badge=()=>''}={}){
+ const pre=data.pre_match,h=pre?.h2h,context=pre?.context,{home,away}=data.fixture,open=data.mode==='preview'?' open':'';
+ if(!pre)return '';
+ const known=v=>Number.isFinite(v);
+ if(!h||!context)return `<details class="match-support" data-centre-h2h="unavailable"${open}><summary>Head to head &amp; venue form</summary><p class="note">Not in this response. Use Update app, or restart the laptop server, to see it.</p></details>`;
+ const n=h.meetings,share=v=>(n?100*v/n:0).toFixed(2),name=t=>esc(shortTeamName(t));
+ const tally=n?`<div class="hda" role="img" aria-label="${esc(`${home} ${h.home_wins} wins, ${h.draws} draws, ${away} ${h.away_wins} wins`)}"><i class="h" style="width:${share(h.home_wins)}%"></i><i class="d" style="width:${share(h.draws)}%"></i><i class="a" style="width:${share(h.away_wins)}%"></i></div><div class="hda-key"><span>${name(home)} ${h.home_wins}</span><span>Draws ${h.draws}</span><span>${name(away)} ${h.away_wins}</span></div>`:'';
+ const lead=n?`${n} meeting${n===1?'':'s'}${h.first_season==null?'':` since ${seasonName(h.first_season)}`} · every competition · score as played, a shootout is not counted`:'No earlier meeting between these clubs in the retained seasons (every competition).';
+ const xg=m=>known(m.home_xg)&&known(m.away_xg)?`xG ${m.home_xg.toFixed(1)}–${m.away_xg.toFixed(1)}`:'';
+ const list=h.last.length?`<h4>${n>H2H_LIMIT?`Latest ${h.last.length} of ${n} meetings`:'Meetings'}, newest first</h4><ul class="fixture-list" data-h2h-list="${h.last.length}">${h.last.map(m=>`<li data-h2h-row="${esc(m.kickoff)}" data-h2h-home="${esc(m.home)}" data-h2h-away="${esc(m.away)}" data-h2h-score="${m.home_goals}-${m.away_goals}" data-h2h-xg="${xg(m)?m.home_xg+'|'+m.away_xg:''}">${fixtureHtml(m,label(m.competition),{badge,metadata:[xg(m)]})}</li>`).join('')}</ul>`:'';
+ const day=(value,competition)=>Number.isFinite(fixtureInstant(value,competition))?ukDay(value,competition):null;
+ const venue=(team,role)=>{
+  const v=venueSummary(context[team]?.venue_form||[],team);
+  const chips=v.rows.map(r=>{const score=r.gf===null||r.ga===null?'':`${r.gf}-${r.ga}`;return `<li class="vf-chip res-${(r.result||'u').toLowerCase()}" data-vf-result="${r.result||''}" data-vf-score="${score}" data-vf-kickoff="${esc(r.entry.kickoff)}" data-vf-opponent="${esc(r.opponent)}" title="${esc(fixtureSentence(r.entry,label(r.entry.competition)))}"><b>${r.result||'?'}</b><span>${score?score.replace('-','–'):'?'}</span>${badge(r.opponent)}<abbr title="${esc(r.opponent)}">${esc(teamCode(r.opponent))}</abbr></li>`;}).join('');
+  const summary=v.n?`<p class="note" data-vf-summary="${esc(team)}" data-vf-n="${v.n}" data-vf-gf="${v.gf??''}" data-vf-ga="${v.ga??''}" data-vf-xgf="${v.xgf??''}" data-vf-xga="${v.xga??''}">Last ${v.n} ${role==='home'?'home':'away'} · W${v.wins} D${v.draws} L${v.losses}${v.gf===null?'':` · goals ${v.gf}–${v.ga}`}${v.xgf===null?(v.n===VENUE_LIMIT?' · xG not known for all five':''):` · mean xG ${v.xgf.toFixed(2)} for, ${v.xga.toFixed(2)} against`}</p>`:'';
+  return `<div data-vf-team="${esc(team)}" data-vf-venue="${role}"><h3>${esc(team)} <span class="note">${role==='home'?'at home':'away from home'}</span></h3>${v.n?`<ul class="vf-chips">${chips}</ul>${summary}`:'<p class="note">No earlier match at this venue is retained.</p>'}</div>`;
+ };
+ const rest=[home,away].map(team=>{const prev=context[team]?.form?.[0],days=prev?restDays(day(prev.kickoff,prev.competition),day(data.fixture.kickoff,data.fixture.competition)):null;return `${name(team)} <b data-rest-team="${esc(team)}" data-rest-days="${days??''}">${days===null?'—':`${days} day${days===1?'':'s'}`}</b>`;});
+ return `<details class="match-support" data-centre-h2h="1" data-h2h-meetings="${n}" data-h2h-home-wins="${h.home_wins}" data-h2h-draws="${h.draws}" data-h2h-away-wins="${h.away_wins}" data-h2h-first-season="${h.first_season??''}"${open}><summary>Head to head &amp; venue form</summary><div class="match-support-body"><h3>Head to head</h3>${tally}<p class="note">${lead}</p>${list}<h3>Venue form</h3><div class="grid2">${venue(home,'home')}${venue(away,'away')}</div><p class="note" data-h2h-rest="1">Days since each side’s previous match this season (UK calendar days): ${rest.join(' · ')}</p></div></details>`;
 }
 
 // Atlas normalizes each attempt toward the right-hand goal, for both For and Against.
