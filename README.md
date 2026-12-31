@@ -23,8 +23,16 @@ same app works on a laptop browser. Each device imports separately and browses o
    stores only records it lacks; a failed import keeps the previous data.
 
 Keep the source file as the backup: browser storage can be cleared. Wide tables and charts scroll
-inside their panels; touch marks show values on the first tap and act on the second. Fixture
-experiments in Scenario Lab need the laptop service; the app says so.
+inside their panels. Touch marks show values on the first tap and act on the second.
+
+In **Comps → league → Scenario Lab**, choose a club, rival and points target. Pick results to
+see projected points, the chance of reaching the target and the race against the rival. This
+works offline. Unpicked games are treated as independent. For one pick, expand **Season chances
+with this result** where available. Points adjustments are a separate tool.
+
+**Saved views & preferences → Implied odds** controls decimal estimates alongside probabilities.
+Use fair odds, turn them off or edit the default margins of 5% for results, 5% for two-way
+markets and 15% for season outcomes. The app calculates prices from its own forecasts.
 
 ## Nightly → iCloud → app
 
@@ -46,6 +54,19 @@ and any date whose sources changed, copies the rest and replaces the file atomic
 A source failure (for example the FotMob fetch) does not stop projection from the last good
 inputs; the run ends with a `!!` line naming failed steps. If macOS denies access to the existing
 iCloud file, allow your terminal in System Settings → Privacy & Security.
+
+### One-off League Cup repair
+
+With other data jobs finished, run this once from the repository on the Mac.
+
+```sh
+.venv/bin/python scripts/nightly_mussim.py --repair-league-cup
+```
+
+This archives and verifies the affected 17–31 December 2026 folders, rebuilds their forecasts
+at the original results cutoffs and checks all dates before replacing any. It skips corrected
+dates and exports the complete file. **Import data** again. For links pinned to the previous
+forecast, choose **Open current revision**.
 
 ## Build and publish the app shell
 

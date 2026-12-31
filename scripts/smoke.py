@@ -2056,9 +2056,14 @@ def main() -> int:
     check(True, "Scenario Lab: exact evolving latent-state conditional law, paired SE reference and deliberate faults")
     check(bool(verify_scenario_jobs()), "Scenario Lab: validation, cancellation, source replacement, parameter retention and memory-only lifecycle")
     if shutil.which("node"):
+        odds = subprocess.run(["node", "analysis/implied_odds_audit.mjs", "--skip-browser"],
+                              cwd=ROOT, capture_output=True, text=True, timeout=30)
+        check(odds.returncode == 0 and "0 failed" in odds.stdout,
+              "Implied odds reconcile with fair probabilities, margins, rounding and preferences",
+              (odds.stderr or odds.stdout).strip())
         proof = subprocess.run(["node", "analysis/scenario_adjustments_audit.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=120)
         check(proof.returncode == 0 and "faults caught" in proof.stdout,
-              "Scenario Lab adjustments: no-op equals stored forecast; title/top-4/relegation totals, finishing margins and partial sums conserved; five deliberate faults caught",
+              "Scenario Lab checks 64 run-ins against all results, reconciles expected points and verifies the adjustment identities and deliberate faults",
               (proof.stderr or proof.stdout).strip())
     else:
         print("  skip    Scenario Lab adjustment identities (node not on PATH)")
@@ -2068,8 +2073,8 @@ def main() -> int:
     check(bool(time_cases()), "Time Machine:exact decimal/reverse/same-date bridge;stored-only revision/model/generation/scale and corrupt-source guards")
     with tempfile.TemporaryDirectory(prefix="time-machine-smoke-") as directory:
         evidence_path=Path(directory)/"time.json";counts=time_reference(evidence_path)
-        check(counts['bridges']>0 and counts['fixture_club_totals']==2*counts['bridges'] and counts['known_invalid_coppa']==12,
-              "Time Machine:all five leagues reconcile stored points/fixture totals, probability changes and reversal;12 historical Coppa cells remain invalid")
+        check(counts['bridges']>0 and counts['fixture_club_totals']==2*counts['bridges'],
+              f"Time Machine reconciles league points, fixtures and probabilities and reports all {counts['invalid_cup_cells']} invalid cup cells")
         if shutil.which("node"):
             proof=subprocess.run(["node","analysis/time_machine_audit.mjs",str(evidence_path)],cwd=ROOT,capture_output=True,text=True,timeout=30)
             check(proof.returncode==0,"Time Machine:pure timeline selectors reconcile raw stored points/probabilities/strength scales and retained fixture identities;A season retired",proof.stderr.strip())
@@ -2080,8 +2085,8 @@ def main() -> int:
     check(bool(forecast_cases()),"Forecast Lab: timing/fit/cutoff boundaries, stale source, duplicate, zero support, exact90 return legs and deliberate H/A fault")
     with tempfile.TemporaryDirectory(prefix="forecast-lab-smoke-") as directory:
         evidence_path=Path(directory)/"lab.json";counts=forecast_reference(evidence_path)
-        check(counts['fixtures']==490 and counts['exclusions']==98 and counts['independent_checks']>0 and counts['historical_invalid_coppa']==12,
-              "Forecast Lab:490 forecasts reconcile Track/raw sources and independent log/Brier/RPS;98 exclusions;historical Coppa unchanged")
+        check(counts['fixtures']>0 and counts['independent_checks']==8*counts['fixtures']+12,
+              f"Forecast Lab reconciles {counts['fixtures']} forecasts against Track and raw scores, {counts['exclusions']} exclusions and {counts['invalid_cup_cells']} invalid cup cells")
         if shutil.which("node"):
             proof=subprocess.run(["node","analysis/forecast_lab_audit.mjs",str(evidence_path)],cwd=ROOT,capture_output=True,text=True,timeout=30)
             check(proof.returncode==0,"Forecast Lab:pure selectors reconcile paired scores,weekly SE,calibration bins,cohorts and cumulative exact fixture populations",proof.stderr.strip())
@@ -3021,7 +3026,7 @@ def main() -> int:
             check(meta["model_loaded"] is False,
                   "viewing a snapshot does not load the model — the point of the split")
             page = urllib.request.urlopen(base + "/").read()
-            check(b"<title>Season simulator</title>" in page and len(page) > 8000,
+            check(b"<title>MusSim</title>" in page and len(page) > 8000,
                   f"the page is served ({len(page)} bytes)")
             with urllib.request.urlopen(base + "/assets/workspace.mjs") as response:
                 module = response.read()

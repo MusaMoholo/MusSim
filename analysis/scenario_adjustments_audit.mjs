@@ -5,6 +5,9 @@ import {readFileSync,readdirSync,existsSync,mkdtempSync,writeFileSync,rmSync} fr
 import {pathToFileURL,fileURLToPath} from 'node:url';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import assert from 'node:assert/strict';
+import {gunzipSync} from 'node:zlib';
+import {calculate,schedule} from '../scripts/webapp/scenario-run-in.mjs';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..'),source=path.join(root,'scripts/webapp/scenario-lab.mjs');
 const SIMS=3000;
@@ -21,6 +24,61 @@ const files=process.argv.slice(2).length?process.argv.slice(2):newestProjections
 if(!files.length){console.log('skip    scenario adjustment identities (no retained snapshot with stored points distributions)');process.exit(0);}
 const blocks=files.flatMap(f=>JSON.parse(readFileSync(f,'utf8')).leagues.filter(b=>b.teams.every(t=>t.pts?.dist?.length&&Array.isArray(t.dist))));
 if(!blocks.length)throw new Error('no league block carries stored points and position distributions');
+
+// Enumerate every result for a tiny league independently of the convolution.
+function checkRunIn() {
+ const block={competition:'English Premier League',teams:['A','B','C'].map(team=>({team,now:{pts:3,pl:2}}))};
+ const gw={fixtures:[['A','B'],['B','C'],['C','A']].map(([home,away],i)=>({
+   home,away,round:i+1,kickoff:'2027-01-0'+(i+1)+' 15:00:00',ladder:{h1:0.5,d:0.3,a1:0.2}
+ }))};
+ const games=schedule(block,gw),near=(a,b)=>assert.ok(Math.abs(a-b)<1e-10, `${a} vs ${b}`);
+ for(const a of [-1,0,1,2])for(const b of [-1,0,1,2])for(const c of [-1,0,1,2]){
+   const states=[a,b,c],picks=new Map(games.flatMap((g,i)=>states[i]<0?[]:[[g.id,states[i]]]));
+   const expected={ahead:0,behind:0,level:0,reach:0,A:0,B:0,C:0};
+   for(let n=0;n<27;n++){
+     const table={A:3,B:3,C:3};let weight=1;
+     gw.fixtures.forEach((g,i)=>{
+       const result=Math.floor(n/3**i)%3;
+       weight*=states[i]<0?[.5,.3,.2][result]:Number(states[i]===result);
+       if(result===1){table[g.home]++;table[g.away]++;}
+       else table[result===0?g.home:g.away]+=3;
+     });
+     for(const team of Object.keys(table))expected[team]+=weight*table[team];
+     expected[table.A>table.B?'ahead':table.A<table.B?'behind':'level']+=weight;
+     if(table.A>=6)expected.reach+=weight;
+   }
+   const got=calculate(block,games,picks,'A','B',6);
+   for(const key of ['ahead','behind','level','reach'])near(got[key],expected[key]);
+   for(const row of got.table)near(row.expected,expected[row.team]);
+   near(got.expected,expected.A);
+ }
+ assert.throws(()=>calculate(block,games,new Map([[999,1]]),'A','B',6),/unavailable/);
+ for(const corrupt of [g=>g[0].ladder.a1=1.4,g=>g[0].ladder.d=null,g=>g.pop(),g=>g.push(g[0])]){
+   const bad=structuredClone(gw);corrupt(bad.fixtures);assert.throws(()=>schedule(block,bad));
+ }
+ let checked=0;
+ for(const file of files){
+   const dir=path.dirname(file),packed=path.join(dir,'gw.json.gz'),plain=path.join(dir,'gw.json');
+   if(!existsSync(packed)&&!existsSync(plain))continue;
+   const gw=JSON.parse(existsSync(packed)?gunzipSync(readFileSync(packed)):readFileSync(plain));
+   for(const league of JSON.parse(readFileSync(file)).leagues){
+     const raw=gw.leagues?.[league.competition];
+     if(!raw?.fixtures||!league.teams.every(t=>t.now))continue;
+     const games=schedule(league,raw),[club,rival]=league.teams.map(t=>t.team);
+     const base=calculate(league,games,new Map(),club,rival,70);
+     const draws=calculate(league,games,new Map(games.map(g=>[g.id,1])),club,rival,70);
+     near(base.ahead+base.behind+base.level,1);
+     for(const t of league.teams){
+       const row=base.table.find(r=>r.team===t.team);
+       assert.ok(Math.abs(row.expected-t.mean_pts)<=0.061,`${t.team} points do not reconcile with saved forecasts`);
+       near(draws.table.find(r=>r.team===t.team).expected,t.now.pts+2*(league.teams.length-1)-t.now.pl);
+     }
+     checked++;
+   }
+ }
+ console.log(`Scenario run-in: 64 combinations against exhaustive results, 5 invalid inputs refused, ${checked} full league checks`);
+}
+checkRunIn();
 
 const lcg=seed=>()=>(seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296;
 const sum=a=>a.reduce((x,y)=>x+y,0);
@@ -59,9 +117,16 @@ function verify(mod){
   // 3. docking one club never helps it (and awarding never hurts it): common random numbers make this exact per world
   const sample=[...block.teams].sort((a,b)=>a.mean_pos-b.mean_pos).filter((_,i)=>i%4===0).map(t=>t.team);
   for(const team of sample)for(const points of [-1,-6,-12,3,9]){
-   const row=mod.adjustmentImpact(block,[{team,points}],{sims:SIMS}).rows.find(x=>x.team===team),dir=Math.sign(points),eps=1e-6;
+   const {rows}=mod.adjustmentImpact(block,[{team,points}],{sims:SIMS});
+   const row=rows.find(x=>x.team===team),dir=Math.sign(points),eps=1e-6;
+   check(rows.every(r=>r.dist.scenario.every(v=>v>=0)&&Math.abs(sum(r.dist.scenario)-sum(r.dist.baseline))<eps)
+     &&row.dist.scenario.every((_,c)=>Math.abs(sum(rows.map(r=>r.dist.scenario[c]-r.dist.baseline[c])))<eps),
+     name+': single adjustment changed a club or rank total');
    const better=(row.title.scenario-row.title.baseline)*dir>=-eps&&(row.top4.scenario-row.top4.baseline)*dir>=-eps&&(row.releg.baseline-row.releg.scenario)*dir>=-eps&&(row.position.baseline-row.position.scenario)*dir>=-eps&&(!row.ucl||(row.ucl.scenario-row.ucl.baseline)*dir>=-eps);
    check(better,name+': '+team+' '+points+' points moved the wrong way');
+   let move=0;
+   check(row.dist.scenario.every((v,c)=>(move+=v-row.dist.baseline[c])*dir>=-1e-9),
+    name+': '+team+' '+points+' points reversed a cumulative finishing chance');
   }
   // 4. the effect is real: a heavy deduction on the best club must cost it at least a third of a place
   const best=[...block.teams].sort((a,b)=>a.mean_pos-b.mean_pos)[0],hit=mod.adjustmentImpact(block,[{team:best.team,points:-15}],{sims:SIMS}).rows.find(x=>x.team===best.team);

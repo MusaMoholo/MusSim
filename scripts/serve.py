@@ -277,7 +277,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not f.exists():
                     return self._json({"error": f"missing {f}"}, 500)
                 return self._send(200, f.read_bytes(), "text/html; charset=utf-8")
-            if url.path in {"/assets/workspace.mjs", "/assets/match-centre.mjs", "/assets/scenario-lab.mjs", "/assets/performance-studio.mjs", "/assets/competition-evidence.mjs", "/assets/time-machine.mjs", "/assets/forecast-lab.mjs", "/assets/explore-visuals.mjs", "/assets/player-form.mjs", "/assets/lineups.mjs", "/assets/head-to-head.mjs"}:
+            if url.path in {"/assets/workspace.mjs", "/assets/match-centre.mjs", "/assets/scenario-lab.mjs", "/assets/scenario-run-in.mjs", "/assets/performance-studio.mjs", "/assets/competition-evidence.mjs", "/assets/time-machine.mjs", "/assets/forecast-lab.mjs", "/assets/explore-visuals.mjs", "/assets/player-form.mjs", "/assets/lineups.mjs", "/assets/head-to-head.mjs", "/assets/implied-odds.mjs"}:
                 return self._send(200, (WEBAPP / url.path.rsplit("/", 1)[-1]).read_bytes(),
                                   "text/javascript; charset=utf-8")
             if url.path == "/api/meta":

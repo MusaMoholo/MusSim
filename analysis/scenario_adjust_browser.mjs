@@ -15,7 +15,7 @@ const assert=(ok,message)=>{checks++;if(!ok)throw Error(message);};
 const key=async(name,code)=>{for(const type of ['rawKeyDown','keyUp'])await call('Input.dispatchKeyEvent',{type,key:name,code:name,windowsVirtualKeyCode:code});};
 const viewport=async(width,theme)=>{await call('Emulation.setDeviceMetricsOverride',{width,height:1100,deviceScaleFactor:1,mobile:false});await call('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:theme}]});await ev(`document.documentElement.dataset.theme='${theme}'`);};
 const reload=async ready=>{await ev('window.__old=1');await call('Page.reload');await wait(`window.__old===undefined&&typeof RESULT!=='undefined'&&Boolean(RESULT&&RESULT.leagues)&&(${ready})`);};
-const open=async(extra='')=>{const date=pinned||(await(await fetch(app+'/api/meta')).json()).snapshots.at(-1).date;await call('Page.navigate',{url:app+'/#'+new URLSearchParams({section:'races',tab:'English Premier League',view:'scenarios',date})+extra});await wait(`Boolean(document.querySelector('#sc-adjust .sc-plot')&&RESULT?.source?.date==='${date}')`);return date;};
+const open=async(extra='')=>{const date=pinned||(await(await fetch(app+'/api/meta')).json()).snapshots.at(-1).date;await call('Page.navigate',{url:app+'/#'+new URLSearchParams({section:'races',tab:'English Premier League',view:'scenarios',date})+extra});await wait(`Boolean(document.querySelector('#ri-games button')&&RESULT?.source?.date==='${date}')`);return date;};
 // Engine truth computed in the page from the stored block (the module's own pure function), compared with what is drawn.
 const truth=adj=>ev(`(async()=>{const m=await import('/assets/scenario-lab.mjs'),block=RESULT.leagues.find(l=>l.competition===TAB),r=m.adjustmentImpact(block,${JSON.stringify(adj)},{sims:20000});return {rows:r.rows.map(x=>({team:x.team,title:x.title.scenario,top4:x.top4.scenario,releg:x.releg.scenario,pts:x.points.scenario,pos:x.position.scenario,dist:x.dist.scenario,base:x.dist.baseline})),spots:r.uclSpots};})()`);
 // Table cells and chart bars must show exactly what the engine computed.
@@ -36,7 +36,28 @@ const compare=async(adj,focus)=>{
 try{
  await call('Page.enable');await call('Runtime.enable');await call('Log.enable');await viewport(1440,'light');
  const date=await open();const historyBefore=await ev('history.length');
- // 1. defaults and the zero-adjustment identity
+ // The run-in is primary. Picks change both clubs, survive Back and reload, and need no server.
+ const empty=await ev(`document.querySelector('#ri-impact').innerText`);
+ assert(await ev(`!document.querySelector('#ri-extra').open && !document.querySelector('[data-game][aria-pressed=true]')`),'the default run-in should be neutral');
+ const action=async selector=>ev(`document.querySelector(${JSON.stringify(selector)}).click()`);
+ await action('[data-game][data-result="1"]');
+ assert(await ev(`document.querySelectorAll('[data-game][aria-pressed=true]').length===1&&document.querySelectorAll('#ri-table tr').length===20&&document.querySelector('#ri-count').textContent==='2 clubs affected'`),'both clubs must get the same draw');
+ await action('[data-game][data-result="2"]');
+ assert(await ev(`document.querySelectorAll('[data-game][aria-pressed=true]').length===1&&document.activeElement.dataset.result==='2'`),'replacement pick or focus lost');
+ await action('#ri-undo');assert(await ev(`document.querySelector('[data-game][aria-pressed=true]').dataset.result==='1'`),'undo must restore the draw');
+ await action('#ri-clear');assert(await ev(`document.querySelector('#ri-impact').innerText`)===empty,'clear must match base exactly');
+ await action('#ri-wins');
+ assert(await ev(`document.querySelectorAll('[data-game][aria-pressed=true]').length===3&&document.querySelector('#ri-table tr').cells.length===4`),'three-win shortcut');
+ const impact=await ev(`document.querySelector('#ri-impact').innerText`);
+ const pin=await ev(`new URLSearchParams(location.hash.slice(1)).get('pr')`);
+ if(pinned)await call('Network.emulateNetworkConditions',{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+ await reload(`!!document.querySelector('#ri-games button')`);
+ assert(await ev(`document.querySelector('#ri-impact').innerText`)===impact&&await ev(`new URLSearchParams(location.hash.slice(1)).get('pr')`)===pin,'picks or revision lost on reload');
+ if(pinned)await call('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:0,uploadThroughput:0});
+ await action('#ri-extra summary');
+ await wait(`Boolean(document.querySelector('#sc-adjust .sc-plot'))`);
+ await action('[data-sc-key="d6"]');
+ // 1. Optional adjustments and the zero-adjustment identity
  assert(await ev(`document.querySelectorAll('.sc-applied li').length===1&&document.querySelectorAll('.sc-tile').length>=5&&document.querySelectorAll('.sc-slot').length===RESULT.leagues.find(l=>l.competition===TAB).teams.length`),'default example, tiles or chart missing');
  await ev(`document.querySelector('[data-sc-clear]').click()`);
  assert(await ev(`document.querySelectorAll('.sc-applied li').length===0&&document.querySelector('.sc-empty')&&document.activeElement.id==='sc-club'`),'clear all: chips/empty note/focus');
@@ -65,6 +86,7 @@ try{
  await ev(`document.querySelector('#workspace-saved').open=true;[...document.querySelectorAll('[data-saved-view]')].find(x=>x.textContent===${JSON.stringify(viewName)}).click()`);
  await wait(`Boolean(document.querySelector('#sc-adjust .sc-plot'))&&document.querySelectorAll('.sc-applied li').length===2`);
  assert(await ev(`document.querySelector('#sc-club').value===${JSON.stringify(b)}&&[...document.querySelectorAll('.sc-applied [data-sc-focus]')].map(x=>x.dataset.scFocus).sort().join()===${JSON.stringify([a,b].sort().join())}`),'saved view did not restore both clubs and the focus');
+ assert(await ev(`document.querySelector('#ri-impact').innerText`)===impact,'saved run-in lost');
  // Back leaves the lab for the page before it; Forward returns to the same adjustments (the route entry holds them)
  await ev('history.back()');await wait(`!document.querySelector('#sc-adjust')&&Boolean(document.querySelector('#view .panel'))`);
  await ev('history.forward()');await wait(`Boolean(document.querySelector('#sc-adjust .sc-plot'))&&document.querySelectorAll('.sc-applied li').length===2`);
@@ -110,7 +132,7 @@ try{
   await ev(`document.querySelector('[data-sc-quick="round:draw"]').click()`);
   assert(await ev(`document.querySelectorAll('.scenario-assumption').length>=2&&[...document.querySelectorAll('[id^=scenario-outcome-]')].filter(s=>s.value==='draw').length>=1&&JSON.parse(new URLSearchParams(location.hash.slice(1)).get('scenario')).conditions.length===document.querySelectorAll('.scenario-assumption').length`),'round quick fill and saved definition');
   await ev(`document.querySelector('[data-sc-quick="clear"]').click()`);assert(await ev(`document.querySelectorAll('.scenario-assumption').length===0`),'clear assumptions');
- }else{assert(await ev(`Boolean(document.querySelector('.sc-laptop'))&&!document.querySelector('#cview [role=alert]')&&Boolean(document.querySelector('#sc-adjust .sc-plot'))`),'without the laptop service the lab must show a compact laptop-only note (not an error) above working adjustments');observations.push({laptopControls:'laptop-only note shown'});}
+ }else{assert(await ev(`!document.querySelector('.sc-laptop')&&!document.querySelector('#cview [role=alert]')&&Boolean(document.querySelector('#ri-games button'))`),'offline run-in should not offer the laptop service');}
  // 6. phone/offline shell: an unavailable catalogue is a compact explanation while the offline tools still render fully
  assert(await ev(`(async()=>{const m=await import('/assets/scenario-lab.mjs'),host=document.createElement('div');document.body.append(host);const real=window.fetch;window.fetch=url=>String(url).startsWith('/api/scenario/catalog')?Promise.resolve(new Response(JSON.stringify({available:false,reason:'Scenario experiments run on your laptop. All stored forecasts can be browsed in MusSim.'}),{headers:{'Content-Type':'application/json'}})):real(url);
   try{const stop=await m.mount(host,{source:RESULT.source,block:RESULT.leagues.find(l=>l.competition===TAB),competition:TAB,definition:{},job:'',esc,label,normaliseSearch:ROUTES.normaliseSearch,fixtureHtml:()=>'',fixtureLabel:f=>f.home+' v '+f.away,onState:()=>{},badge:centreBadge,code:ROUTES.teamCode});

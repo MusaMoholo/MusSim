@@ -8,7 +8,7 @@ const ev=async expression=>{const r=await call('Runtime.evaluate',{expression,aw
 const wait=async(expression,seconds=40)=>{for(let i=0;i<seconds*5;i++){if(await ev(expression))return;await new Promise(r=>setTimeout(r,200));}throw Error('Timed out '+expression+' '+await ev('document.body.innerText.slice(-4000)'));};
 const assert=(ok,message)=>{if(!ok)throw Error(message);};const observations=[];
 try{
- await call('Page.enable');await call('Runtime.enable');await call('Page.navigate',{url:app+'/#section=races&tab=English+Premier+League&view=scenarios&date=2026-10-22'});
+ await call('Page.enable');await call('Runtime.enable');await call('Page.navigate',{url:app+'/#section=races&tab=English+Premier+League&view=scenarios&date=2026-10-22&scenario='+encodeURIComponent(JSON.stringify({competition:'English Premier League'}))});
  await wait(`Boolean(document.querySelector('#scenario-run'))`);
  observations.push({initial:await ev(`({text:document.querySelector('#cview').innerText.slice(0,600),fixtureCount:document.querySelector('#scenario-fixture-count').innerText})`)});
  await ev(`document.querySelector('#scenario-add').click();document.querySelector('#scenario-add').click();document.querySelector('#scenario-outcome-1').value='draw';document.querySelector('#scenario-outcome-1').dispatchEvent(new Event('change'));document.querySelector('#scenario-worlds').value='2000';document.querySelector('#scenario-worlds').dispatchEvent(new Event('change'));`);
