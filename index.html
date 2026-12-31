@@ -546,6 +546,17 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
   .lu-cell.lu-sub{background:color-mix(in srgb,var(--rc,var(--dim)) 20%,transparent);box-shadow:inset 0 0 0 2px var(--rc,var(--dim))}
   .lu-cell.lu-unknown{outline:2px dashed var(--dim);outline-offset:-2px}
   .lu-key{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 10px;font-size:12px;color:var(--dim)}.lu-key span{display:inline-flex;align-items:center;gap:6px}.lu-key .lu-cell{width:14px;height:14px;border-radius:4px}
+  /* Team of the Round: the best XI (pitch beside its notes) and the top performers table */
+  .totr-grid{display:grid;grid-template-columns:minmax(0,600px) minmax(0,1fr);gap:24px;align-items:start;margin-top:8px}
+  .totr-pitch,.totr-notes{min-width:0}
+  @media (max-width:900px){.totr-grid{grid-template-columns:minmax(0,1fr)}.totr-pitch{max-width:600px;width:100%;margin:0 auto}}
+  .totr-notes{margin:0;padding-left:18px;font-size:13px;line-height:1.45;color:var(--dim)}.totr-notes li{margin:0 0 8px}.totr-notes b{color:var(--ink);font-weight:600}
+  .totr-pitch g[role=button]{cursor:pointer}.totr-pitch g[role=button]:focus{outline:none}.totr-pitch g[role=button]:focus-visible .fp-dot{stroke:var(--accent);stroke-width:1.1}
+  .totr-pitch g[data-totr-scored] .fp-dot{stroke:#e0b400;stroke-width:1.1}
+  table.totr-top{width:auto;min-width:min(100%,640px)}.totr-top td{white-space:nowrap}.totr-top td.team:has(abbr.pos){white-space:normal}
+  .totr-top img.centre-badge,.vtip img.centre-badge{width:18px;height:18px;object-fit:contain;vertical-align:middle}.vtip img.centre-badge{margin-right:4px}
+  .totr-who{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}.totr-who abbr.pos{margin-left:0}.totr-top small.totr-club{display:inline-flex;align-items:center;gap:4px;line-height:1}
+  .totr-top .totr-match{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}.totr-top .totr-match abbr{text-decoration:none}
   .pbar-pair{display:grid;grid-template-columns:44px 36px minmax(60px,1fr) 36px 44px;grid-template-areas:"name name name name name" "hv hp bar ap av";gap:3px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
   .pbar-pair:last-child{border-bottom:0}.pbar-pair .pbar-name{grid-area:name;text-align:center;color:var(--dim);font-size:13px}
   .pbar-pair .hv{grid-area:hv}.pbar-pair .hp{grid-area:hp}.pbar-pair .vs-bar{grid-area:bar}.pbar-pair .ap{grid-area:ap}.pbar-pair .av{grid-area:av;text-align:right}
@@ -1446,7 +1457,7 @@ const label = (c) => COMP_LABEL[c] || c.replace(/^(UEFA|English|Spanish|Italian|
 // The per-competition dropdown. Each entry is a view of ONE competition -- history included, so
 // "Premier League -> History" is the points trend for those twenty teams and nothing else.
 const VIEWS = [["overview", "Overview"], ["position", "Position"], ["points", "Points"],
-               ["gw", "Gameweek"], ["fx", "Fixtures"], ["scenarios", "Scenario Lab"], ["stats", "Stats hub"], ["viz", "Visualisations"]];
+               ["gw", "Gameweek"], ["totr", "Team of the Round"], ["fx", "Fixtures"], ["scenarios", "Scenario Lab"], ["stats", "Stats hub"], ["viz", "Visualisations"]];
 // A UEFA competition is a 36-team league phase and then a knockout, so it gets the league views
 // that make sense of a league phase -- its table round by round, where it finishes, on how many
 // points -- and one a league has no use for: each side's likeliest path through the knockout.
@@ -1455,7 +1466,7 @@ const VIEWS = [["overview", "Overview"], ["position", "Position"], ["points", "P
 // In the league's order -- Overview, Position, Points, then the round-by-round table -- and then
 // the one view a league has no use for.
 const UEFA_VIEWS = [["overview", "Overview"], ["position", "Position"], ["points", "Points"],
-                    ["phase", "Matchday"], ["fx", "Fixtures"], ["paths", "Knockout paths"],
+                    ["phase", "Matchday"], ["totr", "Team of the Round"], ["fx", "Fixtures"], ["paths", "Knockout paths"],
                     ["stats", "Stats hub"], ["viz", "Visualisations"]];
 // A domestic cup's later rounds are drawn per world as UEFA's are, so it gets the same Paths view.
 const CUP_VIEWS = [["overview", "Overview"], ["paths", "Knockout paths"], ["viz", "Visualisations"]];
@@ -1465,7 +1476,7 @@ const hasStats = (b) => Boolean(b) && b.teams.some((t) => t.real && t.real.n_sta
 function viewsFor(comp) {
   const lg = RESULT.leagues.find((l) => l.competition === comp);
   if (lg) {
-    return VIEWS.filter(([k]) => (k !== "viz" || RESULT.ratings) && (k !== "stats" || hasStats(lg) || hasPlayerData(comp)));
+    return VIEWS.filter(([k]) => (k !== "viz" || RESULT.ratings) && (k !== "stats" || hasStats(lg) || hasPlayerData(comp)) && (k !== "totr" || hasStats(lg) || hasPlayerData(comp)));
   }
   if ((RESULT.cups || []).some((c) => c.competition === comp)) {
     return (RESULT.version || 1) >= 4 ? CUP_VIEWS : [];
@@ -1473,11 +1484,11 @@ function viewsFor(comp) {
   const u = RESULT.uefa.find((x) => x.competition === comp);
   if (!u) return [];
   return UEFA_VIEWS.filter(([k]) => k === "overview" || k === "position" || k === "paths"
-    || ((k === "phase" || k === "fx") && u.rounds) || (k === "points" && u.teams.some((t) => t.pts))
+    || ((k === "phase" || k === "fx") && u.rounds) || (k === "totr" && u.rounds && (hasStats(u) || hasPlayerData(comp))) || (k === "points" && u.teams.some((t) => t.pts))
     || (k === "viz" && RESULT.ratings) || (k === "stats" && (hasStats(u) || hasPlayerData(comp))));
 }
 function competitionViewOptions(views,selected){
- const groups=[['Forecast Overview',['overview']],['Distributions',['position','points']],['Fixtures',['fx','gw','phase']],['Analysis',['viz','stats','paths']],['Scenario Lab',['scenarios']]];
+ const groups=[['Forecast Overview',['overview']],['Distributions',['position','points']],['Fixtures',['fx','gw','phase','totr']],['Analysis',['viz','stats','paths']],['Scenario Lab',['scenarios']]];
  return groups.map(([group,keys])=>{const items=keys.map(k=>views.find(([id])=>id===k)).filter(Boolean);return items.length?`<optgroup label="${group}">${items.map(([key,name])=>`<option value="${key}"${key===selected?' selected':''}>${key==='overview'?'Forecast Overview':name}</option>`).join('')}</optgroup>`:'';}).join('');
 }
 const kindOf = (comp) => RESULT.leagues.some((l) => l.competition === comp) ? "league"
@@ -2519,7 +2530,7 @@ function render(push = false) {
       <div><label for="vsel">View</label><select id="vsel">${competitionViewOptions(views,view)}</select></div>${lg?`<button class="ghost" data-open-time-machine="${esc(TAB)}">Compare dates</button>`:""}
     </div>` : "";
   $("view").innerHTML = picker + `<div id="cview"></div>`;
-  if ($("vsel")) $("vsel").onchange = (e) => { VIEWSEL[kind] = e.target.value; render(true); $("vsel")?.focus({preventScroll:true}); };
+  if ($("vsel")) $("vsel").onchange = (e) => { VIEWSEL[kind] = e.target.value; TOTR_RETURN = null; render(true); $("vsel")?.focus({preventScroll:true}); };
   const block = lg || ue;
   if (view === "overview") {
     $("cview").innerHTML = (lg ? league(lg) : uefa(ue) + uefaSeedBandsHtml(ue, overviewRows(ue, "uefa"))) + `<div id="hview"></div>`;
@@ -2530,6 +2541,7 @@ function render(push = false) {
   else if (view === "position") drawDist(block, "position");
   else if (view === "gw") drawRounds(block, "league");
   else if (view === "phase") drawRounds(block, "uefa");
+  else if (view === "totr") drawTeamOfRound(block, kind);
   else if (view === "fx") drawFixtures(block, kind);
   else if (view === "paths") drawPaths(ue, "uefa");
   else if (view === "viz") drawViz(block, kind);
@@ -6341,6 +6353,67 @@ async function hydrateClubLineups(root){
  root.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>openPlayer('player:fotmob:'+b.dataset.player));
  wireAccessibility(root);
  if(LINEUPS_RETURN?.team===team&&LINEUPS_RETURN.scope===CLUB_SCOPE){const y=LINEUPS_RETURN.y;LINEUPS_RETURN=null;requestAnimationFrame(()=>scrollTo(0,y));}
+}
+
+// Team of the Round (Comps -> league or UEFA competition -> Team of the Round): the best XI by FotMob rating in one round, with the top ten
+// performances. Evidence: the round's retained lineups (/api/lineups?competition=&round=), the snapshot's fixture list (round picker) and
+// the dated position ledger. Pure selection and rendering live in lineups.mjs; this only fetches, caches and wires.
+let TOTR_RETURN=null,TOTR_TOKEN=0; // TOTR_RETURN: where the view was scrolled when a player or match was opened from it, applied once on Back
+async function agendaData(){
+ const result=RESULT,key=result.source?.projection_sha256,date=result.source?.date;
+ if(!date)throw Error('Choose a published snapshot to browse its matches.');
+ if(AGENDA_CACHE.has(key))return AGENDA_CACHE.get(key);
+ if(!HOME_LOADS.has(key))HOME_LOADS.set(key,jget('/api/agenda?'+new URLSearchParams({date,pr:key})).then(data=>{AGENDA_CACHE.set(key,data);return data;}).finally(()=>HOME_LOADS.delete(key)));
+ return HOME_LOADS.get(key);
+}
+async function roundLineupsData(competition,round){
+ const result=RESULT,key=result.source?.projection_sha256+'|round|'+competition+'|'+round;
+ if(LINEUPS_CACHE.has(key))return LINEUPS_CACHE.get(key);
+ if(!result.source?.date)throw Error('Choose a published snapshot.');
+ if(!LINEUPS_LOADS.has(key))LINEUPS_LOADS.set(key,jget('/api/lineups?'+new URLSearchParams({date:result.source.date,pr:result.source.projection_sha256,competition,round:String(round)})).then(data=>{if(data.source.projection_sha256!==result.source.projection_sha256||data.as_of!==result.as_of||data.scope?.competition!==competition||String(data.scope?.round)!==String(round))throw Error('Lineup evidence does not match the selected snapshot and round.');if(LINEUPS_CACHE.size>=24)LINEUPS_CACHE.delete(LINEUPS_CACHE.keys().next().value);LINEUPS_CACHE.set(key,data);return data;}).finally(()=>LINEUPS_LOADS.delete(key)));
+ return LINEUPS_LOADS.get(key);
+}
+async function drawTeamOfRound(block,kind){
+ const result=RESULT,comp=block.competition,word=kind==='league'?'Round':'Matchday',cv=$('cview'),heading=label(comp),title=`<div class="home-section-head"><h2>${esc(heading)} · Team of the Round</h2></div>`;
+ const current=()=>RESULT===result&&TAB===comp&&viewOf(TAB)==='totr'&&cv.isConnected,token=++TOTR_TOKEN;
+ cv.innerHTML=`<div class="panel">${title}<p class="note" role="status">Loading rounds…</p></div>`;
+ let agenda;
+ try{[agenda]=await Promise.all([agendaData(),ensurePositions()]);}
+ catch(e){if(current())cv.innerHTML=`<div class="panel">${title}<p class="note zbad" role="alert">Match evidence unavailable: ${esc(e.message)}</p></div>`;return;}
+ if(!current()||token!==TOTR_TOKEN)return;
+ const rounds=LU.roundList(agenda.fixtures,comp,agenda.as_of);
+ if(!rounds.length){cv.innerHTML=`<div class="panel" data-totr-picker data-totr-rounds="0">${title}<p class="note">No ${word.toLowerCase()} of this competition has a played match in this snapshot.</p></div>`;return;}
+ let pick=rounds.find(r=>String(r.round)===String(GWSEL[comp]));
+ if(!pick){pick=LU.defaultRound(rounds);if(GWSEL[comp]!=null){GWSEL[comp]=pick.round;writeHash(false);}}
+ cv.innerHTML=LU.roundPickerHtml(rounds,pick.round,word,heading)+'<div id="totr-body"></div>';
+ const show=async round=>{
+  const body=$('totr-body'),mine=++TOTR_TOKEN;
+  body.dataset.totrFor=String(round.round);body.innerHTML=`<div class="panel"><p class="note" role="status">Loading ${word.toLowerCase()} lineups…</p></div>`;
+  let data;
+  try{data=await roundLineupsData(comp,round.round);}
+  catch(e){if(current()&&mine===TOTR_TOKEN)body.innerHTML=`<div class="panel"><p class="note zbad" role="alert">Lineup evidence unavailable: ${esc(e.message)}</p></div>`;return;}
+  if(!current()||mine!==TOTR_TOKEN)return;
+  const lookupFor=day=>{const lookup=WORKSPACE.positionLookup(POSITIONS,day);return id=>lookup?WORKSPACE.positionOfPlayerId(lookup,id):null;};
+  const view=LU.teamOfRound(data,lookupFor);
+  body.innerHTML=LU.totrHtml(view,{word,badge:centreBadge,ratingColor,title:v=>`${heading} ${word} ${v.round}`,ledger:Boolean(POSITIONS)});
+  wireTeamOfRound(body,comp,round.round);afterRender();
+ };
+ $('totr-round').onchange=e=>{const round=rounds.find(r=>String(r.round)===e.target.value);if(!round)return;TOTR_RETURN=null;GWSEL[comp]=round.round;writeHash(false);show(round);};
+ show(pick);
+}
+function wireTeamOfRound(root,comp,round){
+ const leave=()=>{TOTR_RETURN={comp,round:String(round),y:scrollY};};
+ root.querySelectorAll('[data-centre]').forEach(b=>b.onclick=()=>{leave();openMatchCentre(b.dataset.centre,b.dataset.centreComp);});
+ root.querySelectorAll('[data-totr-open]').forEach(b=>b.onclick=()=>{leave();openPlayerProfile('player:fotmob:'+b.dataset.totrOpen);});
+ root.querySelectorAll('[data-totr-player]').forEach(g=>g.onclick=()=>{leave();openPlayerProfile('player:fotmob:'+g.dataset.totrPlayer);});
+ attachTips(root);
+ // Touch: the first tap on a player reveals his tooltip, the second opens his profile (the app's convention for chart marks).
+ if(!root.__totrTouch){root.__totrTouch={armed:null,touch:false};
+  root.addEventListener('pointerdown',ev=>{const t=root.__totrTouch;t.touch=ev.pointerType==='touch';if(t.armed&&ev.target.closest?.('[data-totr-player]')!==t.armed)t.armed=null;},true);
+  root.addEventListener('click',ev=>{const t=root.__totrTouch,g=ev.target.closest?.('[data-totr-player]');if(!g||!t.touch||t.armed===g)return;t.armed=g;ev.preventDefault();ev.stopPropagation();const tip=$('vtip');if(tip&&!tip.hidden&&!tip.innerHTML.includes('Tap this player again'))tip.innerHTML+='<br><small>Tap this player again to open the profile.</small>';},true);
+ }
+ wireAccessibility(root);
+ if(TOTR_RETURN?.comp===comp&&TOTR_RETURN.round===String(round)){const y=TOTR_RETURN.y;TOTR_RETURN=null;requestAnimationFrame(()=>scrollTo(0,y));}
 }
 
 // Static boot is owned by pwa.mjs.
