@@ -8,26 +8,20 @@
 <meta name="apple-mobile-web-app-title" content="MusSim">
 <style>
   :root {
-    /* earthy: warm espresso ground, cream ink, terracotta for emphasis and probability, moss /
-       mustard / brick / slate for what a place leads to */
-    --bg:#11161d; --panel:#1b222c; --panel2:#293443; --line:#435166; --ink:#f0f4fa;
-    --dim:#b2bfce; --accent:#e3a66c; --good:#a2ce8c; --warn:#e4c371; --bad:#f09787;
-    --heat:227,166,108; color-scheme:dark; --mid:#9cc5e7;
-    --surface:#222d3a; --stripe:#202a36; --home:#9ac6ed; --away:#edc18a;
-    /* text on the accent and on a strong heat cell: dark here, where terracotta is the light
-       thing on the page; white on the light ground, where it is the dark one */
-    --on-accent:#1a140e;
+    --bg:#0e1621; --panel:#18222f; --panel2:#253244; --line:#37485d; --ink:#f1f5fa;
+    --dim:#b0c0d4; --accent:#f7b765; --good:#72d5ac; --warn:#f1c471; --bad:#ff998d;
+    --heat:247,183,101; color-scheme:dark; --mid:#9cc5e7;
+    --surface:#202d3d; --stripe:#1d2a3a; --home:#9ac6ed; --away:#edc18a;
+    --on-accent:#201509;
     /* fixture difficulty, 1 very hard .. 5 very easy */
     --f1:#b9463a; --f2:#d98b6b; --f3:#8c8273; --f4:#a9bf86; --f5:#6f8f3f;
   }
-  @media (prefers-color-scheme: light) {
-    :root:not([data-theme=dark]) {
-      --bg:#f3eee4; --panel:#fbf8f1; --panel2:#efe8db; --line:#ddd1bf; --ink:#2b241c;
-      --dim:#6e6253; --accent:#a65a2e; --good:#5a7a32; --warn:#9a7414; --bad:#9e3328;
-      --heat:166,90,46; color-scheme:light; --mid:#4f6f80; --on-accent:#fff;
-      --surface:#fffdf8; --stripe:#f2eee6; --home:#2b618b; --away:#8a5726;
-      --f1:#9e3328; --f2:#d0846a; --f3:#b5ab9a; --f4:#93ad6a; --f5:#557a2a;
-    }
+  :root[data-theme=light] {
+    --bg:#f3f5f8; --panel:#ffffff; --panel2:#edf1f6; --line:#d6dde6; --ink:#17253a;
+    --dim:#506179; --accent:#a6481d; --good:#146c50; --warn:#83570b; --bad:#b3322c;
+    --heat:166,72,29; color-scheme:light; --mid:#426985; --on-accent:#fff;
+    --surface:#ffffff; --stripe:#f6f8fb; --home:#2b618b; --away:#8a5726;
+    --f1:#9e3328; --f2:#d0846a; --f3:#b5ab9a; --f4:#93ad6a; --f5:#557a2a;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);
@@ -61,7 +55,6 @@
   .tabs button{text-align:left;min-height:36px;width:100%}
   @media(min-width:721px) and (max-width:1100px){.tabs{grid-template-columns:repeat(2,minmax(0,1fr))}}
   .tabs.explore-tabs{grid-template-columns:1fr}
-  .tabs.explore-tabs .tabgroup>div{grid-template-columns:repeat(3,minmax(0,1fr))}
   #all-analysis>.panel{padding:0;border:0;background:transparent}
   .tabgroup{display:flex;flex-direction:column;gap:5px}
   .tabgroup>span{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.08em;
@@ -78,11 +71,7 @@
   thead th.team{z-index:4}
   tbody th{top:auto}
   #tabs[hidden],#mobile-navigation[hidden],#workspace-notice[hidden]{display:none!important}
-  .workspace-nav{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
-  .workspace-nav button{background:var(--panel2);border:1px solid var(--line);color:var(--dim);padding:9px 18px}
-  .workspace-nav button[aria-current=page]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
-  .workspace-saved{margin:0 0 16px;color:var(--dim);font-size:12px}
-  .workspace-saved summary{cursor:pointer;width:fit-content}
+  .workspace-nav{display:flex}
   .workspace-saved input,.home-intro select,#workspace-club-search,#player-search-query{background:var(--panel2);color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 9px;font:inherit;max-width:100%}
   .workspace-saved input[type=file]{max-width:240px}
   .saved-views{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:10px}
@@ -126,7 +115,7 @@
   .entity-result span:last-child{min-width:0}.entity-result small{display:block;color:var(--dim);margin-top:4px;overflow-wrap:anywhere}
   .entity-kind{font-size:10px;text-transform:uppercase;color:var(--dim);width:45px;flex-shrink:0}
   .following-missing{display:flex;gap:8px;align-items:center;overflow-wrap:anywhere;font-size:12px;padding:6px 0}
-  @media(max-width:720px){#workspace-search-launch,#workspace-search-open{width:100%}.entity-result{gap:6px;padding:6px}.entity-kind{width:40px}}
+  @media(max-width:720px){.entity-result{gap:6px;padding:6px}.entity-kind{width:40px}}
   .workspace-split #teamcard{grid-column:2;grid-row:4;position:sticky;top:12px;max-height:calc(100vh - 24px);overflow-y:auto}
   .workspace-split #view{grid-column:1;grid-row:4}
   .workspace-split #teamcard .head{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -136,7 +125,7 @@
   .workspace-split #teamcard .comp{margin-bottom:12px}
   #teamcard details{margin-top:12px;color:var(--dim);font-size:12px}
   #teamcard summary{cursor:pointer;margin-bottom:8px}
-  @media(max-width:720px){.home-intro{display:block;padding:20px 16px}.home-intro h2{font-size:24px}.home-intro>div+div{margin-top:16px}.home-intro select{width:100%}.workspace-nav button{padding:8px 12px}.workspace-saved .row>div{width:100%}.workspace-saved input{width:100%}}
+  @media(max-width:720px){.home-intro{display:block;padding:20px 16px}.home-intro h2{font-size:24px}.home-intro>div+div{margin-top:16px}.home-intro select{width:100%}.workspace-saved .row>div{width:100%}.workspace-saved input{width:100%}}
   table[data-overview] [hidden]{display:none!important}
   table[data-overview] .rankcol{position:sticky;left:0;width:46px;min-width:46px;max-width:46px;
     text-align:center;background:var(--surface);color:var(--dim);border-right:1px solid var(--line);z-index:2}
@@ -298,7 +287,7 @@
   .chips button{min-height:34px;justify-content:flex-start;text-align:left;white-space:normal;border-radius:7px}
   @media(max-width:720px){.chips button{min-height:44px}}
   .chips i{flex:none;width:10px;height:10px;border-radius:3px;display:inline-block}
-  @media(prefers-color-scheme:light){:root:not([data-theme=dark]) .heat:not(.z){color:var(--heat-light-ink,var(--on-accent))}}
+  :root[data-theme=light] .heat:not(.z){color:var(--heat-light-ink,var(--on-accent))}
   /* Desktop reading hierarchy: one chart picker, quiet secondary options, distinct data blocks. */
   h3{color:var(--ink)}
   .chart-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
@@ -367,7 +356,7 @@
   .vf-chip .centre-badge{width:18px;height:18px}.vf-chip abbr{text-decoration:none;color:var(--dim)}
   .card .comp{background:var(--surface)}
   @media(max-width:1050px){
-    #tabs,.desktop-view{display:none}
+    #tabs{display:none}
     .mobile-only{display:block;margin-bottom:12px}
     #mobile-nav{width:100%;max-width:600px}
     #vizbody .grid2{grid-template-columns:minmax(0,1fr)!important}
@@ -377,9 +366,7 @@
   @media (max-width:640px){
     .wrap{padding:12px 10px 40px;max-width:100%}
     .panel,.card{padding:11px 10px}
-    #tabs,.desktop-view{display:none}
-    .mobile-only{display:block;margin-bottom:12px}
-    #mobile-nav{width:100%;max-width:100%}
+    #mobile-nav{max-width:100%}
     .row{gap:9px 12px;align-items:stretch}
     .row>div:has(>label),.row>.row{flex:1 1 100%}
     .row select,.row input:not([type=checkbox]){width:100%;max-width:100%}
@@ -525,8 +512,6 @@
 @media(max-width:720px){.sc-chip,.sc-clear,.sc-pick,.sc-x,.sc-swing,.sc-team,.sc-sort{min-height:44px}.sc-chip,.sc-clear{padding:6px 14px}.sc-tablectl .seg button{min-height:44px}.sc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.sc-v{font-size:21px}.sc-table .sc-name{display:none}.sc-table .sc-code{display:inline;font-weight:650}.sc-plotwrap{grid-template-columns:30px minmax(0,1fr);column-gap:4px}.sc-axes{margin-left:34px}.sc-plot,.sc-ylab{height:150px}.sc-res{width:100%}.sc-res .sc-chip{flex:1}.sc-remove{margin-left:0}.sc-swings{grid-template-columns:minmax(0,1fr)}.sc-mini{display:none}}
 @media(max-width:720px){
  .home-day-nav{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:8px;width:100%}.home-day-nav>div{width:auto!important;min-width:0}.home-day-nav input{width:100%;max-width:100%}#home-today{grid-column:2;justify-self:center}.home-day-nav button{padding:8px}
- .workspace-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.workspace-nav button{padding:8px 2px;min-height:44px;font-size:12px}
- .snapshot-toolbar>.row>.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);width:100%;gap:10px}.snapshot-toolbar select,.snapshot-toolbar #workspace-search-open{width:100%;max-width:100%}.snapshot-toolbar #snapinfo{grid-column:1/-1;margin:0!important}.snapshot-toolbar #livetoggle{min-height:44px}.snapshot-toolbar label{font-size:11px}.snapshot-toolbar #health{margin-top:6px!important}
  select,input:not([type=checkbox]):not([type=radio]),textarea{font-size:16px;min-height:44px;max-width:100%;box-sizing:border-box}button.ghost,.row>button{min-height:44px}.scenario-controls>div{width:100%}.scenario-controls select,.scenario-controls input{width:100%}.scenario-fixture-picker{min-width:0}.scenario-assumption>.row{gap:10px}.scenario-assumption .fixture-side{overflow-wrap:anywhere}.scenario-assumption select{max-width:100%}
 }
 
@@ -720,18 +705,7 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
   @media(max-width:640px){
     .wrap{padding:max(4px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) calc(50px + env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
     .wrap>.sub,.wide-label{display:none}
-    .wrap>h1{line-height:44px;margin:0}
-    .wrap:has(#mussim-data:not([open]))>h1{float:left}
-    #mussim-data:not([open]){margin:0 0 4px auto;width:fit-content;background:transparent;border:none;padding:0;color:var(--dim);font-size:13px}
-    .snapshot-toolbar{clear:both;padding:8px 10px 0;margin-bottom:8px}
-    .snapshot-toolbar>.row>.row{align-items:end;gap:0 8px}
-    .snapshot-toolbar #snapinfo{align-content:center;min-height:44px;padding-right:94px}
-    .snapshot-toolbar #health:empty{display:none}
-    .snapshot-toolbar:has(#health:empty) #run-data:not([open]){width:fit-content;margin:-44px 0 0 auto;position:relative}
-    .snapshot-toolbar #health:not(:empty){overflow-wrap:anywhere}
-    label[for=workspace-search-open],.home-day-nav label,.home-section-head:has(.home-day-nav) h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
-    .workspace-nav,.workspace-saved{margin-bottom:0}
-    .workspace-saved[open]{margin-bottom:12px}
+    .home-day-nav label,.home-section-head:has(.home-day-nav) h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
     .home-day-nav{grid-template-columns:44px minmax(0,1fr) 44px auto;gap:6px}
     .home-day-nav #home-today{grid-column:auto}
     .home-day-nav input{padding:6px}
@@ -888,32 +862,214 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
  .ko-stages button{padding:6px 3px}.ko-stages b{font-size:13px}
  .ko-detail{padding:10px}.ko-rates strong{font-size:17px}
 }
+  /* Shared navigation and controls */
+  html{scroll-padding-top:72px;scrollbar-gutter:stable}
+  .wrap{padding-top:max(10px,env(safe-area-inset-top))}
+  button,select,summary{touch-action:manipulation}
+  button,select,input,summary{-webkit-tap-highlight-color:transparent}
+  :is(select,input,button,summary,[tabindex]):focus-visible,.theme-field:focus-within{outline:2px solid var(--accent);outline-offset:3px}
+  select{cursor:pointer;max-width:100%;text-overflow:ellipsis;min-height:38px}
+  label{font-weight:650;letter-spacing:.055em}
+  .panel{border-radius:12px;box-shadow:0 2px 4px #09182c05}
+  .panel h2{font-size:16px;letter-spacing:-.018em}
+  .row>div:has(>select){min-width:0;max-width:100%}
+  .scroll{overscroll-behavior-inline:contain;scrollbar-color:var(--line) transparent}
+  table{font-variant-numeric:tabular-nums}
+  .nav-icon{height:19px;width:19px;flex:none;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8}
+  .mast{display:flex;flex-wrap:wrap;align-items:center;column-gap:14px;row-gap:6px;padding-bottom:7px}
+  .mast h1{display:flex;align-items:center;gap:8px;font-size:23px;letter-spacing:-.05em;margin:0 auto 0 0}
+  .mast .snapshot-toolbar[hidden],.mast:has(#mussim-data) #legacy-team-find,.mast:has(.snapshot-toolbar[hidden]) :is(#health,#run-data){display:none}
+  .mast .snapshot-toolbar{display:flex;align-items:center;gap:10px;order:1}
+  #snapinfo.status{font-size:12px;white-space:pre-line;line-height:1.35;max-width:92px;margin:0}
+  #workspace-search-launch{order:2;width:auto}
+  #workspace-search-open{display:flex;align-items:center;height:40px;justify-content:center;background:var(--panel);padding:0 14px}
+  #workspace-search-open .nav-icon{margin-right:8px}
+  .search-wide{white-space:pre}
+  #run-data{order:3}
+  #mussim-data{order:4}
+  .mast .theme-field{order:5;margin:0;position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:8px;color:var(--ink)}
+  #appearance{opacity:0;position:absolute;inset:0;min-width:0;width:100%;height:100%;padding:0}
+  .mast details>summary,.workspace-saved>summary{list-style:none;cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:600;color:var(--dim);gap:6px}
+  .mast summary::-webkit-details-marker,.workspace-saved>summary::-webkit-details-marker{display:none}
+  .mast details>summary:after{content:"";width:6px;height:6px;transform:rotate(45deg);border-right:1.6px solid currentColor;border-bottom:1.6px solid currentColor;margin:-3px 2px 0 1px}
+  .mast details[open]>summary:after{transform:rotate(225deg);margin-top:3px}
+  .mast #mussim-data:not([open]){margin:0;border:0;box-shadow:none;padding:0;background:none}
+  .mast #mussim-data:not([open])>summary span:last-child{display:none}
+  .mast #mussim-data>summary span{white-space:pre}
+  .mast #mussim-data>summary{gap:0}
+  .mast #mussim-data>summary:after{margin-left:7px}
+  .mast :is(#mussim-data,#run-data)[open],#health:not(:empty){order:6;flex:1 1 100%;min-width:0;margin:0;overflow-wrap:anywhere}
+  #health:empty{display:none}
+  .snapshot-toolbar label,.player-toolbar>h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .snapshot-toolbar #snap{background:var(--panel);font-weight:600;min-height:40px}
+  #workspace-navigation{position:relative;min-width:0;background:var(--bg);margin:0 0 14px}
+  html:not(:has(.update-banner:not([hidden]))) #workspace-navigation:not(:has(details[open], [role=alert]:not([hidden]), #workspace-notice:not([hidden]))){position:sticky;top:0;z-index:20}
+  .workspace-nav{border-bottom:1px solid var(--line);gap:8px;padding-right:225px}
+  .workspace-nav button{display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-bottom:3px solid transparent;border-radius:0;min-height:50px;color:var(--dim);background:none;padding:8px 14px;font-size:14px;font-weight:600;margin-bottom:-1px}
+  .workspace-nav button[aria-current=page]{color:var(--accent);border-color:currentColor}
+  .workspace-saved{margin:0;color:var(--dim);font-size:13px}
+  .workspace-saved>summary{position:absolute;right:0;top:0;min-height:48px;padding-inline:4px;gap:8px}
+  .workspace-saved[open]{border:1px solid var(--line);background:var(--panel);border-radius:12px;padding:4px 16px 12px;margin-top:10px}
+  .workspace-saved[open]>summary{color:var(--accent)}
+  .workspace-saved[open] .row{align-items:flex-end}
+  .workspace-saved button{min-height:38px}
+  .saved-views button{overflow-wrap:anywhere}
+  .saved-views li{max-width:100%;min-width:0}
+  #mobile-navigation.comp-pickers{display:flex;gap:12px;align-items:flex-end;margin-bottom:14px}
+  .comp-pickers>div{min-width:0}
+  #mobile-navigation.comp-pickers select{background:var(--panel);font-size:14px;min-width:198px;width:100%;font-weight:580}
+  .comp-pickers button{min-height:38px}
+  .explore-tabs .tabgroup{border:0;background:none;padding:0}
+  .explore-tabs .tabgroup>span{display:none}
+  .tabs.explore-tabs{margin-bottom:14px}
+  .tabs.explore-tabs .tabgroup>div{gap:6px;grid-template-columns:repeat(3,max-content)}
+  .tabs.explore-tabs button{padding-inline:16px;text-align:center}
+  .player-toolbar{padding:0;border:none;background:none;box-shadow:none}
+  .player-toolbar .player-studio-controls{margin:0;gap:12px}
+  .player-toolbar select{background:var(--panel);min-width:198px}
+  .player-list>.player-studio-controls,.player-list #player-filters:not([open]){display:inline-flex;vertical-align:bottom;margin:0 12px 0 0}
+  .player-list #player-filters>summary{display:list-item;min-height:38px;align-content:center;font-weight:600;cursor:pointer;color:var(--accent)}
+  .player-list .note,.club-directory .note,.daily-board>.note{margin:6px 0;line-height:1.45}
+  .club-directory .home-section-head h2{margin:0 auto 0 0}
+  .club-directory .home-section-head{justify-content:start}
+  .club-directory #workspace-club-search{min-height:38px;width:min(360px,100%)}
+  .club-directory>.row>div:last-child{flex-grow:1}
+  .club-directory .team small,.player-club abbr{display:none}
+  .club-directory .team button{font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:normal;text-align:left}
+  .club-directory .centre-badge,.player-club img.centre-badge{width:22px;height:22px;object-fit:contain;vertical-align:middle;flex:none}
+  .club-directory .compare-check{display:inline-grid;place-items:center;height:44px;width:44px;margin:0;cursor:pointer}
+  .club-directory .compare-check input{width:17px;height:17px;accent-color:var(--accent)}
+  .club-directory td,.club-directory th{padding-block:3px}
+  .club-directory .tie{max-width:none;white-space:normal}
+  .club-directory td.team{max-width:320px;white-space:normal}
+  .player-club{display:inline-flex;align-items:center;gap:4px}
+  .player-list td.tie{max-width:none}
+  .player-list th[aria-sort],.player-list td.primary-stat{color:var(--accent);font-weight:700}
+  #ri-jump{top:56px}
+  .workspace-split :is(#teamcard,#matchcard,#entitycard){top:62px;max-height:calc(100vh - 74px)}
+  #home-return{min-height:44px}
+  @media(min-width:1080px){#home-return{display:none}}
+  .daily-board .home-section-head h2{margin-bottom:0}
+  .daily-board .home-filters{gap:9px}
+  .daily-board .home-match-list{margin:10px 0 0}
+  .daily-board .home-match-list li[aria-current=true]{outline:0;box-shadow:inset 3px 0 var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--panel))}
+  .daily-board .home-match-list li:focus-visible{outline:2px solid var(--accent)}
+  .daily-board .home-match-list button{background:var(--panel);color:var(--ink);font-size:12px}
+  #home-more{width:100%;margin-top:10px}
+  @media (min-width:1080px){
+    #view:has(>.daily-board+#home-preview){display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start;gap:16px}
+    #home-preview{min-width:0}
+    .daily-board .home-filters>div{flex:1 1 0;min-width:0}
+    .daily-board .home-filters select{width:100%;min-width:0;padding-inline:6px}
+  }
+  @media(hover:hover){
+    .workspace-nav button:hover,.mast summary:hover,.workspace-saved summary:hover{color:var(--accent)}
+    .mast .theme-field:hover,button.ghost:not(:disabled):hover,select:hover{background-color:var(--panel2);color:var(--ink);border-color:var(--dim)}
+    .daily-board .home-match-list li:not([aria-current=true]):hover{background:var(--stripe)}
+    button.ghost[aria-pressed=true]:hover{color:var(--on-accent);background:var(--accent)}
+  }
+  @media (max-width:950px){
+    .search-wide,.workspace-saved>summary span{display:none}
+    .workspace-saved>summary{width:44px;justify-content:center}
+    .workspace-nav{padding-right:46px;gap:1px}
+    .workspace-nav button{padding-inline:10px}
+    .mast{column-gap:9px}
+    .mast #mussim-data:not([open])>summary span{display:none}
+  }
+  @media (max-width:760px){
+    html{scrollbar-gutter:auto}
+    .wrap{padding-top:max(5px,env(safe-area-inset-top))}
+    .mast{column-gap:8px;row-gap:2px;padding-bottom:4px}
+    .mast h1{font-size:20px;gap:6px}
+    .mast h1 svg{width:26px;height:26px}
+    .mast #workspace-search-open{height:44px;padding:0 10px;background:none;border:0;font-size:13px;font-weight:600}
+    #workspace-search-open .nav-icon{margin-right:5px}
+    .mast .theme-field{order:3}
+    .mast #mussim-data{order:2}
+    .mast .snapshot-toolbar{order:4;flex:1 1 65%;min-width:0}
+    .snapshot-toolbar #snap{min-width:0;width:auto;min-height:44px;font-size:16px;padding-inline:7px}
+    #snapinfo.status{max-width:88px;flex:1 1 90px;font-size:11.5px}
+    .mast #run-data{order:5}
+    .mast summary{padding:0 3px}
+    #workspace-navigation{margin-bottom:10px}
+    .workspace-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0}
+    .workspace-nav button{font-size:11.5px;min-height:54px;padding:6px 0;flex-direction:column;gap:2px}
+    .workspace-saved>summary{min-height:54px}
+    .workspace-saved[open]{padding:5px 12px 12px}
+    .workspace-saved button{min-height:44px}
+    .workspace-saved input:not([type=checkbox]){min-width:0}
+    #mobile-navigation.comp-pickers,.player-toolbar .player-studio-controls,.club-directory>.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:0 0 10px}
+    #mobile-navigation.comp-pickers select,.player-toolbar select,.club-directory select{min-width:0;min-height:44px;width:100%;font-size:16px;padding-inline:6px;max-width:100%}
+    .player-toolbar .player-studio-controls{margin:0}
+    .player-toolbar{margin-bottom:10px}
+    .player-list>.player-studio-controls{max-width:64%}
+    .player-list>.player-studio-controls select{width:100%}
+    .comp-pickers [data-open-time-machine]{display:none}
+    .panel h2{font-size:15px}
+    .club-directory .home-section-head{gap:7px}
+    .club-directory .home-section-head button{font-size:12px;padding-inline:8px}
+    .club-directory>.row>div{min-width:0}
+    .club-directory input{max-width:100%}
+    .club-directory table{width:100%;min-width:0}
+    .club-directory .team:is(td,th){position:static;width:auto!important;max-width:none!important;white-space:normal}
+    .club-directory .team small{display:block;color:var(--dim);font-size:11px;font-weight:450;line-height:1.35;padding-bottom:6px}
+    .club-directory .team button{overflow-wrap:anywhere}
+    .club-directory .tie{display:none}
+    .club-directory :is(td,th){padding-inline:4px}
+    .club-directory :is(td,th):nth-last-child(-n+2){text-align:center;width:70px}
+    .club-directory td button.follow-button{padding-inline:6px}
+    .player-club>span{display:none}
+    .player-club abbr{display:inline;text-decoration:none;font-weight:600;font-size:11px}
+    .player-list :is(td,th){padding-inline:6px}
+    .player-list :is(td,th).tie{width:auto!important;min-width:0!important;max-width:none!important}
+    .player-list :is(th,td).tie{max-width:90px!important;white-space:normal}
+    .player-list [data-player-profile]{min-height:44px;overflow-wrap:anywhere;white-space:normal}
+    .daily-board .home-filters{gap:6px}
+    .daily-board .home-match-list>li.home-match-row{padding:9px 8px;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+    .daily-board .home-match-list button{font-size:11.5px;line-height:1.25;max-width:80px;padding:6px}
+  }
+  @media(max-width:365px){
+    .mast{column-gap:4px}
+    .mast #workspace-search-open{font-size:0;min-width:44px}
+    #workspace-search-open .nav-icon{margin:0}
+    .workspace-nav button{font-size:11px}
+    .mast .snapshot-toolbar{gap:4px}
+    #snapinfo.status{font-size:10.5px;min-width:68px}
+    .mast #run-data>summary{font-size:11px}
+    .mast .snapshot-toolbar{flex-basis:196px}
+    .mast .snapshot-toolbar #snap{padding-inline:3px}
+    .home-day-nav{grid-template-columns:44px minmax(0,1fr) 44px}
+    .home-day-nav #home-today{grid-column:1/-1}
+    .home-day-nav input{max-width:100%}
+    .daily-board .home-match-list>li.home-match-row{grid-template-columns:minmax(0,1fr)}
+    .daily-board .home-match-list button{max-width:none;width:100%}
+    .daily-board .home-filters,.club-directory>.row,#mobile-navigation.comp-pickers,.player-toolbar .player-studio-controls{grid-template-columns:minmax(0,1fr)}
+    .daily-board .home-match-list .fixture-team-code{white-space:nowrap}
+  }
 </style>
 <link rel="manifest" href="/MusSim/manifest.webmanifest"><link rel="apple-touch-icon" href="/MusSim/apple-touch-icon.png"><link rel="icon" href="/MusSim/icon.svg"></head>
 <body>
 <div class="wrap">
-  <h1>MusSim</h1>
-  <div class="sub">Match previews, club performance and season forecasts.</div>
-
-  <div class="panel snapshot-toolbar">
-    <div class="row" style="justify-content:space-between">
-      <div class="row">
-        <div><label for="snap">Snapshot</label><select id="snap"></select></div>
-        <div id="legacy-team-find"><label for="find">Find a team</label><input id="find" list="teamlist"
-          placeholder="any competition…" autocomplete="off" style="background:var(--panel2);
-          color:var(--ink);border:1px solid var(--line);border-radius:7px;padding:7px 9px;
-          font:inherit;font-size:13px;width:210px"><datalist id="teamlist"></datalist></div>
-        <div id="workspace-search-launch" hidden><label for="workspace-search-open">Search football</label><button class="ghost" id="workspace-search-open">Search football…</button></div>
-        <div id="snapinfo" class="status" style="margin:0 0 6px"></div>
-      </div>
-
+  <header class="mast">
+    <h1><svg viewBox="0 0 32 32" width="30" height="30" fill="none" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="var(--accent)"/><g stroke="var(--on-accent)" stroke-width="1.8" stroke-linejoin="round"><rect x="6" y="8" width="20" height="16" rx="2"/><path d="M16 8v16"/><circle cx="16" cy="16" r="3.6"/></g></svg>MusSim</h1>
+    <div id="legacy-team-find"><label for="find">Find a team</label><input id="find" list="teamlist" placeholder="Any competition…" autocomplete="off"><datalist id="teamlist"></datalist></div>
+    <div id="workspace-search-launch" hidden>
+      <button class="ghost" id="workspace-search-open" aria-label="Search football"><svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><circle cx="10" cy="10" r="6.75"/><path d="M15 15l6 6"/></svg>Search<span class="search-wide"> football</span></button>
     </div>
-    <div id="health" style="margin-top:10px"><span class="note" role="status">Loading dashboard…</span></div>
+    <label class="theme-field" title="Theme">
+      <svg viewBox="0 0 24 24" class="nav-icon" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path fill="currentColor" d="M12 3a9 9 0 0 0 0 18Z"/></svg>
+      <select id="appearance" aria-label="Theme"><option value="system">Device theme</option><option value="light">Light</option><option value="dark">Dark</option></select>
+    </label>
+    <div class="snapshot-toolbar">
+      <div><label for="snap">Snapshot</label><select id="snap"></select></div>
+      <div id="snapinfo" class="status"></div>
+    </div>
     <details id="run-data" class="health-details"><summary>Run &amp; data</summary>
       <p id="generation-info" class="note"></p><div id="pipeline-info"></div>
       <button id="livetoggle" class="ghost">Run one live…</button>
     </details>
-  </div>
+    <div id="health"><span class="note" role="status">Loading dashboard…</span></div>
+  </header>
 
   <div class="panel" id="livepanel" hidden>
     <h3>Live run — moves a knob and re-simulates now, at the cost of the wait</h3>
@@ -1224,7 +1380,12 @@ function clubDirectoryHtml(){
   byName.set(name,e);
  }
  const all=[...byName.values()].sort((a,b)=>a.name.localeCompare(b.name)),q=WORKSPACE.normaliseSearch(WORKSPACE_CLUB_QUERY).trim(),rows=all.filter(e=>WORKSPACE.normaliseSearch(e.name).includes(q));
- return `<div class="panel"><div class="home-section-head"><h2>Clubs</h2><button class="ghost" data-open-performance>Analyse performance</button><button class="ghost" id="club-open-comparison">Compare ${CLUB_COMPARE.length?CLUB_COMPARE.length+' clubs':'clubs'}</button></div><div class="row">${clubSelect('club-directory-view','Workspace',[['directory','Club directory'],['compare','Compare clubs']],CLUB_VIEW)}<div><label for="workspace-club-search">Find a club</label><input id="workspace-club-search" value="${esc(WORKSPACE_CLUB_QUERY)}" placeholder="Name in any competition"></div></div><p class="note">${rows.length} of ${all.length} clubs · selected snapshot · choose two to four to compare</p><div class="scroll"><table><thead><tr><th class="team">Team</th><th>Club page</th><th class="tie">Competitions</th><th>Compare</th><th>Following</th></tr></thead><tbody>${rows.map(e=>`<tr>${teamTd(e.name)}<td><button class="ghost" data-club-open="${esc(e.name)}">Open club</button></td><td class="tie">${e.competitions.map(c=>esc(label(c.competition))).join(' · ')}</td><td><input type="checkbox" data-compare-club="${esc(e.name)}" aria-label="Compare ${esc(e.name)}"${CLUB_COMPARE.includes(e.name)?' checked':''}></td><td>${workspaceFollowButton(e.name)}</td></tr>`).join('')}</tbody></table></div></div>`;
+ return `<div class="panel club-directory"><div class="home-section-head"><h2>Clubs</h2><button class="ghost" data-open-performance>Analyse performance</button><button class="ghost" id="club-open-comparison">Compare ${CLUB_COMPARE.length?CLUB_COMPARE.length+' clubs':'clubs'}</button></div><div class="row">${clubSelect('club-directory-view','Workspace',[['directory','Club directory'],['compare','Compare clubs']],CLUB_VIEW)}<div><label for="workspace-club-search">Find a club</label><input id="workspace-club-search" value="${esc(WORKSPACE_CLUB_QUERY)}" placeholder="Club name"></div></div><p class="note">${rows.length} of ${all.length} clubs · selected snapshot · choose two to four to compare</p><div class="scroll"><table><thead><tr><th class="team">Club</th><th class="tie">Competitions</th><th>Compare</th><th>Following</th></tr></thead><tbody>${rows.map(e=>{
+   const competitions=e.competitions.map(c=>esc(label(c.competition))).join(' · ');
+   return `<tr><td class="team"><button type="button" class="text-button" data-club-open="${esc(e.name)}">${centreBadge(e.name)}${esc(e.name)}</button><small>${competitions}</small></td>
+    <td class="tie">${competitions}</td><td><label class="compare-check"><input type="checkbox" data-compare-club="${esc(e.name)}" aria-label="Compare ${esc(e.name)}"${CLUB_COMPARE.includes(e.name)?' checked':''}></label></td>
+    <td>${workspaceFollowButton(e.name)}</td></tr>`;
+ }).join('')}</tbody></table></div></div>`;
 }
 async function drawClubDirectory(){
  const result=RESULT,token=++CLUB_RENDER;await ensureClubData();
@@ -1439,9 +1600,12 @@ function chooseWorkspaceSection(section) {
   else if(section==='races'&&isExtra(TAB))TAB=RESULT.leagues[0]?.competition||RESULT.uefa[0]?.competition;
   else if(section==='players') {
     if(![...RESULT.leagues,...RESULT.uefa,...(RESULT.cups||[])].some(b=>b.competition===TAB))TAB=RESULT.leagues[0]?.competition||RESULT.uefa[0]?.competition;
-    VIEWSEL[kindOf(TAB)]='stats';HUBSEL='players';
+    // The player route carries its own view without changing the competition picker.
   }
-  render(true);return true;
+  render(true);
+  if(typeof window.scrollTo==='function')window.scrollTo(0,0);
+  if(KEYBOARD_MODE)document.querySelector?.(`[data-workspace="${section}"]`)?.focus({preventScroll:true});
+  return true;
 }
 function oddsPrefsHtml(prefs) {
   if(!ODDS)return '';
@@ -1450,11 +1614,20 @@ function oddsPrefsHtml(prefs) {
       ${[['result','Result %'],['twoWay','Two-way %'],['outright','Season %']].map(([k,name])=>`<div><label for="odds-${k}">${name}</label><input id="odds-${k}" type="number" inputmode="decimal" min="0" max="50" step="0.5" value="${od[k]}"${od.mode==="margin"?"":" disabled"}></div>`).join('')}</div>
       <p class="note odds-note">Decimal odds are estimates. Each margin increases the implied probabilities proportionally across match results, yes/no markets or season outcomes. At 50%, fair odds are 2.00 and a 5% margin gives 1.90. Minimum 1.01.</p>`;
 }
+const sectionArt={
+ home:'M3 10 12 3l9 7v10H14v-6h-4v6H3Z',
+ races:'M7 3h10v6a5 5 0 0 1-10 0ZM7 5H3q0 6 5 6m9-6h4q0 6-5 6M12 14v6m-5 1h10',
+ clubs:'m12 2 8 3v6q0 7-8 11-8-4-8-11V5ZM8 10h8m-4-4v8',
+ players:'M15 21v-2a6 5 0 0 0-12 0v2M13 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0Zm4-3a4 4 0 0 1 0 7m0 3q4 1 4 5v2',
+ explore:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-5-4-2.4 5.6L8 16l2.4-5.6Z',
+ saved:'M6 3h12v18l-6-4-6 4Z'
+};
+function navIcon(id){return `<svg class="nav-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="${sectionArt[id]}"/></svg>`;}
 function workspaceNavHtml() {
   const prefs=workspacePreferences();
   return `<nav class="workspace-nav" aria-label="Main navigation">${WORKSPACE.SECTIONS.map(([id,name])=>
-    `<button data-workspace="${id}" aria-current="${WORKSPACE_SECTION===id?'page':'false'}">${name}</button>`).join('')}</nav>
-    <details id="workspace-saved" class="workspace-saved"${WORKSPACE_SAVED_OPEN?' open':''}><summary>Saved views & preferences</summary>
+    `<button data-workspace="${id}" aria-current="${WORKSPACE_SECTION===id?'page':'false'}">${navIcon(id)}${name}</button>`).join('')}</nav>
+    <details id="workspace-saved" class="workspace-saved"${WORKSPACE_SAVED_OPEN?' open':''}><summary aria-label="Saved views &amp; preferences" title="Saved views &amp; preferences">${navIcon("saved")}<span>Saved views &amp; preferences</span></summary>
       <div class="row" style="margin-top:12px"><div><label for="workspace-view-name">Save this view as</label><input id="workspace-view-name" maxlength="100" placeholder="e.g. Title race this week"></div>
       <button class="ghost" id="workspace-save">Save view</button><div><label for="workspace-landing">Start on</label><select id="workspace-landing">${WORKSPACE.SECTIONS.map(([id,name])=>`<option value="${id}"${prefs.landing===id?' selected':''}>${name}</option>`).join('')}</select></div>
       <button class="ghost" id="workspace-export">Export preferences</button><div><label for="workspace-import">Import preferences</label><input type="file" accept="application/json,.json" id="workspace-import"></div></div>
@@ -1469,7 +1642,7 @@ function wireWorkspace(root=document) {
   root.querySelectorAll?.('[data-player]').forEach(b=>b.onclick=()=>openPlayer('player:fotmob:'+b.dataset.player));
   root.querySelectorAll?.('[data-player-profile]').forEach(b=>b.onclick=()=>openPlayerProfile(b.dataset.playerProfile));
   root.querySelectorAll?.('[data-squad-intelligence]').forEach(b=>b.onclick=()=>openSquadContributions(b.dataset.squadIntelligence));
-  const saved=$('workspace-saved');if(saved)saved.ontoggle=()=>{if(saved.isConnected)WORKSPACE_SAVED_OPEN=saved.open;};
+  const saved=$('workspace-saved');if(saved)saved.ontoggle=()=>{if(saved.isConnected){WORKSPACE_SAVED_OPEN=saved.open;if(saved.open&&saved.getBoundingClientRect().top<0)$('workspace-navigation').scrollIntoView({block:'start'});}};
   root.querySelectorAll?.('[data-workspace]').forEach(b=>b.onclick=()=>chooseWorkspaceSection(b.dataset.workspace));
   root.querySelectorAll?.('[data-follow]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();followWorkspaceClub(b.dataset.follow);});
   root.querySelectorAll?.('[data-workspace-comp]').forEach(b=>b.onclick=()=>{TAB=b.dataset.workspaceComp;WORKSPACE_SECTION='races';TEAM_PAGE=false;FOCUS=null;render(true);});
@@ -1525,13 +1698,13 @@ function homeRows(data){return MC.agendaRows(RESULT,data,playersPayload(),BADGES
 function homeHtml(data=AGENDA_CACHE.get(RESULT.source?.projection_sha256)){
  const day=AGENDA_DATE||MC.ukDay(new Date().toISOString()),rows=data?homeRows(data):[],selected=rows.find(f=>f.id===HOME_MATCH)||rows[0],comps=[...new Set((data?.fixtures||[]).map(f=>f.competition))].sort((a,b)=>COMP_ORDER.indexOf(a)-COMP_ORDER.indexOf(b)||a.localeCompare(b));
  const issues=WORKSPACE.snapshotIssues(RESULT),visible=rows.slice(0,HOME_LIMIT);
- return `<div class="panel"><div class="home-section-head"><h2>Matches</h2><div class="row home-day-nav"><button class="ghost" id="home-previous" aria-label="Previous day">←</button><div><label for="home-date">Match day</label><input type="date" id="home-date" value="${esc(day)}"></div><button class="ghost" id="home-next" aria-label="Next day">→</button><button class="ghost" id="home-today">Today</button></div></div><div class="row home-filters">${clubSelect('home-comp','Competition',[['all','Every competition'],...comps.map(c=>[c,label(c)])],AGENDA_COMP)}${clubSelect('home-scope','Show',[['all','Every fixture'],['following','Followed fixtures']],AGENDA_SCOPE)}${clubSelect('workspace-matches-view','Matches',[['agenda','Daily matches'],['stakes','Big matches']],MATCHES_VIEW)}</div><p class="note">${rows.length} confirmed fixtures · ${esc(day)} · chronological order</p>
+ return `<div class="panel daily-board"><div class="home-section-head"><h2>Matches</h2><div class="row home-day-nav"><button class="ghost" id="home-previous" aria-label="Previous day">←</button><div><label for="home-date">Match day</label><input type="date" id="home-date" value="${esc(day)}"></div><button class="ghost" id="home-next" aria-label="Next day">→</button><button class="ghost" id="home-today">Today</button></div></div><div class="row home-filters">${clubSelect('home-comp','Competition',[['all','Every competition'],...comps.map(c=>[c,label(c)])],AGENDA_COMP)}${clubSelect('home-scope','Show',[['all','Every fixture'],['following','Followed fixtures']],AGENDA_SCOPE)}${clubSelect('workspace-matches-view','Matches',[['agenda','Daily matches'],['stakes','Big matches']],MATCHES_VIEW)}</div><p class="note">${rows.length} confirmed fixtures · ${esc(day)} · chronological order</p>
  ${issues.length?`<details class="source-warning"><summary>Historical forecast needs review · ${issues.length} invalid probabilities</summary>${issues.map(i=>`<p class="note">${esc(label(i.competition))} · ${esc(i.team)} · ${esc(i.metric)}: ${esc(String(i.value))}</p>`).join('')}</details>`:''}
- ${!data?'<p class="note">Loading matches…</p>':rows.length?`<ul class="fixture-list home-match-list">${visible.map(f=>`<li class="home-match-row" data-home-fixture="${esc(f.id)}" data-home-match="${esc(f.id)}" tabindex="0" aria-label="Preview ${esc(f.home+' v '+f.away)}" aria-current="${f.id===selected?.id?'true':'false'}"><div class="home-match-summary">${WORKSPACE.fixtureHtml(f,label(f.competition),{badge:centreBadge})}</div><button class="ghost" data-centre="${esc(MC.fixtureKey(f))}" data-centre-comp="${esc(f.competition)}">Open match centre</button></li>`).join('')}</ul>${rows.length>5?`<button class="ghost" id="home-more">${HOME_LIMIT<rows.length?'Show more · '+(rows.length-visible.length)+' more matches':'Show fewer'}</button>`:''}`:'<p class="note" role="status">No confirmed matches are stored for this day and competition. Try another day.</p>'}</div>
+ ${!data?'<p class="note">Loading matches…</p>':rows.length?`<ul class="fixture-list home-match-list">${visible.map(f=>`<li class="home-match-row" data-home-fixture="${esc(f.id)}" data-home-match="${esc(f.id)}" tabindex="0" aria-label="Preview ${esc(f.home+' v '+f.away)}" aria-current="${f.id===selected?.id?'true':'false'}"><div class="home-match-summary">${WORKSPACE.fixtureHtml(f,label(f.competition),{badge:centreBadge})}</div><button class="ghost" data-centre="${esc(MC.fixtureKey(f))}" data-centre-comp="${esc(f.competition)}">Match Centre</button></li>`).join('')}</ul>${rows.length>5?`<button class="ghost" id="home-more">${HOME_LIMIT<rows.length?'Show more · '+(rows.length-visible.length)+' more matches':'Show fewer'}</button>`:''}`:'<p class="note" role="status">No confirmed matches are stored for this day and competition. Try another day.</p>'}</div>
 
  ${selected?`<section id="home-preview" data-home-preview="${esc(selected.id)}" aria-live="polite"><div class="panel"><p class="note">Loading match preview…</p></div></section>`:''}`;
 }
-function homePreviewHtml(f,data){return `<div class="panel"><div class="home-section-head"><div><div class="eyebrow">MATCH PREVIEW</div><h2>${centreBadge(f.home)}${esc(f.home)} ${f.result?f.result.join('–'):'v'} ${centreBadge(f.away)}${esc(f.away)}</h2><p class="note">${esc(WORKSPACE.kickoffLabel(f.kickoff,f.competition))} · ${esc(label(f.competition))}</p></div></div></div>${centrePreviewHtml(data)}`;}
+function homePreviewHtml(f,data){return `<div class="panel"><div class="home-section-head"><div><div class="eyebrow">MATCH PREVIEW</div><h2>${centreBadge(f.home)}${esc(f.home)} ${f.result?f.result.join('–'):'v'} ${centreBadge(f.away)}${esc(f.away)}</h2><p class="note">${esc(WORKSPACE.kickoffLabel(f.kickoff,f.competition))} · ${esc(label(f.competition))}</p></div><button class="ghost" id="home-return">↑ Fixtures</button></div></div>${centrePreviewHtml(data)}`;}
 async function drawHome(){
  const result=RESULT,key=result.source?.projection_sha256,date=result.source?.date;
  if(!AGENDA_DATE)AGENDA_DATE=MC.ukDay(new Date().toISOString());
@@ -1550,14 +1723,29 @@ async function drawHome(){
  $('home-scope').onchange=e=>{AGENDA_SCOPE=e.target.value;HOME_MATCH='';HOME_LIMIT=5;writeHash(true);drawHome();$('home-scope')?.focus({preventScroll:true});};
  $('home-comp').onchange=e=>{AGENDA_COMP=e.target.value;HOME_MATCH='';HOME_LIMIT=5;writeHash(true);drawHome();$('home-comp')?.focus({preventScroll:true});};
  if($('home-more'))$('home-more').onclick=()=>{HOME_LIMIT=HOME_LIMIT<rows.length?rows.length:5;if(HOME_LIMIT===5&&!rows.slice(0,5).some(f=>f.id===HOME_MATCH))HOME_MATCH=rows[0]?.id||'';drawHome();$('home-more')?.focus({preventScroll:true});};
- $('view').querySelectorAll('[data-home-match]').forEach(b=>{const select=()=>{HOME_MATCH=b.dataset.homeMatch;writeHash(true);drawHome();$('view').querySelector(`[data-home-match="${CSS.escape(HOME_MATCH)}"]`)?.focus({preventScroll:true});};b.onclick=e=>{if(!e.target.closest('button'))select();};b.onkeydown=e=>{if(e.target===b&&['Enter',' '].includes(e.key)){e.preventDefault();select();}};});
- wireMatchCentreLinks($('view'));
- afterRender();if(!selected)return;
+ const activeRow=()=>$('view').querySelector('[data-home-match][aria-current=true]');
+ $('view').querySelectorAll('[data-home-match]').forEach(b=>{
+  const select=async()=>{
+   HOME_MATCH=b.dataset.homeMatch;writeHash(true);
+   const pending=drawHome(),target=$('home-preview');
+   if(window.innerWidth<1080&&target){
+    target.tabIndex=-1;target.focus({preventScroll:true});
+    await pending;
+    if(target.isConnected&&document.activeElement===target)target.scrollIntoView({block:'start'});
+   }else activeRow()?.focus({preventScroll:true});
+  };
+  b.onclick=e=>{if(!e.target.closest('button'))select();};
+  b.onkeydown=e=>{if(e.target===b&&['Enter',' '].includes(e.key)){e.preventDefault();select();}};
+ });
+ wireContributingMatches($('view'),'home','matches');
+ afterRender();restoreViewControl($('view'));if(!selected)return;
  const q=new URLSearchParams({date,pr:key,competition:selected.competition,home:selected.home,away:selected.away,day:selected.kickoff.slice(0,10)}),cache=key+'|'+q.toString();
  try{
   if(!MATCH_CENTRE_CACHE.has(cache)){if(!HOME_LOADS.has(cache))HOME_LOADS.set(cache,jget('/api/match-centre?'+q).then(d=>{MATCH_CENTRE_CACHE.set(cache,d);return d;}).finally(()=>HOME_LOADS.delete(cache)));await HOME_LOADS.get(cache);}
   if(RESULT!==result||WORKSPACE_SECTION!=='home'||MATCH_PAGE||HOME_MATCH!==selected.id)return;
-  const target=$('home-preview');if(!target||target.dataset.homePreview!==selected.id)return;target.innerHTML=homePreviewHtml(selected,MATCH_CENTRE_CACHE.get(cache));afterRender();
+  const target=$('home-preview');if(!target||target.dataset.homePreview!==selected.id)return;target.innerHTML=homePreviewHtml(selected,MATCH_CENTRE_CACHE.get(cache));
+  $('home-return').onclick=()=>{const row=activeRow();row?.focus({preventScroll:true});row?.scrollIntoView({block:'center'});};
+  afterRender();
  }catch(e){if(RESULT===result&&HOME_MATCH===selected.id&&$('home-preview'))$('home-preview').innerHTML=`<div class="panel" role="alert">Preview unavailable: ${esc(e.message)}</div>`;}
 }
 function drawWorkspaceClubs() {return CLUB_VIEW==='compare'?drawClubComparison():drawClubDirectory();}
@@ -1579,7 +1767,9 @@ function positionFilterNote(data){
 }
 function playerOverviewHtml(){
  const data=WORKSPACE.playerOverview(RESULT,playersPayload(),{competition:PLAYER_SCOPE,team:PLAYER_EVIDENCE_TEAM,sort:PLAYER_OVERVIEW_SORT,query:PLAYER_QUERY,position:PLAYER_POSITION,positions:positionsLookup()}),index=WORKSPACE.playerEvidenceIndex(RESULT,playersPayload());
- return `<div class="panel"><h2>Overview</h2><div class="row player-studio-controls">${clubSelect('player-overview-sort','Sort by',WORKSPACE.OVERVIEW_METRICS,PLAYER_OVERVIEW_SORT)}</div><details id="player-filters"${PLAYER_FILTERS_OPEN?' open':''}><summary>Filters${PLAYER_EVIDENCE_TEAM!=='all'?' · '+esc(PLAYER_EVIDENCE_TEAM):''}${positionFilterLabel()}${PLAYER_QUERY?' · '+esc(PLAYER_QUERY):''}</summary><div class="row player-studio-controls">${clubSelect('player-discovery-club','Club',[['all','Every club'],...index.clubs.map(t=>[t,t])],PLAYER_EVIDENCE_TEAM)}${positionFilterControl()}<div><label for="player-search-query">Find a player</label><input type="search" id="player-search-query" value="${esc(PLAYER_QUERY)}" placeholder="Name or club" autocomplete="off"></div></div></details><p class="note"><b>G/A</b> goals + assists · <b>xG/A</b> xG + xA · <b>xA</b> expected assists · covered appearances only · xG includes penalties · — incomplete or unavailable</p>${!data.available?'<p class="note">Player evidence unavailable in this snapshot.</p>':!data.rows.length?'<p class="note">No players in this selection.</p>':`<p class="note" data-overview-count="${data.total}" data-overview-position="${esc(PLAYER_POSITION)}">${data.rows.length} of ${data.total} players · names open profiles${positionFilterNote(data)}</p><div class="scroll"><table><thead><tr><th class="team">Player</th><th class="tie">Club</th><th>MIN</th>${WORKSPACE.OVERVIEW_METRICS.map(([,name])=>`<th>${esc(name)}</th>`).join('')}</tr></thead><tbody>${data.rows.map(r=>`<tr data-overview-player="${esc(r.id)}"><td class="team">${playerProfileLink(r.id,r.name)}</td><td class="tie">${r.teams.map(t=>`${centreBadge(t)}${esc(t)}`).join(' / ')||'—'}</td>${['minutes',...WORKSPACE.OVERVIEW_METRICS.map(([k])=>k)].map(k=>`<td data-overview-stat="${k}" data-value="${r.metrics[k]??''}">${playerValueLabel(r.metrics[k],k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}</div>`;
+ const metrics=[...WORKSPACE.OVERVIEW_METRICS].sort(([a],[b])=>Number(b===PLAYER_OVERVIEW_SORT)-Number(a===PLAYER_OVERVIEW_SORT));
+ const columns=[metrics[0],['minutes','Min'],...metrics.slice(1)];
+ return `<div class="panel player-list"><div class="row player-studio-controls">${clubSelect('player-overview-sort','Sort by',WORKSPACE.OVERVIEW_METRICS,PLAYER_OVERVIEW_SORT)}</div><details id="player-filters"${PLAYER_FILTERS_OPEN?' open':''}><summary>Filters${PLAYER_EVIDENCE_TEAM!=='all'?' · '+esc(PLAYER_EVIDENCE_TEAM):''}${positionFilterLabel()}${PLAYER_QUERY?' · '+esc(PLAYER_QUERY):''}</summary><div class="row player-studio-controls">${clubSelect('player-discovery-club','Club',[['all','Every club'],...index.clubs.map(t=>[t,t])],PLAYER_EVIDENCE_TEAM)}${positionFilterControl()}<div><label for="player-search-query">Find a player</label><input type="search" id="player-search-query" value="${esc(PLAYER_QUERY)}" placeholder="Name or club" autocomplete="off"></div></div></details><p class="note"><b>G/A</b> goals + assists · <b>xG/A</b> xG + xA · <b>xA</b> expected assists · covered appearances only · xG includes penalties · — incomplete or unavailable</p>${!data.available?'<p class="note">Player evidence unavailable in this snapshot.</p>':!data.rows.length?'<p class="note">No players in this selection.</p>':`<p class="note" data-overview-count="${data.total}" data-overview-position="${esc(PLAYER_POSITION)}">${data.rows.length} of ${data.total} players · names open profiles${positionFilterNote(data)}</p><div class="scroll"><table><thead><tr><th class="team">Player</th><th class="tie">Club</th>${columns.map(([k,name])=>`<th${k===PLAYER_OVERVIEW_SORT?' aria-sort="descending"':''}>${esc(name)}</th>`).join('')}</tr></thead><tbody>${data.rows.map(r=>`<tr data-overview-player="${esc(r.id)}"><td class="team">${playerProfileLink(r.id,r.name)}</td><td class="tie">${r.teams.map(t=>`<span class="player-club">${centreBadge(t)}<span>${esc(t)}</span><abbr title="${esc(t)}" aria-label="${esc(t)}">${esc(WORKSPACE.teamCode(t))}</abbr></span>`).join(' / ')||'—'}</td>${columns.map(([k])=>`<td${k===PLAYER_OVERVIEW_SORT?' class="primary-stat"':''} data-overview-stat="${k}" data-value="${r.metrics[k]??''}">${playerValueLabel(r.metrics[k],k)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`}</div>`;
 }
 function playerComparisonHtml(){
  const index=WORKSPACE.playerEvidenceIndex(RESULT,playersPayload()),q=WORKSPACE.normaliseSearch(PLAYER_QUERY).trim(),choices=index.entities.filter(e=>!PLAYER_COMPARE.includes(e.id)&&WORKSPACE.normaliseSearch([e.name,...e.teams].join(' ')).includes(q)),data=WORKSPACE.playerComparison(RESULT,playersPayload(),PLAYER_COMPARE,{competition:PLAYER_SCOPE,team:PLAYER_EVIDENCE_TEAM,unit:PLAYER_COMPARE_UNIT,minimum:PLAYER_DISCOVERY_MIN});
@@ -1639,7 +1829,7 @@ function openPlayerProfile(id){
 }
 function openSquadContributions(team){const scope=CLUB_SCOPE==='leagues'?RESULT.leagues.find(b=>b.teams.some(t=>t.team===team))?.competition:CLUB_SCOPE;if(!scope){WORKSPACE_NOTICE='Choose one covered domestic league to explore player contributions.';render();return;}PLAYER_WORKSPACE_VIEW='squad';PLAYER_SQUAD_TEAM=team;PLAYER_SCOPE=scope;PLAYER_FOCUS=null;FOCUS=null;TEAM_PAGE=false;MATCH_PAGE=false;MATCH_FOCUS=null;WORKSPACE_SECTION='players';render(true);}
 function wirePlayerStudio(){
- const selectors=[['player-compare-unit',v=>PLAYER_COMPARE_UNIT=v],['player-overview-sort',v=>PLAYER_OVERVIEW_SORT=v],['player-workspace-view',v=>{PLAYER_WORKSPACE_VIEW=v;if(v==='leaders'&&!['finishing','xg90','shots'].includes(PLAYER_METRIC))PLAYER_METRIC='finishing';}],['player-evidence-scope',v=>PLAYER_SCOPE=v],['player-discovery-stat',v=>PLAYER_DISCOVERY_STAT=v],['player-discovery-unit',v=>PLAYER_DISCOVERY_UNIT=v],['player-discovery-min',v=>PLAYER_DISCOVERY_MIN=Number(v)],['player-discovery-club',v=>PLAYER_EVIDENCE_TEAM=v],['player-position',v=>PLAYER_POSITION=v],['player-profile-club',v=>PLAYER_EVIDENCE_TEAM=v],['player-percentile-comp',v=>PLAYER_PERCENTILE_COMP=v],['player-similar-comp',v=>PLAYER_SIMILAR_COMP=v],['player-similar-by',v=>PLAYER_SIMILAR_BY=v],['player-squad-club',v=>PLAYER_SQUAD_TEAM=v],['player-squad-metric',v=>PLAYER_SQUAD_METRIC=v],['workspace-player-comp',v=>TAB=v]];
+ const selectors=[['player-compare-unit',v=>PLAYER_COMPARE_UNIT=v],['player-overview-sort',v=>{PLAYER_OVERVIEW_SORT=v;const box=document.querySelector('.player-list .scroll');if(box)box.scrollLeft=0;}],['player-workspace-view',v=>{PLAYER_WORKSPACE_VIEW=v;if(v==='leaders'&&!['finishing','xg90','shots'].includes(PLAYER_METRIC))PLAYER_METRIC='finishing';}],['player-evidence-scope',v=>PLAYER_SCOPE=v],['player-discovery-stat',v=>PLAYER_DISCOVERY_STAT=v],['player-discovery-unit',v=>PLAYER_DISCOVERY_UNIT=v],['player-discovery-min',v=>PLAYER_DISCOVERY_MIN=Number(v)],['player-discovery-club',v=>PLAYER_EVIDENCE_TEAM=v],['player-position',v=>PLAYER_POSITION=v],['player-profile-club',v=>PLAYER_EVIDENCE_TEAM=v],['player-percentile-comp',v=>PLAYER_PERCENTILE_COMP=v],['player-similar-comp',v=>PLAYER_SIMILAR_COMP=v],['player-similar-by',v=>PLAYER_SIMILAR_BY=v],['player-squad-club',v=>PLAYER_SQUAD_TEAM=v],['player-squad-metric',v=>PLAYER_SQUAD_METRIC=v],['workspace-player-comp',v=>TAB=v]];
  const redraw=focus=>{drawWorkspacePlayers();writeHash(true);if(focus)$(focus)?.focus({preventScroll:true});};
  for(const [id,set] of selectors){const el=$(id);if(el)el.onchange=()=>{set(el.value);redraw(id);};}
  $('view').querySelectorAll('[data-similar-compare]').forEach(b=>b.onclick=()=>{PLAYER_COMPARE=[PLAYER_PROFILE_ID,b.dataset.similarCompare];PLAYER_WORKSPACE_VIEW='compare';PLAYER_EVIDENCE_TEAM='all';PLAYER_QUERY='';redraw();});
@@ -1658,7 +1848,7 @@ function drawWorkspacePlayers() {
  if(!block){$('view').innerHTML='<div class="panel">No player competition is available.</div>';return;}
  if(PLAYER_WORKSPACE_VIEW==='leaders'&&!['finishing','xg90','shots'].includes(PLAYER_METRIC))PLAYER_METRIC='finishing';
  const ready=playersSettled(),body=!ready?'<div class="panel"><p class="note">Loading player evidence…</p></div>':PLAYER_WORKSPACE_VIEW==='overview'?playerOverviewHtml():PLAYER_WORKSPACE_VIEW==='compare'?playerComparisonHtml():PLAYER_WORKSPACE_VIEW==='creators'?playerDiscoveryHtml():PLAYER_WORKSPACE_VIEW==='profile'?playerProfilePageHtml():PLAYER_WORKSPACE_VIEW==='squad'?playerSquadPageHtml():`<div class="panel"><h2>Scoring & shooting</h2>${playerLeadersHtml(block,PLAYER_METRIC,PLAYER_TEAM,PLAYER_MINUTES,true)}</div>`;
- $('view').innerHTML=`<div class="panel"><h2>Players</h2>${playerStudioControls()}</div>${body}`;wirePlayerStudio();afterRender();
+ $('view').innerHTML=`<div class="panel player-toolbar"><h2>Players</h2>${playerStudioControls()}</div>${body}`;wirePlayerStudio();afterRender();
  if(!ready)ensurePlayers().then(()=>{if(RESULT===result&&WORKSPACE_SECTION==='players'&&!TEAM_PAGE)drawWorkspacePlayers();});
 }
 
@@ -2149,7 +2339,7 @@ function applyHash() {
   if (h.tab) TAB = h.tab === "Track record" ? FORECAST_LAB : h.tab;
   if(WORKSPACE)WORKSPACE_SECTION=WORKSPACE.sectionFromRoute(location.hash,workspacePreferences().landing);
   // no view in the address means the Overview: going back from a view must not stay on it
-  if (TAB && !isExtra(TAB)) VIEWSEL[kindOf(TAB)] = h.view || "overview";
+  if (TAB && !isExtra(TAB) && WORKSPACE_SECTION!=='players') VIEWSEL[kindOf(TAB)] = h.view || "overview";
   if (h.viz) VIZSEL = h.viz;
   RACE = {competition:TAB, mode:h.race, club:h.rc, rival:h.rr, sort:h.rs, base:h.rb, revision:h.br, window:h.dw||DWIN_DEFAULT, date:h.date};
   GAP_DAY = h.gapday || '';
@@ -2175,7 +2365,7 @@ function applyHash() {
     window:h.days==='14'?14:28,first:playerParam('pair1'),second:playerParam('pair2')};
   FXMODE = h.fx === "big" ? "big" : "round";
   HUBSEL = ["team", "leaders", "venue", "players"].includes(h.hub) ? h.hub : "team";
-  if(WORKSPACE&&WORKSPACE_SECTION==='players')HUBSEL='players';
+  if(WORKSPACE&&WORKSPACE_SECTION==='players')HUBSEL='team';
   PLAYER_WORKSPACE_VIEW=['overview','compare','creators','profile','squad','leaders'].includes(h.pview)?h.pview:(h.pm||h.hub==='players'?'leaders':'overview');
   try{const ids=JSON.parse(h.pc||'[]');PLAYER_COMPARE=Array.isArray(ids)?[...new Set(ids.filter(id=>/^player:fotmob:[^\s]+$/.test(id)&&id.length<200))].slice(0,4):[];}catch{PLAYER_COMPARE=[];}PLAYER_COMPARE_UNIT=h.pcunit==='rate'?'rate':'total';
   PLAYER_OVERVIEW_SORT=['goals','xg','assists','xa','ga','xga'].includes(h.psort)?h.psort:'goals';
@@ -2221,7 +2411,7 @@ function applyHash() {
 }
 function writeHash(push) {
   if(typeof location==='undefined'||!TAB)return;
-  let next=ROUTES.routeHash({HOME_MATCH,PLAYER_COMPARE,PLAYER_COMPARE_UNIT,ATLAS_TEAM,ATLAS_COMP,ATLAS_SIDE,ATLAS_TYPE,ATLAS_VENUE,ATLAS_PERIOD,ATLAS_CHART,ATLAS_COMPARE,ATLAS_BIN,PLAYER_OVERVIEW_SORT,PLAYER_EVIDENCE_TEAM,PLAYER_WORKSPACE_VIEW,PLAYER_SCOPE,PLAYER_PROFILE_ID,PLAYER_DISCOVERY_STAT,PLAYER_DISCOVERY_UNIT,PLAYER_DISCOVERY_MIN,PLAYER_QUERY,PLAYER_POSITION,PLAYER_SQUAD_TEAM,PLAYER_SQUAD_METRIC,CLUB_CHART_SOURCE:VIZOPT.src,CLUB_MARKS:VIZOPT.marks,CLUB_TAILS:VIZOPT.move,CLUB_HIGHLIGHTS:HL[clubHighlightKey()],CLUB_SECTION,CLUB_SCOPE,CLUB_VENUE,CLUB_PERIOD,CLUB_VIEW,CLUB_COMPARE,CLUB_COMPARE_SCOPE,CLUB_CHART,CLUB_HISTORY,CLUB_PEER_COHORT,MATCH_PAGE,MATCH_TAB,MATCH_REPLAY,MATCHES_VIEW,AGENDA_PERIOD,AGENDA_COMP,AGENDA_SCOPE,AGENDA_DATE,WATCH_PLAN,TAB,WORKSPACE,WORKSPACE_SECTION,RESULT,COLUMN_PROFILE,VIZSEL,RATSEL,RATINGS,DWIN,DWIN_DEFAULT,GWSEL,DISTMODE,PATHSEL,FXMODE,HUBSEL,PLAYER_METRIC,PLAYER_TEAM,PLAYER_MINUTES,BIG,BIGMODE,MOVERS,MOVERSEL,FOCUS,TEAM_PAGE,MATCH_FOCUS,MATCH_COMP,PLAYER_FOCUS,selectedView:WORKSPACE&&WORKSPACE_SECTION==='players'?'stats':isExtra(TAB)?'overview':viewOf(TAB),kind:kindOf(TAB),extra:isExtra(TAB)});
+  let next=ROUTES.routeHash({HOME_MATCH,PLAYER_COMPARE,PLAYER_COMPARE_UNIT,ATLAS_TEAM,ATLAS_COMP,ATLAS_SIDE,ATLAS_TYPE,ATLAS_VENUE,ATLAS_PERIOD,ATLAS_CHART,ATLAS_COMPARE,ATLAS_BIN,PLAYER_OVERVIEW_SORT,PLAYER_EVIDENCE_TEAM,PLAYER_WORKSPACE_VIEW,PLAYER_SCOPE,PLAYER_PROFILE_ID,PLAYER_DISCOVERY_STAT,PLAYER_DISCOVERY_UNIT,PLAYER_DISCOVERY_MIN,PLAYER_QUERY,PLAYER_POSITION,PLAYER_SQUAD_TEAM,PLAYER_SQUAD_METRIC,CLUB_CHART_SOURCE:VIZOPT.src,CLUB_MARKS:VIZOPT.marks,CLUB_TAILS:VIZOPT.move,CLUB_HIGHLIGHTS:HL[clubHighlightKey()],CLUB_SECTION,CLUB_SCOPE,CLUB_VENUE,CLUB_PERIOD,CLUB_VIEW,CLUB_COMPARE,CLUB_COMPARE_SCOPE,CLUB_CHART,CLUB_HISTORY,CLUB_PEER_COHORT,MATCH_PAGE,MATCH_TAB,MATCH_REPLAY,MATCHES_VIEW,AGENDA_PERIOD,AGENDA_COMP,AGENDA_SCOPE,AGENDA_DATE,WATCH_PLAN,TAB,WORKSPACE,WORKSPACE_SECTION,RESULT,COLUMN_PROFILE,VIZSEL,RATSEL,RATINGS,DWIN,DWIN_DEFAULT,GWSEL,DISTMODE,PATHSEL,FXMODE,HUBSEL:WORKSPACE_SECTION==='players'?'players':HUBSEL,PLAYER_METRIC,PLAYER_TEAM,PLAYER_MINUTES,BIG,BIGMODE,MOVERS,MOVERSEL,FOCUS,TEAM_PAGE,MATCH_FOCUS,MATCH_COMP,PLAYER_FOCUS,selectedView:WORKSPACE&&WORKSPACE_SECTION==='players'?'stats':isExtra(TAB)?'overview':viewOf(TAB),kind:kindOf(TAB),extra:isExtra(TAB)});
   if (WORKSPACE_SECTION==='races' && raceMode() && viewOf(TAB)==='overview') {
     const route=new URLSearchParams(next.slice(1));
     route.set('race',RACE.mode);
@@ -2253,7 +2443,7 @@ function writeHash(push) {
   if(TAB===TIME_MACHINE||['tmbridge','tmfates','tmstrength'].includes(VIZSEL)&&viewOf(TAB)==='viz'){const route=new URLSearchParams(next.slice(1));if(Object.keys(TIME_STATE).length)route.set('time',JSON.stringify(TIME_STATE));next='#'+route.toString();}
   if(TAB===PERFORMANCE||WORKSPACE&&WORKSPACE_SECTION==='clubs'&&(TEAM_PAGE&&CLUB_SECTION==='performance'||CLUB_VIEW==='compare')||['trajectory','expectation','quality'].includes(VIZSEL)&&viewOf(TAB)==='viz'){const route=new URLSearchParams(next.slice(1));if(Object.keys(STUDIO_STATE).length)route.set('studio',JSON.stringify(STUDIO_STATE));next='#'+route.toString();}
   if(viewOf(TAB)==='viz'&&['fm','sq','gx','xp'].includes(VIZSEL)&&Object.keys(COMP_EVIDENCE_STATE).length){const route=new URLSearchParams(next.slice(1));route.set('evidence',JSON.stringify(COMP_EVIDENCE_STATE));next='#'+route.toString();}
-  if(viewOf(TAB)==='scenarios'){const route=new URLSearchParams(next.slice(1));if(RUN_IN?.competition===TAB&&RUN_IN.date===RESULT.source?.date&&RUN_IN.revision===RESULT.source?.projection_sha256)route.set('runin',JSON.stringify(RUN_IN));if(SCENARIO_DEFINITION.competition===TAB)route.set('scenario',JSON.stringify(SCENARIO_DEFINITION));if(SCENARIO_JOB)route.set('scjob',SCENARIO_JOB);if(SCENARIO_ADJUST?.competition===TAB)route.set('scadj',JSON.stringify(SCENARIO_ADJUST));next='#'+route.toString();}
+  if(WORKSPACE_SECTION==='races'&&viewOf(TAB)==='scenarios'){const route=new URLSearchParams(next.slice(1));if(RUN_IN?.competition===TAB&&RUN_IN.date===RESULT.source?.date&&RUN_IN.revision===RESULT.source?.projection_sha256)route.set('runin',JSON.stringify(RUN_IN));if(SCENARIO_DEFINITION.competition===TAB)route.set('scenario',JSON.stringify(SCENARIO_DEFINITION));if(SCENARIO_JOB)route.set('scjob',SCENARIO_JOB);if(SCENARIO_ADJUST?.competition===TAB)route.set('scadj',JSON.stringify(SCENARIO_ADJUST));next='#'+route.toString();}
   const clubLineups=TEAM_PAGE&&CLUB_SECTION==='lineups',preMatch=MATCH_PAGE&&MATCH_TAB==='timeline'&&LINEUP_PICK.side;
   if(clubLineups||preMatch||WORKSPACE_SECTION==='races'&&viewOf(TAB)==='paths'&&DRAW_PICK.competition===TAB&&DRAW_PICK.team===PATHSEL[TAB]){
     const route=new URLSearchParams(next.slice(1)),q=LINEUP_PICK;
@@ -2427,7 +2617,7 @@ function heat(p) { return heatTip(p, null); }
 function heatStyle(alpha) {
   // Opaque compositing keeps the probability scale independent of stripes/section surfaces.
   const a = Math.max(0,Math.min(1,alpha));
-  return `background:color-mix(in srgb,rgb(var(--heat)) ${(100*a).toFixed(1)}%,var(--panel));--heat-dark-ink:${a < .585 ? "#fff" : "#000"};--heat-light-ink:${a < .942 ? "#000" : "#fff"}`;
+  return `background:color-mix(in srgb,rgb(var(--heat)) ${(100*a).toFixed(1)}%,var(--panel));--heat-dark-ink:${a < .527 ? "#fff" : "#000"};--heat-light-ink:${a < .873 ? "#000" : "#fff"}`;
 }
 function heatTip(p, tip) {
   const t = tip ? ` title="${esc(tip)}"` : "";
@@ -2576,7 +2766,7 @@ async function loadSnapshot(date, restore=false) {
     catch (e) { MATCHES = null; }
     NEXT = indexNextFixtures(MATCHES);
     const s = (META.snapshots || []).find((x) => x.date === date) || {};
-    $('snapinfo').textContent=`Data through ${RESULT.as_of}`+((RESULT.version||1)<PAGE_VERSION?' · older snapshot; availability varies':'');
+    $('snapinfo').textContent=`Data through\n${RESULT.as_of}`+((RESULT.version||1)<PAGE_VERSION?' · older snapshot; availability varies':'');
     $('generation-info').textContent=`${RESULT.worlds.toLocaleString()} worlds · ±${RESULT.mc_se_pp??'?'}pp · ${RESULT.elapsed}s`+(RESULT.processes>1?` on ${RESULT.processes} processes`:'');
     render();
   } catch (e) { snapshotRecovery(e,date); }
@@ -2686,7 +2876,7 @@ function exploreGroups() {
   return [["Explore", [ALLVIZ,TIME_MACHINE,FORECAST_LAB]]];
 }
 
-// One native mobile picker uses exactly the desktop competitions and eligible views.
+// The same competition and view options drive both phone and laptop navigation.
 function mobileNavOptions() {
   const groups = tabGroups(presentComps());
   const out = [];
@@ -2702,9 +2892,18 @@ function mobileNavOptions() {
   return out;
 }
 function mobileNavHtml() {
-  const options = mobileNavOptions(), groups = [...new Set(options.map((o) => o.group))];
-  return `<label for="mobile-nav">${WORKSPACE_SECTION==='explore'?'Explore':'Competition and view'}</label><select id="mobile-nav" aria-label="${WORKSPACE_SECTION==='explore'?'Explore':'Competition and view'}">${groups.map((g) =>
-    `<optgroup label="${esc(g)}">${options.filter((o) => o.group === g).map((o) => `<option value="${esc(o.value)}"${o.selected ? " selected" : ""}>${esc(o.label)}</option>`).join("")}</optgroup>`).join("")}</select>`;
+  const options=mobileNavOptions(),groups=[...new Set(options.map(o=>o.group))];
+  // Keep one option per competition. Changing competitions recalls the
+  // last valid view of that kind. The second picker lists only its views.
+  const entries=options.filter(o=>o.view===(isExtra(o.tab)?'overview':viewOf(o.tab)));
+  const explore=WORKSPACE_SECTION==='explore';
+  const select=`<div><label for="mobile-nav">${explore?'Explore':'Competition'}</label><select id="mobile-nav">${groups.map(g=>
+    `<optgroup label="${esc(g)}">${entries.filter(o=>o.group===g).map(o=>`<option value="${esc(o.value)}"${o.selected?' selected':''}>${esc(label(o.tab))}</option>`).join('')}</optgroup>`).join('')}</select></div>`;
+  if(explore||isExtra(TAB))return select;
+  const views=viewsFor(TAB);
+  if(views.length<2)return select;
+  return select+`<div><label for="vsel">View</label><select id="vsel">${competitionViewOptions(views,viewOf(TAB))}</select></div>`+
+    (kindOf(TAB)==='league'?`<button class="ghost" data-open-time-machine="${esc(TAB)}">Compare dates</button>`:'');
 }
 function chooseMobileNav(value) {
   const option = mobileNavOptions().find((o) => o.value === value);
@@ -2996,11 +3195,12 @@ function render(push = false) {
     if(WORKSPACE_SECTION==='players'&&![...RESULT.leagues,...RESULT.uefa,...(RESULT.cups||[])].some(b=>b.competition===TAB))TAB=RESULT.leagues[0]?.competition||RESULT.uefa[0]?.competition;
     $('workspace-search-launch').hidden=false;$('legacy-team-find').hidden=true;wireWorkspaceSearch();
     $('workspace-navigation').innerHTML=workspaceNavHtml();wireWorkspace($('workspace-navigation'));
-    $('tabs').hidden=!['races','explore'].includes(WORKSPACE_SECTION);
+    $('tabs').hidden=WORKSPACE_SECTION!=='explore';
+    $('mobile-navigation').classList.toggle('comp-pickers',WORKSPACE_SECTION==='races');
     $('mobile-navigation').hidden=!['races','explore'].includes(WORKSPACE_SECTION);
   }
   $("tabs").classList.toggle("explore-tabs",Boolean(WORKSPACE&&WORKSPACE_SECTION==='explore'));
-  $("tabs").innerHTML = (WORKSPACE?(WORKSPACE_SECTION==='explore'?extra:groups):[...groups,...extra]).map(([country, cs]) => `<div class="tabgroup">
+  $("tabs").innerHTML = (WORKSPACE?(WORKSPACE_SECTION==='explore'?extra:[]):[...groups,...extra]).map(([country, cs]) => `<div class="tabgroup">
       <span>${country}</span>
       <div>${cs.map((t) => `<button aria-selected="${t===TAB}" data-t="${t}">${label(t)}</button>`)
         .join("")}</div></div>`).join("");
@@ -3008,6 +3208,10 @@ function render(push = false) {
     .forEach((b) => b.onclick = () => { TAB = b.dataset.t; if(WORKSPACE)WORKSPACE_SECTION=isExtra(TAB)?'explore':'races'; TEAM_PAGE = false; MATCH_FOCUS = null; render(true); });
   $("mobile-navigation").innerHTML = mobileNavHtml();
   $("mobile-nav").onchange = (ev) => chooseMobileNav(ev.target.value);
+  if($('vsel'))$('vsel').onchange=e=>{
+    VIEWSEL[kindOf(TAB)]=e.target.value;TOTR_RETURN=null;
+    render(true);$('vsel')?.focus({preventScroll:true});
+  };
   wireAccessibility($("tabs"));
   wireAccessibility($("mobile-navigation"));
   renderTeamCard();
@@ -3038,11 +3242,8 @@ function render(push = false) {
   // A cup has no table to take a position from and no points to distribute, so Position and
   // Points would both be empty panels: its views are the reach ladder and the knockout paths.
   if (cp) {
-    const views = viewsFor(TAB), view = viewOf(TAB);
-    $("view").innerHTML = (views.length > 1 ? `<div class="row desktop-view" style="margin-bottom:12px">
-        <div><label for="vsel">View</label><select id="vsel">${competitionViewOptions(views,view)}</select></div>
-      </div>` : "") + `<div id="cview"></div>`;
-    if ($("vsel")) $("vsel").onchange = (e) => { VIEWSEL.cup = e.target.value; render(true); $("vsel")?.focus({preventScroll:true}); };
+    const view = viewOf(TAB);
+    $("view").innerHTML = '<div id="cview"></div>';
     if (view === "paths") return void drawPaths(cp, "cup");
     if (view === "viz") return void drawViz(cp, "cup");
     $("cview").innerHTML = cup(cp) + `<div id="hview"></div>`;
@@ -3064,13 +3265,8 @@ function render(push = false) {
   }
   if (!lg && !ue) { $("view").innerHTML = `<div class="panel">Nothing to show.</div>`; return; }
   const kind = lg ? "league" : "uefa";
-  const views = viewsFor(TAB);
   const view = viewOf(TAB);
-  const picker = views.length > 1 ? `<div class="row desktop-view" style="margin-bottom:12px">
-      <div><label for="vsel">View</label><select id="vsel">${competitionViewOptions(views,view)}</select></div>${lg?`<button class="ghost" data-open-time-machine="${esc(TAB)}">Compare dates</button>`:""}
-    </div>` : "";
-  $("view").innerHTML = picker + `<div id="cview"></div>`;
-  if ($("vsel")) $("vsel").onchange = (e) => { VIEWSEL[kind] = e.target.value; TOTR_RETURN = null; render(true); $("vsel")?.focus({preventScroll:true}); };
+  $("view").innerHTML = '<div id="cview"></div>';
   const block = lg || ue;
   if (view === "overview") {
     if (lg && raceMode()) return drawRace(lg);
@@ -6078,7 +6274,7 @@ let HUBSEL = "team";
 function drawStatsHub(block) {
   const result = RESULT;
   if (!playersSettled()) ensurePlayers().then(() => {
-    if (RESULT === result && !TEAM_PAGE && TAB === block.competition && viewOf(TAB) === "stats") drawStatsHub(block);
+    if (RESULT === result && !TEAM_PAGE && TAB === block.competition && viewOf(TAB) === "stats" && $("cview")) drawStatsHub(block);
   });
   const rows = block.teams.filter((t) => t.real && t.real.n_stats);
   const modes = [...(rows.length ? HUB_SUBS : []), ...(hasPlayerData(block.competition) ? [["players", "Players"]] : [])];
@@ -7276,6 +7472,21 @@ function wireTeamOfRound(root,comp,round){
  wireAccessibility(root);
  if(TOTR_RETURN?.comp===comp&&TOTR_RETURN.round===String(round)){const y=TOTR_RETURN.y;TOTR_RETURN=null;requestAnimationFrame(()=>scrollTo(0,y));}
 }
+
+function installAppearance(){
+ const field=$('appearance'),device=window.matchMedia('(prefers-color-scheme: light)'),key='mussim-appearance';
+ const apply=()=>{
+  const theme=field.value==='system'?(device.matches?'light':'dark'):field.value;
+  document.documentElement.dataset.theme=theme;
+  document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  field.parentElement.title='Theme · '+field.selectedOptions[0].textContent;
+ };
+ try{const saved=localStorage.getItem(key);if(['dark','light'].includes(saved))field.value=saved;}catch{}
+ field.onchange=()=>{try{localStorage.setItem(key,field.value);}catch{} apply();};
+ device.addEventListener('change',apply);
+ apply();
+}
+if(typeof document!=='undefined'&&$('appearance')&&typeof window.matchMedia==='function')installAppearance();
 
 // Static boot is owned by pwa.mjs.
 </script>
