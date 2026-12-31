@@ -542,10 +542,10 @@ export function routeHash(state) {
   if (v === "viz" || TAB === "Visualisations") h.set("viz", VIZSEL);
   if ((TAB === RATINGS || TAB === "Visualisations" && VIZSEL === "ratings") && RATSEL !== "all") h.set("of", RATSEL);
   if (DWIN !== DWIN_DEFAULT) h.set("dw", DWIN);
-  if ((v === "gw" || v === "phase") && GWSEL[TAB]) h.set("round", GWSEL[TAB]);
+  if ((v === "gw" || v === "phase" || v === "totr") && GWSEL[TAB]) h.set("round", GWSEL[TAB]);
   if ((v === "position" || v === "points") && DISTMODE !== "exact") h.set("dist", DISTMODE);
   if (v === "paths" && PATHSEL[TAB]) h.set("path", PATHSEL[TAB]);
-  if ((v === "gw" || v === "phase" || v === "fx") && GWSEL[TAB] && !h.has("round")) h.set("round", GWSEL[TAB]);
+  if ((v === "gw" || v === "phase" || v === "fx" || v === "totr") && GWSEL[TAB] && !h.has("round")) h.set("round", GWSEL[TAB]);
   if (v === "fx" && FXMODE !== "round") h.set("fx", FXMODE);
   if (v === "stats" && HUBSEL !== "team") h.set("hub", HUBSEL);
   if (v === "stats" && HUBSEL === "players") {

@@ -20,8 +20,8 @@
 //              rated appearances.
 //   Rotation   covered match = the club's side names exactly 11 starters. Changes = starters who were not in the previous covered match's
 //              XI, over consecutive covered matches (a pair can span a match with no named XI); unchanged = pairs with 0 changes.
-import {esc,teamCode,fixtureInstant} from './workspace.mjs';
-import {pitchBoardHtml,fixtureKey,PITCH_W,PITCH_H} from './match-centre.mjs';
+import {esc,teamCode,fixtureInstant,POSITION_CODES,POSITION_NAMES} from './workspace.mjs';
+import {pitchBoardHtml,fixtureKey,ukDay,PITCH_W,PITCH_H} from './match-centre.mjs';
 import {dayLabel} from './player-form.mjs';
 
 export const MIN_PLACED=7,XI_SIZE=11,REGULAR_STARTS=10;
@@ -200,3 +200,131 @@ function rotationHtml(v){
  return `<div class="panel" ${attrs}><div class="home-section-head"><h2>Rotation</h2></div><div class="club-kpis">${tile('Players used',r.used,'with an appearance','')}${tile(`${REGULAR_STARTS}+ starts`,r.regulars,'players','')}${tile('Changes per match',r.changesMean==null?'—':r.changesMean.toFixed(2),`${plural(r.pairs,'pair')} of consecutive matches`,'')}${tile('Unchanged XI',r.pairs?`${r.unchanged} of ${r.pairs}`:'—','pairs with the same eleven','')}</div><p class="note">Changes = starters who were not in the previous covered match's XI, averaged over consecutive covered matches (${r.covered} of ${c.scope} name all 11 starters; a pair can span a match with no named XI)</p></div>`;
 }
 export function lineupsHtml(v,ctx){return coverageHtml(v)+usualHtml(v,ctx)+formationsHtml(v)+gridHtml(v,ctx)+rotationHtml(v);}
+
+// ---- Team of the Round (Comps -> league or UEFA competition -> Team of the Round) --------------------------------------
+// Reads /api/lineups?competition=&round= (the round's played fixtures with their player lines) and the dated position ledger.
+// DEFINITIONS (the view's headline numbers; also written to data- attributes)
+//   round      the competition's fixtures that carry the same `round` (a league round or a UEFA league-phase matchday). Played = a
+//              result with a kickoff day not after the snapshot's cutoff. A round is listed once one fixture is played. Its dates are
+//              the Europe/London days of its played fixtures. Default round: the highest one whose fixtures are all played, else
+//              the highest started one.
+//   eligible   a player line of a played fixture of the round with minutes >= 60, a numeric rating and a position group (GK, DF, MF
+//              or FW) from the dated ledger on the round's last played kickoff day (the stored match date, as the ledger dates its
+//              listings; never a later day). An unknown minutes value or rating is never 60 or a rating. A rated player with 60+
+//              minutes and no listed position is counted apart (`noPosition`). A player id found on two lines counts once, by his
+//              best line (`duplicates`).
+//   order      rating (high first), minutes (high first), goals + assists (high first; an unknown count is 0 for this ordering
+//              only), name (case and accents ignored), exact name, id.
+//   XI         in that order the first 1 GK, 4 DF, 3 MF and 3 FW (4-3-3 by position group). A group with fewer eligible players
+//              than slots draws those it has and says so.   Top 10: the first ten eligible players of all groups together.
+//   drawing    one column per group (GK, DF, MF, FW). Inside a group the picks run top to bottom (their left to right) in the order
+//              of their own `at` y in the match each was picked from, evenly spaced; when any pick of a group has no place the
+//              group keeps selection order. Everyone attacks right (own goal 0 to the opposing goal 1).
+//   matches    played fixtures of the round in the payload; `noLineup` = no retained player line at all, `noRatings` = lines but no
+//              numeric rating. Both stay out of the XI.
+export const TOTR_MIN_MINUTES=60,TOTR_TOP=10,TOTR_SLOTS=[['GK',1],['DF',4],['MF',3],['FW',3]];
+const TOTR_X={GK:9,DF:31,MF:57,FW:83},MONTHS=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const dayText=d=>`${+d.slice(8,10)} ${MONTHS[+d.slice(5,7)-1]}`,cmpText=(a,b)=>a<b?-1:a>b?1:0;
+const fold=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+export const daySpan=(first,last)=>first===last?dayText(first):first.slice(0,7)===last.slice(0,7)?`${+first.slice(8,10)}–${dayText(last)}`:`${dayText(first)}–${dayText(last)}`;
+const roundOrder=(a,b)=>typeof a.round==='number'&&typeof b.round==='number'?a.round-b.round:String(a.round).localeCompare(String(b.round),undefined,{numeric:true});
+// The competition's rounds that have at least one played fixture, in round order, from the snapshot's fixture list (/api/agenda).
+export function roundList(fixtures,competition,asOf){
+ const by=new Map();
+ for(const f of fixtures||[]){
+  if(f.competition!==competition||f.round==null)continue;
+  const key=String(f.round);let r=by.get(key);if(!r)by.set(key,r={round:f.round,total:0,days:[]});
+  r.total++;
+  if(f.result&&f.kickoff.slice(0,10)<=asOf)r.days.push(ukDay(f.kickoff,f.competition));
+ }
+ return [...by.values()].filter(r=>r.days.length).map(r=>{r.days.sort();return {round:r.round,total:r.total,played:r.days.length,complete:r.days.length===r.total,first:r.days[0],last:r.days.at(-1)};}).sort(roundOrder);
+}
+export const defaultRound=rounds=>{const done=rounds.filter(r=>r.complete);return (done.length?done:rounds).at(-1)||null;};
+export const roundLabel=(r,word='Round')=>`${word} ${r.round} · ${r.played} of ${r.total} played · ${daySpan(r.first,r.last)}`;
+export const totrOrder=(a,b)=>b.rating-a.rating||b.minutes-a.minutes||b.ga-a.ga||cmpText(fold(a.name),fold(b.name))||cmpText(a.name,b.name)||cmpText(a.id,b.id);
+// `positionFor(day)` returns the function id -> position code (or null) as of that calendar day.
+export function teamOfRound(data,positionFor){
+ const matches=(data?.matches||[]).filter(m=>m.fixture?.result&&m.fixture.kickoff.slice(0,10)<=data.as_of);
+ const day=matches.reduce((d,m)=>m.fixture.kickoff.slice(0,10)>d?m.fixture.kickoff.slice(0,10):d,''),positionAt=positionFor(day)||(()=>null);
+ const n={matches:matches.length,noLineup:0,noRatings:0,lines:0,rated:0,qualified:0,noPosition:0,duplicates:0},all=[];
+ for(const m of matches){
+  const f=m.fixture,players=m.players||[];
+  if(!players.length){n.noLineup++;continue;}
+  let any=false;
+  for(const p of players){
+   n.lines++;
+   if(!finite(p.rating))continue;
+   any=true;n.rated++;
+   if(!finite(p.minutes)||p.minutes<TOTR_MIN_MINUTES||!['home','away'].includes(p.side))continue;
+   n.qualified++;
+   const group=positionAt(p.id);
+   if(!POSITION_CODES.includes(group)){n.noPosition++;continue;}
+   const home=p.side==='home',goals=finite(p.goals)?p.goals:null,assists=finite(p.assists)?p.assists:null;
+   all.push({id:p.id,name:p.name||'',group,team:f[p.side],opponent:f[home?'away':'home'],home,own:f.result[home?0:1],against:f.result[home?1:0],fixture:f,key:fixtureKey(f),
+    minutes:p.minutes,rating:p.rating,goals,assists,xg:finite(p.xg)?p.xg:null,xa:finite(p.xa)?p.xa:null,ga:(goals??0)+(assists??0),
+    at:hasPlace(p)?p.at:null,starter:p.starter===true});
+  }
+  if(!any)n.noRatings++;
+ }
+ all.sort(totrOrder);
+ const seen=new Set(),cands=[];
+ for(const c of all){if(seen.has(c.id)){n.duplicates++;continue;}seen.add(c.id);cands.push(c);}
+ const groups=TOTR_SLOTS.map(([code,slots])=>{
+  const picks=cands.filter(c=>c.group===code).slice(0,slots);picks.forEach((c,i)=>{c.groupRank=i;});
+  const placed=picks.length>0&&picks.every(c=>c.at);
+  const drawn=placed?[...picks].sort((a,b)=>a.at[1]-b.at[1]||a.groupRank-b.groupRank):picks;
+  drawn.forEach((c,i)=>{c.draw=i;c.x=TOTR_X[code];c.y=PITCH_H*(i+1)/(drawn.length+1);});
+  return {code,slots,eligible:cands.filter(c=>c.group===code).length,picks,drawn,placed,short:picks.length<slots};
+ });
+ const xi=groups.flatMap(g=>g.picks);
+ return {competition:data?.scope?.competition,round:data?.scope?.round,day,counts:{...n,eligible:cands.length},groups,xi,top:cands.slice(0,TOTR_TOP),cands};
+}
+
+const posAbbr=code=>code?`<abbr class="pos" data-pos="${code}" title="${esc(POSITION_NAMES[code])}">${code}</abbr>`:'';
+const goalsText=c=>[c.goals>0?plural(c.goals,'goal'):'',c.assists>0?plural(c.assists,'assist'):''].filter(Boolean).join(', ');
+export function roundPickerHtml(rounds,selected,word,heading){ // heading: the competition's name
+ const opts=rounds.map(r=>`<option value="${esc(String(r.round))}"${String(r.round)===String(selected)?' selected':''}>${esc(roundLabel(r,word))}</option>`).join('');
+ return `<div class="panel" data-totr-picker data-totr-rounds="${rounds.length}"><div class="home-section-head"><h2>${esc(heading)} · Team of the Round</h2></div><div class="row"><div><label for="totr-round">${esc(word)}</label><select id="totr-round">${opts}</select></div></div><p class="note">The best eleven by FotMob match rating in one ${word==='Matchday'?'matchday':'round'}: a record of what happened, not a forecast.</p></div>`;
+}
+function totrAttrs(v){
+ const c=v.counts,ids=a=>a.map(x=>x.id).join(',');
+ return `data-totr data-totr-comp="${esc(v.competition)}" data-totr-round="${esc(String(v.round))}" data-totr-day="${esc(v.day)}" data-totr-played="${c.matches}" data-totr-nolineup="${c.noLineup}" data-totr-noratings="${c.noRatings}" data-totr-lines="${c.lines}" data-totr-rated="${c.rated}" data-totr-qualified="${c.qualified}" data-totr-nopos="${c.noPosition}" data-totr-eligible="${c.eligible}" data-totr-dupes="${c.duplicates}" data-totr-xi="${esc(ids(v.xi))}" data-totr-top="${esc(ids(v.top))}" data-totr-short="${esc(v.groups.filter(g=>g.short).map(g=>g.code+':'+g.picks.length+'/'+g.slots).join(','))}"`;
+}
+function totrNotes(v,ctx){
+ const c=v.counts,short=v.groups.filter(g=>g.short),unplaced=v.groups.filter(g=>g.picks.length&&!g.placed);
+ const items=[
+  `<b>${plural(c.matches,'match','matches')}</b> played in this ${ctx.word==='Matchday'?'matchday':'round'}${c.noLineup?` · <b>${c.noLineup} with no retained lineup data</b> (not in this XI)`:c.matches?' · every match has lineup data':''}${c.noRatings?` · <b>${plural(c.noRatings,'match','matches')} with player lines but no ratings</b> (not in this XI)`:''}`,
+  `<b>Eligible</b>: played 60 or more minutes, has a FotMob rating and a position group (GK, DF, MF, FW) as listed on ${esc(dayText(v.day))}, the round's last match day · <b data-totr-eligible-count>${c.eligible}</b> players qualify`,
+  `<b>${c.noPosition}</b> rated ${c.noPosition===1?'player':'players'} with 60+ minutes left out for having no listed position`,
+  `<b>Order</b>: rating, then minutes, then goals + assists (unknown counts as 0 here only), then name · the XI is the best 1 goalkeeper, 4 defenders, 3 midfielders and 3 forwards (4-3-3 by position group, not the shape any team played)`,
+  short.length?`<b>Short groups</b>: ${short.map(g=>`only ${g.picks.length} eligible ${g.picks.length===1?'player':'players'} for the ${g.slots} ${POSITION_NAMES[g.code].toLowerCase()} ${g.slots===1?'slot':'slots'}`).join('; ')}; drawn as they are`:'',
+  `Dot colour and number = FotMob rating · gold ring = scored in the round · each group runs left to right as the players' own places in their match${unplaced.length?` (${unplaced.map(g=>g.code).join(', ')} evenly spaced: not every pick has a place)`:''}`,
+  `Ratings are FotMob's published 0–10 values, not a MusSim output. This is the best by rating in this round, not a forecast.`];
+ return `<ul class="totr-notes">${items.filter(Boolean).map(t=>`<li>${t}</li>`).join('')}</ul>`;
+}
+function totrPitch(v,ctx){
+ const dots=v.groups.flatMap(g=>g.drawn).map(c=>{
+  const own=`${c.own}–${c.against}`,desc=`${c.name}, ${POSITION_NAMES[c.group].toLowerCase()}, rating ${c.rating.toFixed(2)}, ${c.minutes} minutes${goalsText(c)?', '+goalsText(c):''}, from ${c.opponent} (${own})`;
+  const tip=`<b>${esc(c.name)}</b> · ${esc(POSITION_NAMES[c.group])}<br>${ctx.badge(c.team)}${esc(c.team)}<br>Rating ${c.rating.toFixed(2)} · ${c.minutes} min${goalsText(c)?' · '+esc(goalsText(c)):''}<br><small>from ${esc(c.opponent)} (${own})</small>`;
+  return {id:c.id,name:c.name,slot:null,x:c.x,y:c.y,rating:c.rating,title:'',
+   extra:` role="button" tabindex="0" data-keyboard-action="totr-player" aria-label="${esc(desc+'. Open player')}" data-tip="${esc(tip)}" data-totr-player="${esc(c.id)}" data-totr-group="${c.group}" data-totr-rank="${c.groupRank}" data-totr-draw="${c.draw}" data-totr-rating="${c.rating}" data-totr-minutes="${c.minutes}" data-totr-goals="${attr(c.goals)}" data-totr-assists="${attr(c.assists)}" data-totr-match="${esc(c.key)}" data-totr-team="${esc(c.team)}" data-totr-placed="${c.at?1:0}"${c.goals>0?' data-totr-scored="1"':''}`};
+ });
+ return pitchBoardHtml(dots,{caption:`<b>${esc(ctx.title(v))}</b> · 4-3-3 by position group`,aria:`${ctx.title(v)}: the best eleven by rating, attacking right`,ratingColor:ctx.ratingColor,attrs:' data-totr-pitch'});
+}
+function totrTable(v,ctx){
+ const head='<div class="home-section-head"><h2>Top performers</h2></div>';
+ if(!v.top.length)return `<div class="panel" data-totr-top-panel data-totr-rows="0">${head}<p class="note">No eligible player in this round.</p></div>`;
+ const num=(x,d)=>x==null?'—':d==null?String(x):x.toFixed(d);
+ const rows=v.top.map((c,i)=>{
+  const f=c.fixture,tip=`${f.home} ${f.result.join('–')} ${f.away}`;
+  return `<tr data-totr-row="${esc(c.id)}" data-rank="${i+1}" data-group="${c.group}" data-rating="${c.rating}" data-minutes="${c.minutes}" data-goals="${attr(c.goals)}" data-xg="${attr(c.xg)}" data-assists="${attr(c.assists)}" data-xa="${attr(c.xa)}" data-totr-match="${esc(c.key)}"><td class="team"><span class="totr-who"><button class="text-button" data-totr-open="${esc(c.id)}" title="${esc(c.name)}">${esc(c.name)}</button>${posAbbr(c.group)}<small class="note totr-club" title="${esc(c.team)}">${ctx.badge(c.team)}${esc(teamCode(c.team))}</small></span></td><td class="tie"><button type="button" class="text-button totr-match" data-centre="${esc(c.key)}" data-centre-comp="${esc(f.competition)}" title="${esc(tip)}" aria-label="${esc(tip+'. Open match')}">${ctx.badge(f.home)}<abbr title="${esc(f.home)}">${esc(teamCode(f.home))}</abbr> <b>${f.result.join('–')}</b> ${ctx.badge(f.away)}<abbr title="${esc(f.away)}">${esc(teamCode(f.away))}</abbr></button></td><td>${c.minutes}</td><td>${num(c.goals)}</td><td>${num(c.xg,2)}</td><td>${num(c.assists)}</td><td>${num(c.xa,2)}</td><td><span class="rtg" style="--rc:${ctx.ratingColor(c.rating)}">${c.rating.toFixed(2)}</span></td></tr>`;
+ }).join('');
+ return `<div class="panel" data-totr-top-panel data-totr-rows="${v.top.length}">${head}<div class="scroll"><table class="totr-top"><thead><tr><th class="team">Player</th><th class="tie">Match</th><th title="Minutes played">MIN</th><th title="Goals (own goals and shootouts excluded)">G</th><th title="Expected goals, penalties included">xG</th><th title="Assists">A</th><th title="Expected assists">xA</th><th title="FotMob match rating, 0–10, to two decimals">RTG</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note">The ${v.top.length} highest-ordered eligible players of all positions · the XI takes the best of each position group, so a fifth defender here is not on the pitch · — = not recorded (unknown is not 0) · xG includes penalties</p></div>`;
+}
+// The view for one round, from its lineups payload (the picker is drawn by the page with roundPickerHtml).
+export function totrHtml(v,ctx){
+ const none=v.counts.eligible===0;
+ const body=none?`<p class="note" data-totr-empty>No eligible player in this round${v.counts.matches&&v.counts.noLineup===v.counts.matches?': none of its matches has retained lineup data':v.counts.rated===0?': no player line carries a rating':ctx.ledger===false?': the position ledger is not in this data':''}.</p>${totrNotes(v,ctx)}`
+  :`<div class="totr-grid"><div class="totr-pitch">${totrPitch(v,ctx)}</div>${totrNotes(v,ctx)}</div>`;
+ return `<div class="panel" ${totrAttrs(v)}><div class="home-section-head"><h2>Best XI · ${esc(ctx.word)} ${esc(String(v.round))}</h2></div>${body}</div>${totrTable(v,ctx)}`;
+}
