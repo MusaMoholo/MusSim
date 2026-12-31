@@ -34,9 +34,11 @@ export function eventLabel(e){
  return [e.player,e.text||e.type].filter(Boolean).join(' · ');
 }
 export function headerHtml(data,section,{label=c=>c,badge=()=>'',selected=Infinity}={}){
- const f=data.fixture,coverage=data.facts?.coverage,score=f.result?f.result.join('–'):'v',pens=data.facts?.shootout_score;
+ const f=data.fixture,coverage=data.facts?.coverage,final=f.result?f.result.join('–'):'v',pens=data.facts?.shootout_score;
+ const cutoff=['chances','timeline'].includes(section)&&Number.isFinite(selected)&&validGoalLog(data)&&replayFrames(data.facts).at(-1).order>selected;
+ const score=cutoff?atFrame(data.facts,selected).goals.join('–'):final;
  return `<div class="panel centre-header"><div class="home-section-head"><div><div class="eyebrow">MATCH CENTRE</div><h2>${badge(f.home)}<button class="text-button" data-team="${esc(f.home)}">${esc(f.home)}</button> <span class="centre-score">${score}</span> ${badge(f.away)}<button class="text-button" data-team="${esc(f.away)}">${esc(f.away)}</button></h2></div><button class="ghost" id="centre-back">Back to Home</button></div>
- <p class="note"><b>${esc(label(f.competition))}</b> · ${esc(kickoffLabel(f.kickoff,f.competition))} · ${data.mode==='played'?'recorded result'+(f.outcome==='afterextratime'?' after extra time':f.outcome==='penalties'?' before shootout':''):'forecast preview'}${pens?' · shootout '+pens.join('–'):''}</p>
+ <p class="note"><b>${esc(label(f.competition))}</b> · ${esc(kickoffLabel(f.kickoff,f.competition))} · ${data.mode==='played'?(cutoff?'replay score above · final '+final:'recorded result')+(f.outcome==='afterextratime'?' after extra time':f.outcome==='penalties'?' before shootout':''):'forecast preview'}${pens?' · shootout '+pens.join('–'):''}</p>
  <p class="note">Snapshot ${esc(data.snapshot)} · data through ${esc(data.as_of)}${data.evidence?' · retained match evidence':''}</p>
  ${data.facts?.issues?.length?`<p class="note zbad" role="alert">${data.facts.issues.map(esc).join(' · ')}</p>`:''}
  <div class="centre-coverage">${[['timeline','Events'],['shotmap','Shots'],['lineup','Lineups'],['players','Players']].map(([key,name])=>`<span class="pill ${coverage?.[key]?'on':''}">${name}: ${coverage?.[key]?'covered':data.mode==='preview'?'after play':'unavailable'}</span>`).join('')}</div>
@@ -49,19 +51,21 @@ export function shotPosition(shot){
 }
 export function pitchHtml(data,order,colors){
  const shots=atFrame(data.facts,order).shots,positioned=shots.filter(s=>s.x!=null&&s.y!=null),f=data.fixture;
- const marks=positioned.map(s=>{const p=shotPosition(s),assist=s.goal&&!s.own_goal?(data.facts.events||[]).find(e=>e.type==='Goal'&&!e.own_goal&&e.shot_id===s.id&&e.side===s.side)?.assist:null;return `<g data-pitch-x="${p.x}" data-pitch-y="${p.y}" data-shot-side="${s.side}" data-replay-order="${s.order}" data-shot="${esc(s.id)}" role="button" tabindex="0" data-keyboard-action="shot" data-tip="${esc('<b>'+esc(s.player)+'</b> · '+s.label+'<br>'+esc(s.own_goal?'Own goal':s.outcome||'Shot')+(assist?.name?'<br>Assist · '+esc(assist.name):'')+' · shot xG '+(s.xg==null?'unavailable':s.xg.toFixed(3)))}"><circle cx="${p.x}" cy="${p.y}" r="${s.goal?1.6:1.1}" fill="${colors[s.side==='home'?0:1]}" stroke="${s.goal?'var(--ink)':'var(--panel)'}" stroke-width="${s.goal?.6:.25}"/><circle cx="${p.x}" cy="${p.y}" r="3" fill="transparent"/></g>`;}).join('');
+ const marks=positioned.map(s=>{const p=shotPosition(s),assist=s.goal&&!s.own_goal?(data.facts.events||[]).find(e=>e.type==='Goal'&&!e.own_goal&&e.shot_id===s.id&&e.side===s.side)?.assist:null;return `<g data-pitch-x="${p.x}" data-pitch-y="${p.y}" data-shot-side="${s.side}" data-replay-order="${s.order}" data-shot="${esc(s.id)}"${s.order===order?' data-cutoff-shot="true"':''} role="button" tabindex="0" data-keyboard-action="shot" data-tip="${esc('<b>'+esc(s.player)+'</b> · '+s.label+'<br>'+esc(s.own_goal?'Own goal':s.outcome||'Shot')+(assist?.name?'<br>Assist · '+esc(assist.name):'')+' · shot xG '+(s.xg==null?'unavailable':s.xg.toFixed(3)))}"><circle cx="${p.x}" cy="${p.y}" r="${s.goal?1.6:1.1}" fill="${colors[s.side==='home'?0:1]}" stroke="${s.goal?'var(--ink)':'var(--panel)'}" stroke-width="${s.goal?.6:.25}"/><circle cx="${p.x}" cy="${p.y}" r="3" fill="transparent"/></g>`;}).join('');
  return `<p class="note"><b>Shot positions</b> · ${positioned.length}/${shots.length} located · goals outlined · goal assists in tooltips · own goals included</p><div class="pitch-key"><span style="color:${colors[1]}">← ${esc(f.away)} <small>attacks left</small></span><span style="color:${colors[0]}">${esc(f.home)} → <small>attacks right</small></span></div>
  <svg class="match-pitch" viewBox="-3 -3 111 74" role="img" aria-label="Shot positions at replay cutoff; home attacks right, away attacks left"><rect width="105" height="68" rx=".4"/><path d="M-1.8 30.34H0M-1.8 30.34V37.66H0M106.8 30.34H105M106.8 30.34V37.66H105M52.5 0V68M0 13.84H16.5V54.16H0M105 13.84H88.5V54.16H105M0 24.84H5.5V43.16H0M105 24.84H99.5V43.16H105"/><circle cx="52.5" cy="34" r="9.15"/>${marks}</svg>`;
 }
-export function replayHtml(data,index,colors){
+export function replayHtml(data,index,colors,breakdown=''){
  if(!data.facts?.coverage.timeline&&!data.facts?.coverage.shotmap)return '<div class="panel"><p class="note">Replay unavailable: no retained events or shot map.</p></div>';
  const frames=replayFrames(data.facts),at=Math.min(Math.max(index,0),frames.length-1),frame=frames[at],value=atFrame(data.facts,frame.order);
+ const known=value.xg.map((v,i)=>value.unknown[i]&&!value.shots.some(s=>s.side===reviewSides[i]&&!s.own_goal&&s.xg!=null)?'—':v.toFixed(2));
  const facts=data.facts,score=!facts.coverage.timeline?'Goal events unavailable':(facts.coverage.goals_reconcile?'Score at cutoff':'Recorded goal events')+' '+value.goals.join('–');
- return `<div class="panel" data-match-replay="${frame.order}"><div class="home-section-head"><h2>${esc(frame.label)}${frame.label==='Start'?'':"′"}</h2><span class="note">${score} · ${facts.coverage.shotmap?'known shot xG '+value.xg.map(v=>v.toFixed(2)).join('–'):'shot xG unavailable'}</span></div>
+ return `<div class="panel" data-match-replay="${frame.order}"><div class="home-section-head"><h2>${esc(frame.label)}${frame.label==='Start'?'':"′"}</h2><span class="note review-clock" role="status">${score} · ${facts.coverage.shotmap?'known shot xG '+known.join('–'):'shot xG unavailable'}</span></div>
+ ${value.events.filter(e=>e.order===frame.order&&e.type==='Goal').map(e=>`<p class="note"><b>${esc(data.fixture[e.side]||'Goal')}</b> · ${esc(eventLabel(e))}</p>`).join('')}
  <label for="centre-replay">Replay cutoff · match-minute steps</label><input id="centre-replay" class="replay-slider" type="range" min="0" max="${frames.length-1}" value="${at}" aria-valuetext="${esc(frame.label)} minutes">
  <div class="row"><button class="ghost" data-replay-step="-1"${at===0?' disabled':''}>Previous</button><button class="ghost" data-replay-step="1"${at===frames.length-1?' disabled':''}>Next</button><button class="ghost" data-replay-end${at===frames.length-1?' disabled':''}>Full match</button></div>
  <p class="note">Clock order keeps added time within its half · shootouts excluded · source order within a minute is unknown${value.unknown.some(Boolean)?' · '+value.unknown.join('/')+' home/away shots missing xG':''}</p>
- <div class="centre-replay-grid"><div>${facts.coverage.shotmap?pitchHtml(data,frame.order,colors):'<p class="note">Shot positions unavailable: no retained shot map.</p>'}</div><div class="centre-event-list"><h3>Events</h3>${value.events.map(e=>`<button class="event-row ${e.type==='Goal'?'event-goal':''}" data-replay-order="${e.order}" data-event="${esc(e.id)}"><b>${esc(e.label)}′</b><span>${esc(eventLabel(e))}</span><small>${esc(e.side?data.fixture[e.side]:'')}</small></button>`).join('')||'<p class="note">No recorded events by this cutoff.</p>'}</div></div></div>`;
+ ${breakdown}<div class="centre-replay-grid"><div>${facts.coverage.shotmap?pitchHtml(data,frame.order,colors):'<p class="note">Shot positions unavailable: no retained shot map.</p>'}</div><div class="centre-event-list"><h3>Events</h3>${value.events.map(e=>`<button class="event-row ${e.type==='Goal'?'event-goal':''}" data-replay-order="${e.order}" data-event="${esc(e.id)}"${e.order===frame.order?' aria-current="step"':''}><b>${esc(e.label)}′</b><span>${esc(eventLabel(e))}</span><small>${esc(e.side?data.fixture[e.side]:'')}</small></button>`).join('')||'<p class="note">No recorded events by this cutoff.</p>'}</div></div></div>`;
 }
 export function timelineHtml(data,index,colors,options={}){return replayHtml(data,index,colors)+playersHtml(data,options);}
 // Starting XI on a pitch, one per side, from the formation slots FotMob lists (each side attacks right from its own view: x runs
@@ -100,6 +104,129 @@ export function curveData(data,{code=team=>team}={}){
  return {goals,frames,labels:frames.map((f,i)=>i===0?'Start':i===frames.length-1||i%8===0?f.label:''),
   vals:new Map(names.map((name,i)=>[name,frames.map(f=>atFrame(facts,f.order).xg[i])]))};
 }
+// The stored match facts already exclude shootouts. A clock label is a
+// bucket, not a sequence. Goal events carry the beneficiary, including own
+// goals. For a scoring attempt, exclude its resulting goal from prior scores.
+const reviewSides = ['home','away'];
+const stateRows = [['leading','Leading'],['level','Level'],['trailing','Trailing'],['uncertain','Unclear']];
+const newState = () => ({attempts:0,known:0,xg:0});
+function validGoalLog(data) {
+  const {facts,fixture}=data;
+  if(!facts?.coverage?.timeline || !facts.coverage.goals_reconcile || !Array.isArray(fixture.result))return false;
+  const goals=facts.events.filter(e=>e.type==='Goal');
+  return goals.every(g=>reviewSides.includes(g.side) && Number.isFinite(g.order))
+    && reviewSides.every((side,i)=>goals.filter(g=>g.side===side).length===fixture.result[i]);
+}
+function stateBefore(shot,goals) {
+  let gap=0;
+  const atMinute=[];
+  for(const g of goals) {
+    if(g.order<shot.order)gap+=g.side===shot.side?1:-1;
+    else if(g.order===shot.order)atMinute.push(g);
+  }
+  if(shot.goal) {
+    // A unique unlinked goal in the same minute for the same side also
+    // excludes that goal from the possible pre-shot score. No assist inferred.
+    const matches=atMinute.filter(g=>g.side===shot.side && !g.own_goal && (!g.shot_id || g.shot_id===shot.id));
+    if(!matches.length)return 'uncertain';
+    atMinute.splice(atMinute.indexOf(matches[0]),1);
+  }
+  // Earliest and latest possible swings when several events have the same
+  // minute. Classify only if every feasible pre-shot score gives one state.
+  const low=gap-atMinute.filter(g=>g.side!==shot.side).length;
+  const high=gap+atMinute.filter(g=>g.side===shot.side).length;
+  return low>0?'leading':high<0?'trailing':low===0&&high===0?'level':'uncertain';
+}
+export function gameStates(data,order=Infinity) {
+  const facts=data.facts;
+  if(!facts?.coverage?.shotmap)return {reason:'No shot map retained.'};
+  if(!validGoalLog(data))return {reason:'A complete goal timeline matching the recorded result is needed.'};
+  const goals=facts.events.filter(e=>e.type==='Goal');
+  const sideRows=()=>Object.fromEntries([...stateRows.map(([key])=>key),'total'].map(key=>[key,newState()]));
+  const rows={home:sideRows(),away:sideRows()};
+  for(const shot of facts.shots) {
+    if(shot.own_goal||shot.order>order)continue;
+    if(!reviewSides.includes(shot.side)||!Number.isFinite(shot.order)||
+       (shot.xg!=null&&(!Number.isFinite(shot.xg)||shot.xg<0||shot.xg>1)))
+      return {reason:'Invalid attempt data in this snapshot.'};
+    const group=rows[shot.side];
+    for(const cell of [group[stateBefore(shot,goals)],group.total]) {
+      cell.attempts++;
+      if(shot.xg!=null){cell.known++;cell.xg+=shot.xg;}
+    }
+  }
+  return {rows};
+}
+function stateTable(data,frame,colors) {
+  const {rows,reason}=gameStates(data,frame.order);
+  if(reason)return `<p class="note" role="status">Score breakdown unavailable. ${esc(reason)}</p>`;
+  const ambiguous=reviewSides.some(side=>rows[side].uncertain.attempts);
+  const headings=reviewSides.map(side=>{
+    const name=esc(data.fixture[side]), code=esc(teamCode(data.fixture[side]));
+    const short=teamCode(data.fixture.home)!==teamCode(data.fixture.away);
+    return `<th colspan="2" scope="colgroup" data-review-side="${side}">${short?`<span class="state-name">${name}</span><abbr class="state-code" title="${name}" aria-label="${name}">${code}</abbr>`:name}</th>`;
+  }).join('');
+  function cells({attempts,known,xg}) {
+    const value=known||!attempts ? xg.toFixed(2) : '—';
+    return `<td>${attempts}</td><td>${value}${known<attempts?` <small title="${known} of ${attempts} shots with xG">(${known}/${attempts})</small>`:''}</td>`;
+  }
+  const body=[...stateRows,['total','All shots']].filter(([key])=>key!=='uncertain'||ambiguous)
+    .map(([key,label])=>`<tr data-review-state="${key}" class="state-${key}"><td>${label}</td>${cells(rows.home[key])}${cells(rows.away[key])}</tr>`).join('');
+  return `<section class="review-states" style="--home-colour:${colors[0]};--away-colour:${colors[1]}">
+    <h3>Score before each attempt</h3>
+    <div class="scroll"><table aria-label="Attempts and known shot xG by score at the replay cutoff">
+      <thead><tr><th></th>${headings}</tr><tr><th>State</th><th>Shots</th><th>Known xG</th><th>Shots</th><th>Known xG</th></tr></thead>
+      <tbody>${body}</tbody></table></div>
+    <p class="note">Through the selected minute. ${ambiguous?'Unclear includes shots where same-minute order or a missing goal link could change the state. ':''}${reviewSides.some(s=>rows[s].total.known<rows[s].total.attempts)?'Fractions show shots with xG out of all attempts.':''}</p>
+  </section>`;
+}
+export function reviewHtml(data,index,colors,curve,chart) {
+  const at=index>=0?Math.min(index,curve.frames.length-1):curve.frames.length-1;
+  const frame=curve.frames[at];
+  const missing=data.facts.shots.filter(s=>!s.own_goal&&s.xg==null).length;
+  const goals=curve.goals.map(g=>`<button class="ghost" data-goal-frame="${g.index}" aria-label="${esc(g.label)}" aria-pressed="${g.index===at}">${esc(curve.frames[g.index].label)}′ · ${esc(g.text)}</button>`).join('');
+  return `<section class="panel"><h2>Chances</h2>
+    <p class="note">Full match · known shot xG · penalties included · own goals and shootouts excluded. ${missing?`${missing} ${missing===1?'shot':'shots'} missing xG. `:''}Minutes with events are evenly spaced.</p>
+    ${chart}
+    ${goals?`<p class="note">Select a goal to replay through that minute. Scores are home–away at the end of the minute.</p><div class="match-goals">${goals}</div>`:''}
+    </section>${replayHtml(data,at,colors,stateTable(data,frame,colors))}`;
+}
+export function wireReview(root,index,go) {
+  for(const el of root.querySelectorAll('#lcmatch [data-line-event],[data-goal-frame]')) {
+    const target=Number(el.dataset.lineIndex??el.dataset.goalFrame);
+    if(el.hasAttribute('data-line-event')) {
+      el.setAttribute('role','button');
+      el.setAttribute('aria-pressed',String(target===index));
+      el.onkeydown=ev=>{
+        if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();el.onclick();}
+      };
+    }
+    el.onclick=()=>{
+      go(target,true);
+      const tip=document.getElementById('vtip');
+      if(tip)tip.hidden=true;
+      root.querySelector('[data-match-replay]')?.scrollIntoView({block:'start'});
+    };
+  }
+  // The chart scales down on phones. Give each plotted goal a 44px tap
+  // target, choosing the closest centre where neighbouring targets overlap.
+  const svg=root.querySelector('#lcmatch');
+  if(svg)svg.onclick=event=>{
+    if(event.target.closest('[data-line-event]'))return;
+    let best=null, distance=Infinity;
+    for(const marker of svg.querySelectorAll('[data-line-event]')){
+      const rect=marker.querySelector('circle').getBoundingClientRect();
+      const dx=event.clientX-(rect.left+rect.width/2),dy=event.clientY-(rect.top+rect.height/2);
+      if(Math.abs(dx)<=22&&Math.abs(dy)<=22&&dx*dx+dy*dy<distance){
+        best=marker;distance=dx*dx+dy*dy;
+      }
+    }
+    best?.onclick();
+  };
+  const list=root.querySelector('.centre-event-list');
+  if(list?.querySelector('[aria-current=step]'))list.scrollTop=list.scrollHeight;
+}
+
 export function viewingPlan(rows,selected){
  const choices=rows.filter(f=>selected.has(f.id)).sort((a,b)=>fixtureInstant(a.kickoff,a.competition)-fixtureInstant(b.kickoff,b.competition)||a.id.localeCompare(b.id));
  return choices.map((f,i)=>({...f,clash:choices.some((other,j)=>i!==j&&Math.abs(fixtureInstant(f.kickoff,f.competition)-fixtureInstant(other.kickoff,other.competition))<120*60000)}));

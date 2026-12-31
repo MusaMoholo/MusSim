@@ -161,6 +161,7 @@ export function finishSampler(block, games, sims=10000) {
   return (picks,adj)=>{
     const expected=means(picks,adj), after=ranks(), scores=new Float64Array(n);
     const shift=teams.map(t=>adj.get(t.team)||0);
+    const places=new Uint8Array(n*sims);
     const locked=pairs.filter(g=>picks.has(g.id)).map(g=>({...g,value:points[picks.get(g.id)]}));
     const squares=Array.from({length:n},()=>({position:0,title:0,top4:0,ucl:0,releg:0}));
     for(let w=0;w<sims;w++){
@@ -174,6 +175,7 @@ export function finishSampler(block, games, sims=10000) {
       order.sort((a,b)=>scores[b]-scores[a]||a-b);
       for(let r=0;r<n;r++){
         const i=order[r], b=place[offset+i], sq=squares[i];
+        places[offset+i]=r;
         after[i][r]++;
         sq.position+=(r-b)**2;
         sq.title+=(r===0)!==(b===0);
@@ -196,8 +198,51 @@ export function finishSampler(block, games, sims=10000) {
         ucl:ucl?measure('ucl',a=>share(a,0,ucl)):null,
         releg:measure('releg',a=>share(a,n-relegated,n))};
     }).sort((a,b)=>a.position.scenario-b.position.scenario||a.team.localeCompare(b.team));
-    return {rows,sims,uclSpots:ucl,relegated,joint:true};
+    return {rows,sims,uclSpots:ucl,relegated,joint:true,places};
   };
+}
+
+// A saved reference contains assumptions only. Both arms answer the same
+// question (club, rival and target) and must resolve on this exact forecast.
+function encodePicks(picks,size) {
+  const codes=Array(size*size).fill('-');
+  for (const [id,i] of picks) codes[id]='HDA'[i];
+  return codes.join('').replace(/-+$/,'');
+}
+function pinCase(block,source,picks,adjustments) {
+  return {competition:block.competition,date:source.date,revision:source.projection_sha256,
+    picks:encodePicks(picks,block.teams.length),
+    adjustments:Array.from(adjustments,([team,points])=>({team,points}))};
+}
+export function readCase(block,games,source,saved) {
+  if (!source.date || !source.projection_sha256 || saved?.date!==source.date ||
+      saved?.revision!==source.projection_sha256 || saved?.competition!==block.competition)
+    error('Cases require the same league, snapshot date and forecast revision.');
+  if (typeof saved.picks!=='string' || saved.picks.length>block.teams.length**2 ||
+      !Array.isArray(saved.adjustments) || saved.adjustments.length>6)
+    error('Saved case is incomplete.');
+  const picks=new Map(), adjustments=new Map();
+  for (let id=0; id<saved.picks.length; id++)
+    if (saved.picks[id]!=='-') picks.set(id,'HDA'.indexOf(saved.picks[id]));
+  for (const item of saved.adjustments) {
+    if (!item?.points || adjustments.has(item.team)) error('Saved case has invalid points changes.');
+    adjustments.set(item.team,item.points);
+  }
+  validated(block,games,picks,adjustments);
+  return {picks,adjustments};
+}
+
+// Fraction of paired seasons in which B finishes higher, including those
+// with identical random tie priorities. Marginal ranks alone cannot give it.
+export function caseRanks(block,a,b) {
+  const n=block.teams.length;
+  const byClub=sample=>new Map(sample.rows.map(r=>[r.team,r.position.scenario]));
+  const before=byClub(a), after=byClub(b);
+  return block.teams.map(({team},i)=>{
+    let higher=0;
+    for(let j=i;j<a.places.length;j+=n) if(b.places[j]<a.places[j]) higher++;
+    return {team,a:before.get(team),b:after.get(team),higher:higher/a.sims};
+  }).sort((a,b)=>a.b-b.b||a.team.localeCompare(b.team));
 }
 
 const pct = value => (100 * value).toFixed(1) + '%';
@@ -269,11 +314,10 @@ export function mountRunIn(host, ctx) {
   if (danger.p_releg>0) examples.push([[danger.team,6]]);
   const exampleLabel=entries=>entries.map(([team,n])=>team+' '+(n<0?'−':'+')+Math.abs(n)).join(' · ');
   const persist = () => {
-    const codes = Array(teams.length ** 2).fill('-');
-    for (const [id,i] of picks) codes[id] = 'HDA'[i];
-    onChange({competition:block.competition, date:source.date, revision:source.projection_sha256,
-      club, rival, target, filter, first, picks:unavailable && typeof saved?.picks==='string' ? saved.picks : codes.join('').replace(/-+$/, ''),
-      adjustments:list(), editor:editClub, finishes:showFinishes, sort});
+    const current=pinCase(block,source,picks,adjustments);
+    if(unavailable && typeof saved?.picks==='string')current.picks=saved.picks;
+    if(reference)current.reference=pinCase(block,source,reference.picks,reference.adjustments);
+    onChange({...current,club,rival,target,filter,first,editor:editClub,finishes:showFinishes,sort});
   };
 
   host.innerHTML = `<section class="panel ri-top">
@@ -301,7 +345,31 @@ export function mountRunIn(host, ctx) {
     </section>
     <ul id="ri-applied" class="sc-applied" aria-label="Points changes"></ul>
     <p id="ri-warning" class="note" role="alert"></p>
+    <section id="ri-cases" aria-label="Compare scenarios">
+      <div id="ri-case-start" class="ri-links">
+        <button type="button" class="ghost" id="ri-freeze">Save A &amp; edit B</button>
+        <select id="ri-case-saved" aria-label="Use a saved scenario as A"></select>
+      </div>
+      <div id="ri-case-live" hidden>
+        <div class="ri-links">
+          <b>Editing B</b>
+          <button type="button" class="ghost" id="ri-case-swap">Swap A &amp; B</button>
+          <button type="button" class="ghost" id="ri-case-stop">Keep B only</button>
+        </div>
+        <p class="note">Picks and points changes update B. Both cases use the selected club, rival and target. Save this view to keep the pair.</p>
+      </div>
+      <p id="ri-case-alert" role="alert" class="note zbad"></p>
+    </section>
     <div id="ri-impact" tabindex="-1" role="status" aria-live="polite"></div>
+    <div id="ri-case-details" hidden>
+      <details id="ri-case-diff"><summary></summary><div class="ri-case-list"></div></details>
+      <details id="ri-case-ranks"><summary>All clubs · finishing positions</summary>
+        <div class="scroll" role="region" tabindex="0" aria-label="Paired finishing positions">
+          <table><thead><tr><th class="team">Club</th><th>A</th><th>B</th><th>Gain</th><th>Higher</th></tr></thead><tbody></tbody></table>
+        </div>
+        <p class="note">Mean place over 10,000 shared seasons. Gain is places climbed in B. Higher is the share finishing above their own A position, with identical tie-breaks.</p>
+      </details>
+    </div>
     <div class="ri-links">
       <button class="ghost" id="ri-chances" aria-controls="ri-finish" aria-expanded="false">Finishing chances</button>
       <button class="ghost" id="ri-see-picks" aria-label="Jump to pick results">Picks ↓</button>
@@ -329,6 +397,101 @@ export function mountRunIn(host, ctx) {
       <button type="button" class="ghost" id="ri-back">Back to scenario ↑</button>
     </section></div>
   </div>`;
+  let reference=null;
+  const available=!unavailable && !!source.date && !!source.projection_sha256;
+  const noticeCase=message=>{q('case-alert').textContent=message;};
+  const records=[];
+  for(const view of ctx.savedViews || []) {
+    const h=new URLSearchParams(view.hash.slice(1));
+    if(h.get('view')!=='scenarios' || !h.has('runin'))continue;
+    try {
+      const data=JSON.parse(h.get('runin'));
+      if(h.get('date')!==data.date || h.get('pr')!==data.revision || h.get('tab')!==data.competition)continue;
+      records.push({title:view.name,data});
+    } catch { /* A malformed link cannot supply a case. */ }
+  }
+  const selectCase=q('case-saved');
+  selectCase.hidden=!records.length;
+  selectCase.innerHTML=options([['','Use saved view as A'],...records.map((r,i)=>[String(i),r.title])],'');
+  if (state?.reference && available) {
+    try {
+      readCase(block,games,source,state);
+      reference=readCase(block,games,source,state.reference);
+    } catch(e) {noticeCase('Comparison unavailable. '+e.message);}
+  }
+  function changeReference(next) {
+    reference=next;
+    undo=[];
+    noticeCase('');
+    update(reference?'case-swap':'freeze');
+  }
+  q('freeze').onclick=()=>changeReference({picks:new Map(picks),adjustments:new Map(adjustments)});
+  selectCase.onchange=()=>{
+    if(!selectCase.value)return;
+    const data=records[+selectCase.value].data;
+    selectCase.value='';
+    try {changeReference(readCase(block,games,source,data));}
+    catch(e) {noticeCase('Cannot compare. '+e.message);}
+  };
+  q('case-stop').onclick=()=>changeReference(null);
+  q('case-swap').onclick=()=>{
+    const current={picks,adjustments,finishes};
+    ({picks,adjustments,finishes}=reference);
+    edit(editClub);
+    changeReference(current);
+  };
+  function drawCases(b) {
+    q('case-start').hidden=!available || !!reference;
+    q('case-live').hidden=q('case-details').hidden=!reference;
+    if(!available && state?.reference)noticeCase('Comparison needs a complete, dated fixture list.');
+    q('clear').textContent=reference?'Clear B':'Clear all';
+    q('see-table').textContent=reference?'B table ↓':'Table ↓';
+    if(!reference)return;
+    sampler ||= finishSampler(block,games);
+    reference.finishes ||= sampler(reference.picks,reference.adjustments);
+    finishes ||= sampler(picks,adjustments);
+    const a=calculate(block,games,reference.picks,club,rival,target,reference.adjustments);
+    const ranks=caseRanks(block,reference.finishes,finishes), focus=ranks.find(r=>r.team===club);
+    const score=(key,title,isPct=true)=>{
+      const fmt=isPct?pct:x=>x.toFixed(1), d=(b[key]-a[key])*(isPct?100:1);
+      const gain=key==='behind'?-d:d;
+      const tone=key==='level'||Math.abs(d)<.05?'sc-flat':gain>0?'sc-good':'sc-bad';
+      return `<tr data-case-metric="${key}"><th scope="row">${title}</th><td>${fmt(a[key])}</td><td>${fmt(b[key])}</td><td class="${tone}">${signed(d)}${isPct?' pp':''}</td></tr>`;
+    };
+    q('impact').innerHTML=`<div id="ri-case-impact">
+      <div class="ri-heading">${name(club)} <span class="note">vs</span> ${name(rival)}</div>
+      <div class="scroll" role="region" tabindex="0" aria-label="Case outcomes for ${esc(club)}">
+        <table><thead><tr><th>Outcome</th><th>A</th><th>B</th><th>Change</th></tr></thead>
+        <tbody>${score('expected','Exp. points',false)}${score('reach',target+'+ points')}
+          ${score('ahead','Ahead')}${score('level','Level')}${score('behind','Behind')}
+          <tr data-case-metric="position"><th scope="row">Mean place</th><td>${focus.a.toFixed(1)}</td>
+          <td>${focus.b.toFixed(1)}</td><td>${delta(focus.a-focus.b)}</td></tr>
+        </tbody></table>
+      </div>
+      <p class="note">${esc(club)} against ${esc(rival)} on points. Positive place changes mean a climb. Changes use unrounded values.</p>
+    </div>`;
+    q('case-ranks').querySelector('tbody').innerHTML=ranks.map(r=>`<tr class="${r.team===club?'ri-home':r.team===rival?'ri-away':''}">
+      <td class="team">${name(r.team)}</td><td>${r.a.toFixed(1)}</td><td>${r.b.toFixed(1)}</td>
+      <td>${delta(r.a-r.b)}</td><td>${pct(r.higher)}</td></tr>`).join('');
+    const rows=[],diff=q('case-diff');
+    for(const team of teams){
+      const a=reference.adjustments.get(team)||0,b=adjustments.get(team)||0;
+      if(a||b)rows.push({changed:a!==b,show:()=>`${name(team)}<span>A ${signedPoints(a)} → B ${signedPoints(b)} pts</span>`});
+    }
+    const choice=i=>i==null?'Open':choices[i];
+    for(const g of games){
+      const a=reference.picks.get(g.id),b=picks.get(g.id);
+      if(a!=null||b!=null)rows.push({changed:a!==b,show:()=>`${fixtureHtml(g,label(g.competition),{badge})}<span>A ${choice(a)} → B ${choice(b)}</span>`});
+    }
+    const changes=rows.filter(r=>r.changed).length;
+    diff.querySelector('summary').textContent=changes?`Assumptions · ${changes} changed · ${rows.length-changes} shared`:'Same assumptions · '+rows.length+' shared';
+    const list=diff.querySelector('.ri-case-list');
+    diff.ontoggle=()=>{
+      if(diff.open)list.innerHTML=rows.sort((a,b)=>Number(b.changed)-Number(a.changed)).map(r=>
+        `<div class="${r.changed?'ri-different':''}">${r.show()}</div>`).join('') || '<p class="note">No picks or adjustments yet.</p>';
+    };
+    diff.ontoggle();
+  }
   const gamesFor = team => games.filter(g => involves(g, team));
   const visible = () => {
     const selected = games.filter(g => filter === 'picked' ? picks.has(g.id) :
@@ -403,7 +566,7 @@ export function mountRunIn(host, ctx) {
   }
   function drawFinishes() {
     q('chances').setAttribute('aria-expanded',String(showFinishes));
-    q('chances').textContent=showFinishes?'Hide chances':'Finishing chances';
+    q('chances').textContent=showFinishes?'Hide chances':reference?'B finishing chances':'Finishing chances';
     q('finish').hidden=!showFinishes;
     if (!showFinishes) return;
     if (!finishes) {
@@ -423,6 +586,7 @@ export function mountRunIn(host, ctx) {
     adjustments.size+' '+(adjustments.size===1?'adjustment':'adjustments')].join(' · ');
   function drawImpact() {
     if (unavailable) {
+      drawCases();
       q('impact').textContent=unavailable;
       return;
     }
@@ -432,7 +596,8 @@ export function mountRunIn(host, ctx) {
       const fmt = isPct ? pct : x => x.toFixed(1);
       return `<div><span>${title}</span><strong data-metric="${key}">${fmt(next[key])}</strong><small>${fmt(base[key])} base</small>${delta((next[key]-base[key])*(isPct?100:1),isPct?' pp':' pts')}</div>`;
     };
-    q('impact').innerHTML = `<div class="ri-stats">
+    drawCases(next);
+    if(!reference)q('impact').innerHTML = `<div class="ri-stats">
       ${metric('Exp. points','expected',false)}${metric(target+'+ points','reach',true)}${metric('Ahead of '+esc(teamCode(rival)), 'ahead', true)}
       </div><div class="ri-race" aria-hidden="true"><i style="width:${next.ahead*100}%"></i><i style="width:${next.level*100}%"></i><i style="width:${next.behind*100}%"></i></div>
       <div class="ri-labels"><span>${name(club)} ${pct(next.ahead)}</span><span>Level ${pct(next.level)}</span><span>${pct(next.behind)} ${name(rival)}</span></div>
@@ -443,8 +608,8 @@ export function mountRunIn(host, ctx) {
       <td>${t.picked?delta(t.expected-t.shift-before.get(t.team)):'—'}</td>
       <td>${t.shift?`<span class="${t.shift>0?'sc-good':'sc-bad'}">${signedPoints(t.shift)}</span>`:'—'}</td>
       <td><b>${t.expected.toFixed(1)}</b></td><td>${delta(t.expected-before.get(t.team))}</td></tr>`).join('');
-    q('jump').hidden=!picks.size&&!adjustments.size;
-    q('jump').textContent=`${teamCode(club)} ${next.expected.toFixed(1)} pts (${signed(next.expected-base.expected)}) · See impact ↑`;
+    q('jump').hidden=!reference&&!picks.size&&!adjustments.size;
+    q('jump').textContent=reference?`B · ${teamCode(club)} ${next.expected.toFixed(1)} pts · Compare ↑`:`${teamCode(club)} ${next.expected.toFixed(1)} pts (${signed(next.expected-base.expected)}) · See impact ↑`;
     const count=next.table.filter(t=>t.picked||t.shift).length;
     q('count').textContent=count+(count===1?' club':' clubs')+' affected';
   }
