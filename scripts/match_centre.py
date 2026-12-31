@@ -411,3 +411,35 @@ class MatchCentre:
                             'evidence': retained.get('evidence'), 'unavailable': retained.get('unavailable')})
         return {'schema': 1, 'normalizer': SCHEMA, 'snapshot': day, 'as_of': agenda['as_of'],
                 'season': agenda['season'], 'source': agenda['source'], 'team': team, 'matches': matches}
+
+    def lineups(self, day, team=None, competition=None, round=None):
+        """Per-match lineups and player lines (as `normalise` stores them, both sides) for one club's played fixtures, or
+        for one competition round. Same fixture rule and per-match envelope as `atlas`; the static PWA mirrors it in
+        static-api.mjs. A played fixture without retained facts keeps its envelope with `unavailable` set."""
+        agenda = self.agenda(day)
+        if agenda is None:
+            return None
+        if team:
+            if len(team) > 200 or team not in {f[s] for f in agenda['fixtures'] for s in ['home', 'away']}:
+                return None
+            scope, chosen = {'team': team}, [f for f in agenda['fixtures'] if team in [f['home'], f['away']]]
+        elif competition and round not in (None, ''):
+            round = str(round)
+            if len(competition) > 200 or len(round) > 20 or competition not in {f['competition'] for f in agenda['fixtures']}:
+                return None
+            scope = {'competition': competition, 'round': int(round) if round.isdigit() else round}
+            chosen = [f for f in agenda['fixtures'] if f['competition'] == competition and f.get('round') is not None and str(f['round']) == round]
+        else:
+            return None
+        matches = []
+        for fixture in chosen:
+            if not fixture.get('result') or fixture['kickoff'][:10] > agenda['as_of']:
+                continue
+            retained = self.retained_facts(agenda, fixture)
+            facts = retained.get('facts')
+            matches.append({'fixture': fixture, 'formations': facts['formations'] if facts else None,
+                            'players': facts['players'] if facts else [],
+                            'coverage': facts['coverage'] if facts else None,
+                            'evidence': retained.get('evidence'), 'unavailable': retained.get('unavailable')})
+        return {'schema': 1, 'snapshot': day, 'as_of': agenda['as_of'], 'season': agenda['season'],
+                'source': agenda['source'], 'scope': scope, 'matches': matches}

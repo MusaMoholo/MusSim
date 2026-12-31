@@ -512,6 +512,22 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
   @media (max-width:640px){td.team:has(abbr.pos){width:144px;min-width:144px;max-width:144px!important}.centre-player-grid td.team small.note{display:block}.centre-player-grid td.team small.note .sep{display:none}}
   .vs-bar.empty{opacity:.5}.stat-note{margin:2px 0 0}.rtg{display:inline-block;min-width:34px;text-align:center;font-size:12px;font-weight:700;border-radius:11px;padding:2px 6px;background:var(--rc,var(--panel2));color:var(--on-accent);font-variant-numeric:tabular-nums}
   .hda-key{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+  /* Player profile: Shot map and Form & match log */
+  .pshot-layout{display:grid;grid-template-columns:minmax(0,440px) minmax(0,1fr);gap:24px;align-items:start;margin-top:8px}
+  .pshot-pitch,.pshot-side{min-width:0}.pshot-pitch .match-pitch{max-height:none;display:block}
+  @media (max-width:900px){.pshot-layout{grid-template-columns:minmax(0,1fr)}.pshot-pitch{max-width:440px;width:100%;margin:0 auto}}
+  .pshot-key{display:flex;flex-wrap:wrap;gap:6px 14px;margin:0 0 10px;font-size:12px;color:var(--dim)}.pshot-key span{display:inline-flex;align-items:center;gap:6px}.pshot-key svg{width:18px;height:18px;flex:none}
+  .ps-goal{fill:var(--accent);fill-opacity:.88;stroke:var(--ink);stroke-width:.5}.ps-miss{fill:var(--accent);fill-opacity:.14;stroke:var(--accent);stroke-width:.4}.ps-unk{stroke-dasharray:.8 .5}.ps-unk.ps-miss{fill:none}
+  .pshot-kpis{margin:8px 0}.pshot-kpis>div{min-width:84px}
+  @media (max-width:600px){.pshot-controls{display:grid;grid-template-columns:1fr 1fr;gap:10px 12px;margin:10px 0}.pshot-controls>div:first-child{grid-column:1/-1}.pshot-controls select{max-width:100%}}
+  .form-strip{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+  button.form-chip{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:3px 6px;border-radius:11px;border:1px solid transparent;background:var(--rc,transparent);color:var(--on-accent);font-variant-numeric:tabular-nums;line-height:1.15}
+  button.form-chip b{font-size:14px}button.form-chip small{font-size:9.5px;font-weight:600;opacity:.85}
+  button.form-chip.unrated{background:transparent;border:1px dashed var(--line);color:var(--dim)}
+  table.form-log{width:auto;min-width:min(100%,760px)}
+  .form-log td,.form-log th{white-space:nowrap}.form-log td.tie{max-width:none}.form-log td.tie img.centre-badge{width:20px;height:20px;vertical-align:middle;margin-right:6px}
+  tr.form-row{cursor:pointer}tr.form-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  .rtg.res-w{--rc:var(--good)}.rtg.res-d{--rc:var(--warn)}.rtg.res-l{--rc:var(--bad)}
   .pbar-pair{display:grid;grid-template-columns:44px 36px minmax(60px,1fr) 36px 44px;grid-template-areas:"name name name name name" "hv hp bar ap av";gap:3px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
   .pbar-pair:last-child{border-bottom:0}.pbar-pair .pbar-name{grid-area:name;text-align:center;color:var(--dim);font-size:13px}
   .pbar-pair .hv{grid-area:hv}.pbar-pair .hp{grid-area:hp}.pbar-pair .vs-bar{grid-area:bar}.pbar-pair .ap{grid-area:ap}.pbar-pair .av{grid-area:av;text-align:right}
@@ -592,7 +608,7 @@ function setWorkspaceServices(services){
 }
 
 // Match Centre: cache-only evidence tied to a published snapshot.
-let MC=null,MATCH_PAGE=false,MATCH_TAB='preview',MATCH_REPLAY=-1,MATCH_CENTRE_CACHE=new Map();
+let MC=null,PF=null,MATCH_PAGE=false,MATCH_TAB='preview',MATCH_REPLAY=-1,MATCH_CENTRE_CACHE=new Map();
 let HOME_MATCH='',HOME_LIMIT=5,HOME_LOADS=new Map();
 let ATLAS_TEAM='Arsenal',ATLAS_COMP='all',ATLAS_SIDE='for',ATLAS_TYPE='all',ATLAS_VENUE='all',ATLAS_PERIOD='season',ATLAS_CHART='atlas',ATLAS_COMPARE='',ATLAS_BIN='',ATLAS_CACHE=new Map(),ATLAS_LOADS=new Map(),ATLAS_SHOT_TARGET=null;
 let MATCHES_VIEW='agenda',AGENDA_PERIOD='week',AGENDA_COMP='all',AGENDA_SCOPE='all',AGENDA_DATE='',AGENDA_CACHE=new Map(),WATCH_PLAN=new Set();
@@ -1205,7 +1221,7 @@ function playerProfilePageHtml(){
  const data=WORKSPACE.playerProfileEvidence(RESULT,playersPayload(),PLAYER_PROFILE_ID,{competition:PLAYER_SCOPE,team:PLAYER_EVIDENCE_TEAM}),entity=data.entity;
  if(!entity)return `<div class="panel"><h2>Player unavailable</h2><p class="note">No player with this exact identity is retained at this cutoff.</p><button class="ghost" id="player-profile-find">Find another player</button></div>`;
  const clubs=[...new Set(entity.parts.map(p=>p.team).filter(Boolean))],metricCell=(ev,key)=>`<td data-profile-metric="${esc(key)}" data-total="${ev.total??''}" data-observed="${ev.observed??''}" data-known="${ev.known}" data-appearances="${ev.appearances}">${playerValueLabel(ev.total,key)}${ev.total==null&&ev.observed!=null?`<small class="player-partial">${playerValueLabel(ev.observed,key)} known · ${ev.known}/${ev.appearances}</small>`:''}</td>`;
- return `<div class="panel" data-player-profile-page="${esc(entity.id)}"><div class="home-section-head"><div><div class="eyebrow">PLAYER PROFILE</div><h2 id="player-profile-heading" tabindex="-1">${esc(entity.name)}${posBadge(entity.id)}</h2><p class="note">${entity.teams.map(esc).join(' / ')} · ${RESULT.params.season}/${String(RESULT.params.season+1).slice(-2)} · through ${esc(RESULT.as_of)}</p></div><div class="row">${WORKSPACE.entityFollowButtonHtml(entity,workspacePreferences().following)}<button class="ghost" id="player-compare-profile">Compare player</button><button class="ghost" id="player-profile-find">Find another player</button></div></div><div class="row">${clubSelect('player-profile-club','Club contribution',[['all','Every club'],...clubs.map(t=>[t,t])],PLAYER_EVIDENCE_TEAM)}</div><div class="club-kpis">${['goals','xg','xa','chances_created'].map(key=>{const e=data.metrics[key],name=WORKSPACE.PROFILE_METRICS.find(([k])=>k===key)[1];return `<div><span>${esc(name)}</span><strong>${playerValueLabel(e.total,key)}</strong><small>${e.total==null&&e.observed!=null?playerValueLabel(e.observed,key)+' known · ':''}${e.known}/${e.appearances} appearances</small></div>`;}).join('')}</div><p class="note"><b>Covered appearances only</b> · xG includes penalties · own goals/shootouts excluded · — incomplete or unavailable · known contributions stay separate</p>${!data.parts.length?'<p class="note">No retained contributions in this competition and club scope.</p>':`<div class="scroll"><table><thead><tr><th class="tie">Competition</th><th class="team">Club stint</th><th>Apps</th>${WORKSPACE.PROFILE_METRICS.map(([,name])=>`<th>${esc(name)}</th>`).join('')}</tr></thead><tbody>${data.stints.map(r=>`<tr data-player-stint="${esc(r.competition+'|'+(r.team||''))}"><td class="tie">${esc(label(r.competition))}</td><td class="team">${r.team?`<button class="text-button" data-team="${esc(r.team)}">${esc(r.team)}</button>`:'Club allocation unavailable'}</td><td>${r.source.matches??'—'}</td>${WORKSPACE.PROFILE_METRICS.map(([key])=>metricCell(r.metrics[key],key)).join('')}</tr>`).join('')}<tr class="player-total"><td colspan="2" class="team">Selected total</td><td>${data.metrics.minutes.appearances}</td>${WORKSPACE.PROFILE_METRICS.map(([key])=>metricCell(data.metrics[key],key)).join('')}</tr></tbody></table></div>`}</div>${playerPercentilePanelHtml(entity)}${playerSimilarPanelHtml(entity)}`;
+ return `<div class="panel" data-player-profile-page="${esc(entity.id)}"><div class="home-section-head"><div><div class="eyebrow">PLAYER PROFILE</div><h2 id="player-profile-heading" tabindex="-1">${esc(entity.name)}${posBadge(entity.id)}</h2><p class="note">${entity.teams.map(esc).join(' / ')} · ${RESULT.params.season}/${String(RESULT.params.season+1).slice(-2)} · through ${esc(RESULT.as_of)}</p></div><div class="row">${WORKSPACE.entityFollowButtonHtml(entity,workspacePreferences().following)}<button class="ghost" id="player-compare-profile">Compare player</button><button class="ghost" id="player-profile-find">Find another player</button></div></div><div class="row">${clubSelect('player-profile-club','Club contribution',[['all','Every club'],...clubs.map(t=>[t,t])],PLAYER_EVIDENCE_TEAM)}</div><div class="club-kpis">${['goals','xg','xa','chances_created'].map(key=>{const e=data.metrics[key],name=WORKSPACE.PROFILE_METRICS.find(([k])=>k===key)[1];return `<div><span>${esc(name)}</span><strong>${playerValueLabel(e.total,key)}</strong><small>${e.total==null&&e.observed!=null?playerValueLabel(e.observed,key)+' known · ':''}${e.known}/${e.appearances} appearances</small></div>`;}).join('')}</div><p class="note"><b>Covered appearances only</b> · xG includes penalties · own goals/shootouts excluded · — incomplete or unavailable · known contributions stay separate</p>${!data.parts.length?'<p class="note">No retained contributions in this competition and club scope.</p>':`<div class="scroll"><table><thead><tr><th class="tie">Competition</th><th class="team">Club stint</th><th>Apps</th>${WORKSPACE.PROFILE_METRICS.map(([,name])=>`<th>${esc(name)}</th>`).join('')}</tr></thead><tbody>${data.stints.map(r=>`<tr data-player-stint="${esc(r.competition+'|'+(r.team||''))}"><td class="tie">${esc(label(r.competition))}</td><td class="team">${r.team?`<button class="text-button" data-team="${esc(r.team)}">${esc(r.team)}</button>`:'Club allocation unavailable'}</td><td>${r.source.matches??'—'}</td>${WORKSPACE.PROFILE_METRICS.map(([key])=>metricCell(r.metrics[key],key)).join('')}</tr>`).join('')}<tr class="player-total"><td colspan="2" class="team">Selected total</td><td>${data.metrics.minutes.appearances}</td>${WORKSPACE.PROFILE_METRICS.map(([key])=>metricCell(data.metrics[key],key)).join('')}</tr></tbody></table></div>`}</div>${playerPercentilePanelHtml(entity)}${playerEvidenceRootHtml(data)}${playerSimilarPanelHtml(entity)}`;
 }
 let PLAYER_PERCENTILE_COMP=null,PLAYER_SIMILAR_COMP='all',PLAYER_SIMILAR_BY='role';
 // Similar players: the percentile profile's measures as percentiles inside one cohort; the gap is the root-mean-square difference
@@ -1241,7 +1257,7 @@ function playerSquadPageHtml(){
  return `<div class="panel"><h2>Squad contributions</h2><div class="row player-studio-controls">${clubSelect('player-squad-club','Club',[['','Choose a club…'],...index.clubs.map(t=>[t,t])],PLAYER_SQUAD_TEAM)}${clubSelect('player-squad-metric','Contribution',[['minutes','Minutes'],['goals','Goals'],['xg','xG'],['xa','xA'],['chances_created','Chances created']],PLAYER_SQUAD_METRIC)}</div>${!index.available?'<p class="note">Player evidence unavailable in this snapshot.</p>':!PLAYER_SQUAD_TEAM?'<p class="note">Choose a club to see how its playing time and production are distributed.</p>':!data.rows.length?'<p class="note">No club contributions retained in this competition.</p>':`<div class="club-kpis"><div><span>Known ${esc(title)}</span><strong>${playerValueLabel(data.denominator,PLAYER_SQUAD_METRIC)}</strong><small>${data.evidence.known}/${data.evidence.appearances} listed appearances</small></div><div><span>Top3 share of known ${esc(title)}</span><strong>${data.top3==null?'—':pct(data.top3)}</strong></div><div><span>Match coverage</span><strong>${data.coveredMatches}/${data.playedMatches}</strong></div></div><p class="note"><b>Known contributions only</b> · shares use the same positive known-player denominator · ${data.evidence.unknown} appearances without ${esc(title)} · no allocation of missing values${PLAYER_SQUAD_METRIC==='goals'?' · own goals and shootouts excluded':PLAYER_SQUAD_METRIC==='xg'?' · player xG includes penalties':''} · appearances are not a registered-squad list</p><div class="scroll"><table><thead><tr><th class="team">Player</th><th>Complete ${esc(title)}</th><th>Known ${esc(title)}</th><th>Coverage</th><th>Share of known ${esc(title)}</th></tr></thead><tbody>${data.rows.map(r=>`<tr data-squad-player="${esc(r.id)}" data-squad-observed="${r.evidence.observed??''}" data-squad-share="${r.share??''}"><td class="team">${playerProfileLink(r.id,r.name)}</td><td>${playerValueLabel(r.evidence.total,PLAYER_SQUAD_METRIC)}</td><td>${playerValueLabel(r.evidence.observed,PLAYER_SQUAD_METRIC)}</td><td>${r.evidence.known}/${r.evidence.appearances}</td><td>${r.share==null?'—':`<span class="player-share"><progress max="1" value="${r.share}" aria-label="${esc(r.name)} share of known ${esc(title)}"></progress><span>${pct(r.share)}</span></span>`}</td></tr>`).join('')}</tbody></table></div>`}</div>`;
 }
 function openPlayerProfile(id){
- captureWorkspaceScroll();PLAYER_PROFILE_ID=id;PLAYER_PERCENTILE_COMP=null;PLAYER_SIMILAR_COMP='all';PLAYER_WORKSPACE_VIEW='profile';PLAYER_EVIDENCE_TEAM='all';PLAYER_SCOPE='all';PLAYER_FOCUS=null;FOCUS=null;TEAM_PAGE=false;MATCH_PAGE=false;MATCH_FOCUS=null;MATCH_COMP=null;WORKSPACE_SECTION='players';
+ captureWorkspaceScroll();PLAYER_PROFILE_ID=id;PEVIDENCE_RETURN=null;PSHOT_SITUATION='all';PSHOT_RESULT='all';PLAYER_PERCENTILE_COMP=null;PLAYER_SIMILAR_COMP='all';PLAYER_WORKSPACE_VIEW='profile';PLAYER_EVIDENCE_TEAM='all';PLAYER_SCOPE='all';PLAYER_FOCUS=null;FOCUS=null;TEAM_PAGE=false;MATCH_PAGE=false;MATCH_FOCUS=null;MATCH_COMP=null;WORKSPACE_SECTION='players';
  if(KEYBOARD_MODE)REQUESTED_FOCUS='id:player-profile-heading';render(true);
 }
 function openSquadContributions(team){const scope=CLUB_SCOPE==='leagues'?RESULT.leagues.find(b=>b.teams.some(t=>t.team===team))?.competition:CLUB_SCOPE;if(!scope){WORKSPACE_NOTICE='Choose one covered domestic league to explore player contributions.';render();return;}PLAYER_WORKSPACE_VIEW='squad';PLAYER_SQUAD_TEAM=team;PLAYER_SCOPE=scope;PLAYER_FOCUS=null;FOCUS=null;TEAM_PAGE=false;MATCH_PAGE=false;MATCH_FOCUS=null;WORKSPACE_SECTION='players';render(true);}
@@ -1960,6 +1976,7 @@ async function boot() {
   try {
   WORKSPACE = await import('/assets/workspace.mjs');
   MC = await import('/assets/match-centre.mjs');
+  PF = await import('/assets/player-form.mjs');
   setWorkspaceServices(WORKSPACE);
   WORKSPACE_PREFS = WORKSPACE.loadPreferences(workspaceStorage());
   META = await jget("/api/meta");
@@ -2543,6 +2560,7 @@ function afterRender() {
   document.querySelectorAll('[data-performance-root]').forEach(root=>{if(!root.dataset.hydrated){root.dataset.hydrated='1';hydratePerformance(root);}});
   document.querySelectorAll('[data-competition-evidence]').forEach(root=>{if(!root.dataset.hydrated){root.dataset.hydrated='1';hydrateCompetitionEvidence(root);}});
   document.querySelectorAll('[data-atlas-root]').forEach(root=>{if(!root.dataset.hydrated){root.dataset.hydrated='1';hydrateAtlas(root);}});
+  document.querySelectorAll('[data-player-evidence-root]').forEach(root=>{if(!root.dataset.hydrated){root.dataset.hydrated='1';hydratePlayerEvidence(root);}});
 }
 
 // Click a heading to sort by it, again to reverse; the first click puts the biggest first. Cells
@@ -6217,6 +6235,65 @@ async function hydrateAtlas(root,focus=null){
   output.querySelectorAll('g[role="button"]').forEach(b=>b.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();b.onclick();}});
   wire();wireAccessibility(output);if(focus==='atlas-type'&&document.activeElement===document.body)root.querySelector('#atlas-type')?.focus({preventScroll:true});
  }catch(e){if(root.isConnected&&RESULT===result)root.querySelector('.atlas-output').innerHTML=`<p class="note zbad" role="alert">Shot evidence unavailable: ${esc(e.message)}</p>`;}
+}
+
+// Player profile evidence: the Shot map (retained shots, /api/atlas) and the Form & match log (retained lineups, /api/lineups) for the
+// clubs in the profile's scope. Pure logic and rendering live in player-form.mjs; this only fetches, caches and wires.
+let PSHOT_SITUATION='all',PSHOT_RESULT='all',LINEUPS_CACHE=new Map(),LINEUPS_LOADS=new Map(),PEVIDENCE_RETURN=null; // PEVIDENCE_RETURN: where the profile was scrolled when a match was opened from it, applied once on Back
+async function lineupsData(team){
+ const result=RESULT,key=result.source?.projection_sha256+'|'+team;
+ if(LINEUPS_CACHE.has(key))return LINEUPS_CACHE.get(key);
+ if(!result.source?.date)throw Error('Choose a published snapshot.');
+ if(!LINEUPS_LOADS.has(key))LINEUPS_LOADS.set(key,jget('/api/lineups?'+new URLSearchParams({date:result.source.date,pr:result.source.projection_sha256,team})).then(data=>{if(data.source.projection_sha256!==result.source.projection_sha256||data.as_of!==result.as_of||data.scope?.team!==team)throw Error('Lineup evidence does not match the selected snapshot and club.');if(LINEUPS_CACHE.size>=24)LINEUPS_CACHE.delete(LINEUPS_CACHE.keys().next().value);LINEUPS_CACHE.set(key,data);return data;}).finally(()=>LINEUPS_LOADS.delete(key)));
+ return LINEUPS_LOADS.get(key);
+}
+function playerEvidenceContext(){
+ const data=WORKSPACE.playerProfileEvidence(RESULT,playersPayload(),PLAYER_PROFILE_ID,{competition:PLAYER_SCOPE,team:PLAYER_EVIDENCE_TEAM});
+ return data.entity?{data,entity:data.entity,scope:PF.scopeOf(data.parts)}:null;
+}
+function playerEvidenceBuild(ctx){
+ const {data,entity,scope}=ctx,pin=RESULT.source?.projection_sha256+'|',atlas=new Map(),lineups=new Map();let ready=true;
+ for(const t of scope.clubs.keys()){const a=ATLAS_CACHE.get(pin+t),l=LINEUPS_CACHE.get(pin+t);if(a)atlas.set(t,a);else ready=false;if(l)lineups.set(t,l);else ready=false;}
+ if(!ready)return {ready,html:'<div class="panel"><div class="home-section-head"><h2>Shot map</h2></div><p class="note" role="status">Loading retained shot maps…</p></div><div class="panel"><div class="home-section-head"><h2>Form & match log</h2></div><p class="note" role="status">Loading retained lineups…</p></div>'};
+ const view=PF.evidenceView(PF.providerId(entity.id),data.parts,atlas,lineups,{situation:PSHOT_SITUATION,result:PSHOT_RESULT});
+ const comps=WORKSPACE.playerProfileCompetitions(RESULT,playersPayload(),entity.id),scopeLine=(PLAYER_SCOPE==='all'?'All competitions':label(PLAYER_SCOPE))+' · '+(PLAYER_EVIDENCE_TEAM==='all'?'every club':PLAYER_EVIDENCE_TEAM);
+ const profile={goals:data.metrics.goals,minutes:data.metrics.minutes,appearances:data.metrics.minutes.appearances};
+ return {ready,view,html:PF.shotMapHtml(view,{name:entity.name,select:clubSelect,scopeLine,compChoices:[['all','All competitions'],...comps.map(o=>[o.competition,label(o.competition)])],compValue:PLAYER_SCOPE})+PF.formLogHtml(view,{profile,label,badge:centreBadge,ratingColor})};
+}
+function playerEvidenceRootHtml(data){
+ const b=playerEvidenceBuild({data,entity:data.entity,scope:PF.scopeOf(data.parts)});
+ return `<div data-player-evidence-root="${esc(data.entity.id)}" data-evidence-ready="${b.ready?1:0}">${b.html}</div>`;
+}
+async function hydratePlayerEvidence(root){
+ const result=RESULT,id=root.dataset.playerEvidenceRoot,ctx=playerEvidenceContext();
+ if(!ctx||ctx.entity.id!==id)return;
+ const current=()=>root.isConnected&&RESULT===result&&PLAYER_PROFILE_ID===id;
+ if(root.dataset.evidenceReady!=='1'){
+  try{await Promise.all([...ctx.scope.clubs.keys()].flatMap(t=>[atlasData(t),lineupsData(t)]));}
+  catch(e){if(current())root.innerHTML=`<div class="panel"><div class="home-section-head"><h2>Shot map and match log</h2></div><p class="note zbad" role="alert">Match evidence unavailable: ${esc(e.message)}</p></div>`;return;}
+  if(!current())return;
+  root.innerHTML=playerEvidenceBuild(ctx).html;root.dataset.evidenceReady='1';
+ }
+ wirePlayerEvidence(root,ctx,playerEvidenceBuild(ctx).view);
+ if(PEVIDENCE_RETURN?.id===id){const y=PEVIDENCE_RETURN.y;PEVIDENCE_RETURN=null;requestAnimationFrame(()=>scrollTo(0,y));}
+}
+function wirePlayerEvidence(root,ctx,view){
+ const redraw=focus=>{const b=playerEvidenceBuild(ctx);root.innerHTML=b.html;wirePlayerEvidence(root,ctx,b.view);if(focus)root.querySelector('#'+focus)?.focus({preventScroll:true});};
+ for(const [id,set] of [['player-shot-situation',v=>PSHOT_SITUATION=v],['player-shot-result',v=>PSHOT_RESULT=v]]){const el=root.querySelector('#'+id);if(el)el.onchange=()=>{set(el.value);redraw(id);};}
+ const comp=root.querySelector('#player-shot-comp');if(comp)comp.onchange=()=>{PLAYER_SCOPE=comp.value;drawWorkspacePlayers();writeHash(true);$('player-shot-comp')?.focus({preventScroll:true});};
+ const open=(key,competition,order=null)=>{if(order!=null)ATLAS_SHOT_TARGET={key,competition,order};PEVIDENCE_RETURN={id:ctx.entity.id,y:scrollY};openMatchCentre(key,competition);},byId=new Map((view?.all||[]).map(s=>[s.uid,s]));
+ root.querySelectorAll('[data-player-shot]').forEach(g=>{
+  g.onclick=()=>{const s=byId.get(g.dataset.playerShot);if(s)open(MC.fixtureKey(s.fixture),s.fixture.competition,s.order);};
+  g.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();g.onclick();}};
+ });
+ root.querySelectorAll('[data-form-match]').forEach(el=>{el.onclick=()=>open(el.dataset.formMatch,el.dataset.formComp);if(el.tagName==='TR')el.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();el.onclick();}};});
+ attachTips(root);
+ // Touch: the first tap on a shot reveals its tooltip, the second opens the match (the app's convention for chart marks).
+ if(!root.__shotTouch){root.__shotTouch={armed:null,touch:false};
+  root.addEventListener('pointerdown',ev=>{const t=root.__shotTouch;t.touch=ev.pointerType==='touch';if(t.armed&&ev.target.closest?.('[data-player-shot]')!==t.armed)t.armed=null;},true);
+  root.addEventListener('click',ev=>{const t=root.__shotTouch,g=ev.target.closest?.('[data-player-shot]');if(!g||!t.touch||t.armed===g)return;t.armed=g;ev.preventDefault();ev.stopPropagation();const tip=$('vtip');if(tip&&!tip.hidden&&!tip.innerHTML.includes('Tap this mark again'))tip.innerHTML+='<br><small>Tap this mark again to open the match.</small>';},true);
+ }
+ wireAccessibility(root);
 }
 
 boot();

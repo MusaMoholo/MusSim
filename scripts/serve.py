@@ -277,7 +277,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not f.exists():
                     return self._json({"error": f"missing {f}"}, 500)
                 return self._send(200, f.read_bytes(), "text/html; charset=utf-8")
-            if url.path in {"/assets/workspace.mjs", "/assets/match-centre.mjs", "/assets/scenario-lab.mjs", "/assets/performance-studio.mjs", "/assets/competition-evidence.mjs", "/assets/time-machine.mjs", "/assets/forecast-lab.mjs", "/assets/explore-visuals.mjs"}:
+            if url.path in {"/assets/workspace.mjs", "/assets/match-centre.mjs", "/assets/scenario-lab.mjs", "/assets/performance-studio.mjs", "/assets/competition-evidence.mjs", "/assets/time-machine.mjs", "/assets/forecast-lab.mjs", "/assets/explore-visuals.mjs", "/assets/player-form.mjs"}:
                 return self._send(200, (WEBAPP / url.path.rsplit("/", 1)[-1]).read_bytes(),
                                   "text/javascript; charset=utf-8")
             if url.path == "/api/meta":
@@ -308,14 +308,14 @@ class Handler(BaseHTTPRequestHandler):
             if url.path == "/api/snapshot":
                 p = self.snaps.load(q.get("date", [None])[0])
                 return self._json(p) if p else self._json({"error": "no snapshot"}, 404)
-            if url.path in {"/api/agenda", "/api/match-centre", "/api/atlas"}:
+            if url.path in {"/api/agenda", "/api/match-centre", "/api/atlas", "/api/lineups"}:
                 day = q.get("date", [None])[0]
                 if not day:
                     return self._json({"error": "a pinned snapshot date is required"}, 400)
                 if not hasattr(self.server, "match_centre"):
                     self.server.match_centre = MatchCentre(self.snaps)
                 centre = self.server.match_centre
-                payload = centre.atlas(day, q.get("team", [""])[0]) if url.path == "/api/atlas" else centre.agenda(day) if url.path == "/api/agenda" else centre.detail(day,
+                payload = centre.atlas(day, q.get("team", [""])[0]) if url.path == "/api/atlas" else centre.lineups(day, q.get("team", [""])[0], q.get("competition", [""])[0], q.get("round", [""])[0]) if url.path == "/api/lineups" else centre.agenda(day) if url.path == "/api/agenda" else centre.detail(day,
                     q.get("competition", [""])[0], q.get("home", [""])[0], q.get("away", [""])[0], q.get("day", [""])[0])
                 if payload is not None and q.get('pr', [''])[0] and payload['source']['projection_sha256'] != q['pr'][0]:
                     return self._json({'error':'This forecast revision changed. Reload the selected snapshot to use its current evidence.'},409)
