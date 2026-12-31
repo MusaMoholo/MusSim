@@ -1,8 +1,8 @@
 import {stored,recordResponse} from './assets/pwa-storage.mjs';
 const BASE=new URL('./',self.location.href).pathname;
 const PREFIX='mussim-shell-'+encodeURIComponent(BASE)+'-';
-const CACHE=PREFIX+'0a912df9420f5be6eecb';
-const FILES=['/','/index.html','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png','/apple-touch-icon.png',...['workspace','match-centre','scenario-lab','performance-studio','competition-evidence','time-machine','forecast-lab','explore-visuals','player-form','lineups','pwa','pwa-storage','static-api'].map(n=>'/assets/'+n+'.mjs')].map(path=>BASE+path.slice(1));
+const CACHE=PREFIX+'096a5c74c48c9aac4d50';
+const FILES=['/','/index.html','/manifest.webmanifest','/icon.svg','/icon-192.png','/icon-512.png','/apple-touch-icon.png',...['workspace','match-centre','scenario-lab','performance-studio','competition-evidence','time-machine','forecast-lab','explore-visuals','player-form','lineups','head-to-head','pwa','pwa-storage','static-api'].map(n=>'/assets/'+n+'.mjs')].map(path=>BASE+path.slice(1));
 self.addEventListener('install',event=>event.waitUntil((async()=>{const cache=await caches.open(CACHE);await cache.addAll(FILES);})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{for(const name of await caches.keys())if(name.startsWith(PREFIX)&&name!==CACHE)await caches.delete(name);await self.clients.claim();})()));
 self.addEventListener('message',event=>{if(event.data?.type==='ACTIVATE')self.skipWaiting();});
