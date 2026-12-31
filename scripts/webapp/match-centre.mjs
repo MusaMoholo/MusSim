@@ -67,7 +67,7 @@ export function replayHtml(data,index,colors,breakdown=''){
  <p class="note">Clock order keeps added time within its half · shootouts excluded · source order within a minute is unknown${value.unknown.some(Boolean)?' · '+value.unknown.join('/')+' home/away shots missing xG':''}</p>
  ${breakdown}<div class="centre-replay-grid"><div>${facts.coverage.shotmap?pitchHtml(data,frame.order,colors):'<p class="note">Shot positions unavailable: no retained shot map.</p>'}</div><div class="centre-event-list"><h3>Events</h3>${value.events.map(e=>`<button class="event-row ${e.type==='Goal'?'event-goal':''}" data-replay-order="${e.order}" data-event="${esc(e.id)}"${e.order===frame.order?' aria-current="step"':''}><b>${esc(e.label)}′</b><span>${esc(eventLabel(e))}</span><small>${esc(e.side?data.fixture[e.side]:'')}</small></button>`).join('')||'<p class="note">No recorded events by this cutoff.</p>'}</div></div></div>`;
 }
-export function timelineHtml(data,index,colors,options={}){return replayHtml(data,index,colors)+playersHtml(data,options);}
+export function timelineHtml(data,index,colors,options={}){return replayHtml(data,index,colors)+(options.usage||'')+playersHtml(data,options);}
 // Starting XI on a pitch, one per side, from the formation slots FotMob lists (each side attacks right from its own view: x runs
 // from its goal to the opposing one, y from the player's left to right). Older retained matches have no places and draw nothing.
 export const PITCH_W=105,PITCH_H=68;

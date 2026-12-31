@@ -818,6 +818,76 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
     #ri-case-impact th:first-child{width:auto}
     #ri-case-saved{width:100%;min-width:0}
   }
+  .lineup-options{display:flex;gap:4px;flex-wrap:wrap;max-width:100%}
+  [data-club-lineups-root]>.lineup-options{margin:0 0 12px}
+  .lineup-options button{flex:1 1 auto;min-height:44px;line-height:1.3;padding:7px 10px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+  .lineup-options button[aria-pressed=true]{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
+  @media(min-width:680px){.lineup-options{width:fit-content}.lineup-options button{min-width:94px}}
+  #usage-grid{margin-top:12px;min-height:44px}
+  .usage-target>td,.usage-target>th{box-shadow:inset 0 -2px var(--accent),inset 0 2px var(--accent)}
+  .ko-all{margin-top:14px;border-top:1px solid var(--line);padding-top:8px}
+  .ko-all summary{padding:12px 0;cursor:pointer;font-weight:650}
+  .ko-all .grid2{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))!important}
+  #squad-usage{font-variant-numeric:tabular-nums}
+  #squad-usage .usage-controls{display:flex;align-items:end;gap:10px;max-width:500px;margin:10px 0}
+  #squad-usage .usage-controls div{flex:1;min-width:0}
+  #usage-player{width:100%;max-width:100%;min-width:0}
+  #squad-usage .usage-controls:has(#usage-window){align-items:center}
+  #squad-usage .usage-controls>label{margin:0}
+  #squad-usage .scroll{max-width:600px}
+  #squad-usage table{min-width:0;width:100%}
+  #squad-usage :is(th,td){padding:9px 5px;font-size:12px}
+  #squad-usage th:first-child{text-align:left;letter-spacing:0}
+  #squad-usage th[scope=row]{text-transform:none;position:static}
+  #squad-usage tbody tr:first-child>*{background:var(--panel2)}
+  #squad-usage [data-usage-partial]{border-left:3px solid var(--accent);padding-left:8px}
+  #usage-fixtures summary{min-height:44px;align-content:center;cursor:pointer;font-size:13px;color:var(--accent)}
+  #usage-fixtures button{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:10px;margin-bottom:8px;text-align:left}
+  #usage-fixtures .usage-event{font-size:12px}
+  @media(max-width:640px){#squad-usage :is(th,td){padding-inline:3px}#squad-usage thead th{font-size:10px}}
+  #pair-panel{font-variant-numeric:tabular-nums}
+  #pair-panel .pair-chooser{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  #pair-panel .pair-chooser select{width:100%;min-width:0;min-height:44px;text-overflow:ellipsis}
+  #pair-panel .pair-chooser button{min-height:44px;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
+  #pair-panel .home-section-head h2{margin:0}
+  #pair-panel h3{margin:14px 0 6px}
+  #pair-panel table{width:100%}
+  #pair-panel th:first-child{text-align:left}
+  #pair-panel tbody th{font-size:13px;letter-spacing:normal;text-transform:none;color:var(--ink);position:static}
+  #pair-panel [data-pair-split=both]>*{background:var(--panel2);font-weight:700}
+  #pair-panel small{display:block;color:var(--dim);font-size:11px}
+  #pair-panel .note{margin:6px 0}
+  #pair-panel summary{cursor:pointer;min-height:44px;align-content:center;border-top:1px solid var(--line)}
+  #pair-panel .fixture-link{width:100%;padding:10px 6px}
+  @media(max-width:720px){
+    #pair-panel .pair-chooser select{font-size:16px}
+    #pair-panel th,#pair-panel td{padding:7px 4px;font-size:11px;letter-spacing:normal}
+    #pair-panel tbody th{font-size:12px}
+  }
+.ko-routes{margin:18px 0;font-variant-numeric:tabular-nums}
+.ko-stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:6px;margin:8px 0 16px}
+.ko-stages button,.ko-pairs button{min-height:44px;padding:8px}
+.ko-stages b{display:block;color:var(--ink);font-size:15px}
+.ko-routes button[aria-pressed=true]{background:var(--panel2);border-color:var(--accent);color:var(--ink)}
+.ko-split{display:grid;grid-template-columns:minmax(240px,1fr) minmax(320px,2fr);gap:14px;align-items:start}
+.ko-pairs{display:grid;gap:5px;min-width:0}
+.ko-pairs button,.ko-pairs span,.ko-detail h2{display:flex;align-items:center;gap:6px}
+.ko-pairs button{justify-content:space-between;text-align:left;overflow-wrap:anywhere;min-width:0}
+.ko-pairs b{color:var(--ink)}
+.ko-routes .centre-badge{width:21px;height:21px;flex-shrink:0}
+.ko-detail{padding:14px;border:1px solid var(--line);border-radius:9px;min-width:0}
+.ko-detail h2{flex-wrap:wrap;margin:8px 0 12px;font-size:16px}
+.ko-detail h2 span{color:var(--dim);font-weight:400}
+.ko-detail .fixture-link{padding:10px;width:100%;margin-bottom:5px;background:var(--panel2);color:var(--ink)}
+.ko-rates{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 8px}
+.ko-rates>div{font-size:12px;display:flex;flex-direction:column;justify-content:space-between;color:var(--dim)}
+.ko-rates strong{color:var(--ink);font-size:19px;padding-top:4px}
+@media(max-width:720px){
+ .ko-split{grid-template-columns:minmax(0,1fr);gap:10px}
+ .ko-stages{grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:4px}
+ .ko-stages button{padding:6px 3px}.ko-stages b{font-size:13px}
+ .ko-detail{padding:10px}.ko-rates strong{font-size:17px}
+}
 </style>
 </head>
 <body>
@@ -902,7 +972,7 @@ function centreQuery(){const [home,away,day]=(MATCH_FOCUS||'').split('|');return
 function centreCacheKey(){return RESULT.source?.projection_sha256+'|'+centreQuery().toString();}
 function centreBadge(team){return badgeOf(team)?`<img class="centre-badge" src="${badgeOf(team)}" alt="">`:'';}
 function openMatchCentre(key,competition){
- captureWorkspaceScroll();MATCH_FOCUS=key;MATCH_COMP=competition;MATCH_PAGE=true;MATCH_TAB='preview';MATCH_REPLAY=-1;
+ captureWorkspaceScroll();LINEUP_PICK={mode:'season'};MATCH_FOCUS=key;MATCH_COMP=competition;MATCH_PAGE=true;MATCH_TAB='preview';MATCH_REPLAY=-1;
  WORKSPACE_SECTION='home';TAB=BIG;TEAM_PAGE=false;FOCUS=null;PLAYER_FOCUS=null;
  if(KEYBOARD_MODE)REQUESTED_FOCUS='id:centre-section';render(true);
 }
@@ -1088,7 +1158,7 @@ async function drawMatchCentre(){
  const data=MATCH_CENTRE_CACHE.get(key);if(!MATCH_PAGE)return;
  if(data.mode==='preview'&&!['preview','impact'].includes(MATCH_TAB))MATCH_TAB='preview';
  const frames=MC.replayFrames(data.facts);if(ATLAS_SHOT_TARGET?.key===MC.fixtureKey(data.fixture)&&ATLAS_SHOT_TARGET.competition===data.fixture.competition){MATCH_TAB='timeline';MATCH_REPLAY=Math.max(0,frames.findIndex(f=>f.order===ATLAS_SHOT_TARGET.order));ATLAS_SHOT_TARGET=null;}if(MATCH_REPLAY<0)MATCH_REPLAY=frames.length-1;MATCH_REPLAY=Math.min(MATCH_REPLAY,frames.length-1);
- const body=MATCH_TAB==='preview'?centrePreviewHtml(data):MATCH_TAB==='timeline'?MC.timelineHtml(data,MATCH_REPLAY,PALETTE,{ratingColor,positionOf:centrePositionOf}):MATCH_TAB==='chances'?centreChancesHtml(data):MATCH_TAB==='stats'?centreStatsHtml(data):centreImpactHtml(data);
+ const body=MATCH_TAB==='preview'?centrePreviewHtml(data):MATCH_TAB==='timeline'?MC.timelineHtml(data,MATCH_REPLAY,PALETTE,{ratingColor,positionOf:centrePositionOf,usage:matchUsageHtml(data)}):MATCH_TAB==='chances'?centreChancesHtml(data):MATCH_TAB==='stats'?centreStatsHtml(data):centreImpactHtml(data);
  $('view').innerHTML=MC.headerHtml(data,MATCH_TAB,{label,badge:centreBadge,selected:frames[MATCH_REPLAY].order})+(data.unavailable?`<div class="panel"><p class="note zbad">${esc(data.unavailable)}</p></div>`:'')+body+`<details class="panel"><summary>Evidence coverage</summary><p class="note">${esc(data.facts?.revised_source_notice||'Only forecasts stored before kickoff are eligible for Preview. Match facts appear only after the selected cutoff records a result.')}</p>${data.facts?`<p class="note">${data.facts.events.length} events · ${data.facts.shots.length} shots · ${data.facts.coverage.excluded_shootout_shots} shootout shots excluded · ${data.facts.coverage.unusable_shots} unusable shots · ${data.facts.coverage.duplicate_shots} duplicate shots removed</p>`:''}${data.evidence?`<p class="note evidence-id">Provider match ${esc(data.evidence.provider_id)} · evidence ${esc(data.evidence.sha256)}</p>`:''}</details>`;
  if(MATCH_TAB==='timeline'&&!POSITIONS&&data.facts?.coverage.players)ensurePositions().then(()=>{if(POSITIONS&&MATCH_PAGE&&MATCH_TAB==='timeline'&&MATCH_CENTRE_CACHE.get(key)===data){const y=scrollY;drawMatchCentre();scrollTo(0,y);}});
  if(data.mode==='preview'&&kindOf(data.fixture.competition)==='league'){const panel=document.createElement('div');panel.className='panel';panel.innerHTML='<h3>Try a combination of results</h3><p class="note">Combine this result with other picks and points deductions.</p><button id="centre-scenario" class="ghost">Open Scenario Lab</button>';$('view').append(panel);$('centre-scenario').onclick=()=>{SCENARIO_DEFINITION={};SCENARIO_JOB='';SCENARIO_ADJUST=null;SCENARIO_FIXTURE=data.fixture;TAB=data.fixture.competition;VIEWSEL.league='scenarios';WORKSPACE_SECTION='races';MATCH_PAGE=false;MATCH_FOCUS=null;TEAM_PAGE=false;render(true);};}
@@ -1108,6 +1178,7 @@ async function drawMatchCentre(){
   $('view').querySelectorAll('[data-hl]').forEach(b=>b.onclick=()=>{toggleHl(comp,b.dataset.hl);drawMatchCentre();});
  }
  wireWorkspace($('view'));attachTips($('view'));afterRender();writeHash(false);
+ if($('before-match'))wireMatchUsage($('before-match'),data);
 }
 
 // Club command centre and comparison; all source reads reuse existing snapshot endpoints.
@@ -1137,7 +1208,7 @@ async function ensureClubData(){
  const pending=Promise.allSettled(requests);CLUB_LOADS.set(result,pending);await pending;
 }
 function openClubCentre(team){
- captureWorkspaceScroll();LINEUPS_RETURN=null;FOCUS=team;TEAM_PAGE=true;MATCH_PAGE=false;MATCH_FOCUS=null;MATCH_COMP=null;PLAYER_FOCUS=null;CLUB_SECTION='season';CLUB_SCOPE='all';
+ captureWorkspaceScroll();LINEUP_PICK={mode:'season'};FOCUS=team;TEAM_PAGE=true;MATCH_PAGE=false;MATCH_FOCUS=null;MATCH_COMP=null;PLAYER_FOCUS=null;CLUB_SECTION='season';CLUB_SCOPE='all';
  if(KEYBOARD_MODE)REQUESTED_FOCUS='id:club-section';render(true);
 }
 function openClubComparison(team=null){
@@ -1224,7 +1295,7 @@ function clubStrengthChart(block,names,scope){
 function clubPerformanceHtml(team,pool){return clubChartHtml([team],pool,CLUB_SCOPE);}
 function clubSquadHtml(team){
  const data=WORKSPACE.clubPlayerContributions(RESULT,playersPayload(),team,CLUB_SCOPE),shape=WORKSPACE.squadByPosition(data,positionsLookup());
- const head=`<div class="home-section-head"><h2>Squad contributions</h2><button class="ghost" data-squad-intelligence="${esc(team)}">Explore contributions</button></div><p class="note"><b>Season to date</b> · selected competition scope · this club’s contribution only · player xG includes penalties · — unavailable</p>`;
+ const head=`<div class="home-section-head"><h2>Squad contributions</h2><button class="ghost" id="squad-pairs">Partnerships</button><button class="ghost" data-squad-intelligence="${esc(team)}">Explore contributions</button></div><p class="note"><b>Season to date</b> · selected competition scope · this club’s contribution only · player xG includes penalties · — unavailable</p>`;
  if(!playersSettled())return `<div class="panel">${head}<p class="note">Loading player evidence…</p></div>`;
  if(!data.available)return `<div class="panel">${head}<p class="note">Player evidence unavailable at this cutoff.</p></div>`;
  if(!data.rows.length)return `<div class="panel">${head}<p class="note">No covered player contributions for this club and scope.</p></div>`;
@@ -1298,11 +1369,12 @@ function wireClubControls(team=null){
    $('team-page-close').onclick=closeTeam;
    if(parentVisit())$('team-page-close').textContent='Back to '+parentVisit().label;
  }
+ if($('squad-pairs'))$('squad-pairs').onclick=()=>{CLUB_SECTION='lineups';LINEUP_PICK={mode:'pairs'};writeHash(true);redraw('club-section');};
  if($('club-compare-this'))$('club-compare-this').onclick=()=>openClubComparison(team);
  root.querySelectorAll('[data-open-performance]').forEach(b=>b.onclick=()=>openPerformanceStudio(team?[team]:CLUB_COMPARE,team?CLUB_SCOPE:CLUB_COMPARE_SCOPE));
  if($('club-open-comparison'))$('club-open-comparison').onclick=()=>openClubComparison();
  if($('club-back-directory'))$('club-back-directory').onclick=()=>{CLUB_VIEW='directory';writeHash(true);redraw();};
- const selectors=[['club-section',v=>CLUB_SECTION=v],['club-scope',v=>CLUB_SCOPE=v],['club-venue',v=>CLUB_VENUE=v],['club-period',v=>CLUB_PERIOD=v],['club-history',v=>CLUB_HISTORY=v],['club-chart',v=>CLUB_CHART=v],['club-compare-scope',v=>CLUB_COMPARE_SCOPE=v],['club-peer-cohort',v=>CLUB_PEER_COHORT=v],['club-directory-view',v=>CLUB_VIEW=v]];
+ const selectors=[['club-section',v=>CLUB_SECTION=v],['club-scope',v=>{CLUB_SCOPE=v;LINEUP_PICK={mode:LINEUP_PICK.mode};}],['club-venue',v=>CLUB_VENUE=v],['club-period',v=>CLUB_PERIOD=v],['club-history',v=>CLUB_HISTORY=v],['club-chart',v=>CLUB_CHART=v],['club-compare-scope',v=>CLUB_COMPARE_SCOPE=v],['club-peer-cohort',v=>CLUB_PEER_COHORT=v],['club-directory-view',v=>CLUB_VIEW=v]];
  for(const [id,set] of selectors){const el=$(id);if(el)el.onchange=()=>{set(el.value);writeHash(true);redraw(id);};}
  const query=$('workspace-club-search');if(query)query.oninput=async()=>{const selection=[query.selectionStart,query.selectionEnd,query.selectionDirection],value=query.value;WORKSPACE_CLUB_QUERY=value;await drawClubDirectory();const next=$('workspace-club-search');if(next&&WORKSPACE_CLUB_QUERY===value){next.focus({preventScroll:true});next.setSelectionRange(...selection);}};
  const add=(name,focus=null)=>{if(!name||CLUB_COMPARE.includes(name))return;if(CLUB_COMPARE.length>=4){WORKSPACE_NOTICE='Compare up to four clubs. Remove one before adding another.';const n=$('workspace-notice');n.textContent=WORKSPACE_NOTICE;n.hidden=false;return;}CLUB_COMPARE.push(name);writeHash(true);redraw(focus);};
@@ -1794,6 +1866,7 @@ function restoreViewControl(root) {
   if(!trigger)return false;
   const {controlReturn,...rest}=history.state;
   history.replaceState(rest,'',location.href);
+  for(let node=trigger.parentElement;node;node=node.parentElement)if(node.tagName==='DETAILS')node.open=true;
   trigger.focus({preventScroll:true});
   window.scrollTo(0,saved.y);
   return true;
@@ -2095,6 +2168,11 @@ function applyHash() {
   DISTMODE = h.dist === "atleast" ? "atleast" : "exact";
   if (h.round && TAB) GWSEL[TAB] = +h.round;
   if (h.path && TAB) PATHSEL[TAB] = h.path;
+  DRAW_PICK={competition:TAB,team:h.path,stage:h.stage||'',opponent:h.opponent||''};
+  const playerParam=k=>/^\d{1,20}$/.test(h[k]||'')?h[k]:'';
+  LINEUP_PICK={mode:['usage','pairs'].includes(h.lineups)?h.lineups:'season',
+    side:['home','away'].includes(h.before)?h.before:'',player:playerParam('usage'),
+    window:h.days==='14'?14:28,first:playerParam('pair1'),second:playerParam('pair2')};
   FXMODE = h.fx === "big" ? "big" : "round";
   HUBSEL = ["team", "leaders", "venue", "players"].includes(h.hub) ? h.hub : "team";
   if(WORKSPACE&&WORKSPACE_SECTION==='players')HUBSEL='players';
@@ -2176,6 +2254,23 @@ function writeHash(push) {
   if(TAB===PERFORMANCE||WORKSPACE&&WORKSPACE_SECTION==='clubs'&&(TEAM_PAGE&&CLUB_SECTION==='performance'||CLUB_VIEW==='compare')||['trajectory','expectation','quality'].includes(VIZSEL)&&viewOf(TAB)==='viz'){const route=new URLSearchParams(next.slice(1));if(Object.keys(STUDIO_STATE).length)route.set('studio',JSON.stringify(STUDIO_STATE));next='#'+route.toString();}
   if(viewOf(TAB)==='viz'&&['fm','sq','gx','xp'].includes(VIZSEL)&&Object.keys(COMP_EVIDENCE_STATE).length){const route=new URLSearchParams(next.slice(1));route.set('evidence',JSON.stringify(COMP_EVIDENCE_STATE));next='#'+route.toString();}
   if(viewOf(TAB)==='scenarios'){const route=new URLSearchParams(next.slice(1));if(RUN_IN?.competition===TAB&&RUN_IN.date===RESULT.source?.date&&RUN_IN.revision===RESULT.source?.projection_sha256)route.set('runin',JSON.stringify(RUN_IN));if(SCENARIO_DEFINITION.competition===TAB)route.set('scenario',JSON.stringify(SCENARIO_DEFINITION));if(SCENARIO_JOB)route.set('scjob',SCENARIO_JOB);if(SCENARIO_ADJUST?.competition===TAB)route.set('scadj',JSON.stringify(SCENARIO_ADJUST));next='#'+route.toString();}
+  const clubLineups=TEAM_PAGE&&CLUB_SECTION==='lineups',preMatch=MATCH_PAGE&&MATCH_TAB==='timeline'&&LINEUP_PICK.side;
+  if(clubLineups||preMatch||WORKSPACE_SECTION==='races'&&viewOf(TAB)==='paths'&&DRAW_PICK.competition===TAB&&DRAW_PICK.team===PATHSEL[TAB]){
+    const route=new URLSearchParams(next.slice(1)),q=LINEUP_PICK;
+    if(preMatch)route.set('before',q.side);
+    if(clubLineups&&q.mode!=='season')route.set('lineups',q.mode);
+    if(preMatch||clubLineups&&q.mode==='usage'){
+      if(q.player)route.set('usage',q.player);
+      if(q.window===14)route.set('days','14');
+    }else if(clubLineups&&q.mode==='pairs'){
+      if(q.first)route.set('pair1',q.first);
+      if(q.second)route.set('pair2',q.second);
+    }else if(!clubLineups){
+      if(DRAW_PICK.stage)route.set('stage',DRAW_PICK.stage);
+      if(DRAW_PICK.opponent)route.set('opponent',DRAW_PICK.opponent);
+    }
+    next='#'+route.toString();
+  }
   if(next!==location.hash) {
     const from=openingFrom&&push?{label:openingFrom,page:linkedPage(),steps:0}:parentVisit();
     const state=from?{parentVisit:{...from,steps:from.steps+Number(Boolean(push))}}:null;
@@ -4171,9 +4266,12 @@ function roundOdds(blk) {
 // `stages` is [[key, name]] in calendar order, `funnel` [[label, probability]].
 function pathsHtml(P, pick, stages, funnel, note = "") {
   const path = (P.teams || {})[pick] || {};
-  const bars = funnel.map(([l, p]) => `<div class="fbar"><span>${l}</span><div class="track"><i
-        style="width:${(100 * (p || 0)).toFixed(1)}%"></i></div><span>${pct(p || 0)}</span></div>`)
-    .join("");
+  const bars = funnel.map(([l,p])=>{
+    const valid=Number.isFinite(p)&&p>=0&&p<=1;
+    const mark=valid?`<i style="width:${(100*p).toFixed(1)}%"></i>`:'';
+    const value=valid?pct(p):p==null?'—':`<span class="zbad" role="alert">Invalid (${esc(String(p))})</span>`;
+    return `<div class="fbar"><span>${esc(l)}</span><div class="track">${mark}</div><span>${value}</span></div>`;
+  }).join("");
   const cards = stages.filter(([k]) => path[k]).map(([k, name]) => {
     const blk = path[k];
     const [reach, through] = roundOdds(blk);
@@ -4218,20 +4316,21 @@ function pathSpec(block, kind, t) {
           note: ""};
 }
 
-async function drawPaths(block, kind) {
-  const comp = block.competition;
-  if (!PATHS) {
-    $("cview").innerHTML = `<div class="panel"><p class="note">loading knockout paths …</p></div>`;
-    try {
-      if (PATHS_FOR === "live") throw new Error("this live run carries no paths");
-      PATHS = await jget("/api/paths?date=" + encodeURIComponent(PATHS_FOR));
-    } catch (e) {
-      $("cview").innerHTML = `<div class="panel"><p class="note">This snapshot has no knockout
-        paths — it predates the view. Re-run <code>scripts/nightly.py --only project</code>.</p>
-        </div>`;
+let pathRender=0;
+async function drawPaths(block,kind,focus=''){
+  const result=RESULT,comp=block.competition,token=++pathRender;
+  const current=()=>RESULT===result&&pathRender===token&&viewOf(TAB)==='paths'&&TAB===comp&&$('cview');
+  if(!PATHS){
+    $('cview').innerHTML='<div class="panel"><p class="note">Loading knockout paths…</p></div>';
+    try{
+      if(PATHS_FOR==='live')throw Error('No paths retained for a live run.');
+      const paths=await jget('/api/paths?date='+encodeURIComponent(PATHS_FOR));
+      if(!current())return;
+      PATHS=paths;
+    }catch(e){
+      if(current())$('cview').innerHTML=`<div class="panel"><p class="note" role="alert">Knockout paths unavailable for this snapshot · ${esc(e.message)}</p></div>`;
       return;
     }
-    if (viewOf(TAB) !== "paths" || TAB !== comp) return;
   }
   const P = ((kind === "uefa" ? PATHS.competitions : PATHS.cups) || {})[comp];
   if (!P) {
@@ -4251,20 +4350,47 @@ async function drawPaths(block, kind) {
   const pick = has(PATHSEL[comp]) ? PATHSEL[comp] : has(FOCUS) ? FOCUS : teams[0].team;
   const t = block.teams.find((x) => x.team === pick);
   const spec = pathSpec(block, kind, t);
+  if(DRAW_PICK.competition!==comp||DRAW_PICK.team!==pick)DRAW_PICK={competition:comp,team:pick};
+  PATHSEL[comp]=pick;
+  const [routes,agenda]=await Promise.allSettled([import('/assets/knockout-routes.mjs'),agendaData()]);
+  if(!current())return;
+  const data=agenda.value;
+  const valid=data&&data.source?.projection_sha256===result.source?.projection_sha256&&data.as_of===result.as_of;
+  const fixtures=valid?data.fixtures.filter(f=>f.competition===comp):[];
+  const ctx={...DRAW_PICK,label,badge:centreBadge,pct,handover:result.handover?.find(h=>h.competition===comp)};
+  const notice=valid?'':`<p role="alert" class="note zbad">Draw and aggregate evidence unavailable · ${esc(agenda.reason?.message||'Snapshot mismatch')}</p>`;
+  const verifiedStages=spec.stages.filter(([key])=>routes.value&&!routes.value.roundOpponents(P,pick,key,block).reason);
+  const routeHtml=routes.value?routes.value.routesHtml({P,pick,spec,block,kind,fixtures,ctx}):
+    `<p role="alert">Knockout route unavailable · ${esc(routes.reason.message)}</p>`;
   $("cview").innerHTML = `<div class="panel">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">${label(comp)} — ${pick}'s knockout path</h2>
+        <h2 style="margin:0">${label(comp)} — ${esc(pick)}’s knockout path</h2>
         <div><label for="pathsel">Team</label><select id="pathsel">${teams.map((x) =>
           `<option value="${esc(x.team)}"${x.team === pick ? " selected" : ""}>${x.team} · win
-            ${pct(x.p_win)}</option>`).join("")}</select></div>
+            ${Number.isFinite(x.p_win)&&x.p_win>=0&&x.p_win<=1?pct(x.p_win):"unavailable"}</option>`).join("")}</select></div>
       </div>
-      <div class="legend"><span>How far ${pick} gets · each round's likeliest opponents <b>if it gets
-        there</b>, and how often it goes through · undrawn rounds drawn afresh in every world ·
-        rounds under ${pct(P.min_reach ?? 0.01)} left out</span></div>
-      ${pathsHtml(P, pick, spec.stages, spec.funnel, spec.note)}</div>`;
-  $("pathsel").onchange = (e) => { PATHSEL[comp] = e.target.value; writeHash(false);
-                                   drawPaths(block, kind); };
-  afterRender();
+      ${notice}${routeHtml}
+      <details class="ko-all"><summary>All rounds and opponents</summary>
+      <div class="legend">Opponent chances assume ${esc(pick)} play the round. Undrawn rounds vary by simulation.
+        Opponents below the ${pct(P.min_reach ?? 0.01)} round threshold or without valid data are omitted.</div>
+      ${pathsHtml(P, pick, verifiedStages, spec.funnel, spec.note)}</details></div>`;
+  const root=$('cview');
+  $('pathsel').onchange=e=>{PATHSEL[comp]=e.target.value;drawPaths(block,kind,'#pathsel');};
+  for(const key of ['stage','opponent']){
+    root.querySelectorAll(`.ko-routes button[data-${key}]`).forEach(b=>b.onclick=()=>{
+      DRAW_PICK={...DRAW_PICK,opponent:'',[key]:b.dataset[key]};
+      drawPaths(block,kind,`.ko-routes button[data-${key}][aria-pressed=true]`);
+    });
+  }
+  DRAW_PICK.stage=root.querySelector('.ko-routes [data-stage][aria-pressed=true]')?.dataset.stage||'';
+  DRAW_PICK.opponent=root.querySelector('.ko-routes [data-opponent][aria-pressed=true]')?.dataset.opponent||'';
+  wireContributingMatches(root,'path','knockout path');
+  writeHash(false);afterRender();
+  if(focus){
+    root.querySelector(focus)?.focus({preventScroll:true});
+    if(focus.includes('opponent'))root.querySelector('.ko-detail')?.scrollIntoView({block:'nearest'});
+  }
+  else restoreViewControl(root);
 }
 
 // ---------------------------------------------------------------- trophies
@@ -6981,31 +7107,113 @@ function wirePlayerEvidence(root,ctx,view){
  wireAccessibility(root);
 }
 
-// Club Lineups (usual XI, formations, season lineup grid, rotation): the club's retained lineups (/api/lineups?team=, the same cache the
-// player profile reads) filtered by the club's competition scope. Pure logic and rendering live in lineups.mjs; this only fetches and wires.
-function clubLineupsBuild(team){
- const data=LINEUPS_CACHE.get(RESULT.source?.projection_sha256+'|'+team);
- if(!data)return {ready:false,html:'<div class="panel"><div class="home-section-head"><h2>Lineups</h2></div><p class="note" role="status">Loading retained lineups…</p></div>'};
- const view=LU.clubLineups(data,team,c=>WORKSPACE.clubScopeIncludes(RESULT,c,CLUB_SCOPE));
- return {ready:true,view,html:LU.lineupsHtml(view,{label,badge:centreBadge,ratingColor,posBadge})};
+// Lineup evidence shares the same projection-pinned, club-specific cache as profiles.
+let LINEUP_PICK={mode:'season'}, DRAW_PICK={};
+function lineupOptions(choices,selected,attr,label){
+ return `<div class="lineup-options" role="group" aria-label="${label}">${choices.map(([id,name])=>
+  `<button class="ghost" type="button" data-${attr}="${id}" aria-pressed="${selected===id}">${esc(name)}</button>`).join('')}</div>`;
 }
 function clubLineupsHtml(team){
- const b=clubLineupsBuild(team);
- return `<div data-club-lineups-root="${esc(team)}" data-lineups-ready="${b.ready?1:0}">${b.html}</div>`;
+ const mode=LINEUP_PICK.mode;
+ return `<div data-club-lineups-root="${esc(team)}" data-lineups-ready="0">
+  ${lineupOptions([['season','Season'],['usage','Usage'],['pairs','Partnerships']],mode,'lineups-view','Lineup view')}
+  <div data-lineups-body><p class="note" role="status">Loading retained lineups…</p></div></div>`;
 }
-let LINEUPS_RETURN=null; // where the Lineups view was scrolled when a match was opened from it; applied once on Back (the data can arrive after the page is drawn)
-async function hydrateClubLineups(root){
- const result=RESULT,team=root.dataset.clubLineupsRoot,current=()=>root.isConnected&&RESULT===result&&TEAM_PAGE&&FOCUS===team&&CLUB_SECTION==='lineups';
- if(root.dataset.lineupsReady!=='1'){
-  try{await lineupsData(team);}
-  catch(e){if(current())root.innerHTML=`<div class="panel"><div class="home-section-head"><h2>Lineups</h2></div><p class="note zbad" role="alert">Lineup evidence unavailable: ${esc(e.message)}</p></div>`;return;}
+function hydrateClubLineups(root){
+ const team=root.dataset.clubLineupsRoot;
+ root.querySelectorAll('[data-lineups-view]').forEach(b=>b.onclick=()=>{
+  LINEUP_PICK={...LINEUP_PICK,mode:b.dataset.lineupsView};
+  writeHash(true);
+  root.querySelectorAll('[data-lineups-view]').forEach(t=>t.setAttribute('aria-pressed',String(t===b)));
+  showLineups(root,team);
+ });
+ showLineups(root,team);
+}
+function matchUsageHtml(data){
+ if(!data.facts?.coverage.players)return '';
+ const opts=['home','away'].map(side=>[side,data.fixture[side]]);
+ return `<div id="before-match"><div class="panel"><div class="home-section-head"><h2>Pre-match usage</h2>
+  ${lineupOptions(opts,LINEUP_PICK.side,'before-side','Show usage before kickoff')}</div>
+  <p class="note">Select a team to see starts, minutes and rest before this match.</p></div>
+  <div data-lineups-body></div></div>`;
+}
+function wireMatchUsage(root,data){
+ const show=()=>showLineups(root,data.fixture[LINEUP_PICK.side],data.fixture);
+ root.querySelectorAll('[data-before-side]').forEach(b=>b.onclick=()=>{
+  const side=LINEUP_PICK.side===b.dataset.beforeSide?'':b.dataset.beforeSide;
+  LINEUP_PICK={mode:'usage',side,window:LINEUP_PICK.window};
+  writeHash(true);
+  root.querySelectorAll('[data-before-side]').forEach(t=>t.setAttribute('aria-pressed',String(t.dataset.beforeSide===side)));
+  if(side)show();else root.querySelector('[data-lineups-body]').replaceChildren();
+ });
+ if(LINEUP_PICK.side)show();
+}
+// Stable per-render indices avoid embedding provider names in CSS selectors. A link
+// back from Match Centre also reopens its parent disclosure and restores focus.
+function wireContributingMatches(root,scope,title){
+ root.querySelectorAll('[data-centre]').forEach((b,i)=>{
+  b.id=scope+'-fixture-'+i;
+  b.onclick=()=>openFromView('#'+b.id,title,()=>openMatchCentre(b.dataset.centre,b.dataset.centreComp));
+ });
+}
+async function showLineups(root,team,before=null,focus='',expanded=false){
+ const body=root.querySelector('[data-lineups-body]'),q=LINEUP_PICK,result=RESULT;
+ const mode=before?'usage':q.mode,inScope=c=>!!before||WORKSPACE.clubScopeIncludes(result,c,CLUB_SCOPE);
+ const current=()=>root.isConnected&&RESULT===result&&q===LINEUP_PICK;
+ root.dataset.lineupsReady='0';
+ if(!focus)body.innerHTML=`<p class="note" role="status">${mode==='pairs'?'Loading starting XIs and positions…':'Loading retained lineups…'}</p>`;
+ try{
+  const [data,api]=await Promise.all([lineupsData(team),mode==='usage'?import('/assets/squad-usage.mjs'):mode==='pairs'?import('/assets/partnerships.mjs'):null,mode==='pairs'?ensurePositions():null]);
   if(!current())return;
-  root.innerHTML=clubLineupsBuild(team).html;root.dataset.lineupsReady='1';restoreWorkspaceScroll();
+  const view=LU.clubLineups(data,team,inScope);
+  const ctx={...q,label,badge:centreBadge,ratingColor,posBadge,asOf:data.as_of,before,expanded,ledger:POSITIONS};
+  body.innerHTML=mode==='usage'?api.usageHtml(view,ctx):mode==='pairs'?api.partnershipsHtml(view,ctx):LU.lineupsHtml(view,ctx);
+  const redraw=(change,id,open=false)=>{
+   LINEUP_PICK={...q,...change};
+   writeHash(false);showLineups(root,team,before,id,open);
+  };
+  const usage=body.querySelector('#squad-usage'),pair=body.querySelector('#pair-panel');
+  if(usage){
+   q.player=usage.dataset.selected||q.player;
+   if($('usage-player'))$('usage-player').onchange=e=>redraw({player:e.target.value},'usage-player',$('usage-fixtures')?.open);
+   if($('usage-window'))$('usage-window').onchange=e=>redraw({window:+e.target.value},'usage-window',true);
+   if(!before&&q.player&&view.grid.byId.has(q.player)){
+    const jump=document.createElement('button');jump.className='ghost';jump.textContent='Show in season grid';jump.id='usage-grid';
+    jump.onclick=()=>{
+     LINEUP_PICK={...q,mode:'season'};writeHash(true);
+     root.querySelectorAll('[data-lineups-view]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lineupsView==='season')));
+     showLineups(root,team,null,'grid');
+    };
+    usage.append(jump);
+   }
+  }
+  if(pair){
+   q.first=pair.dataset.first;q.second=pair.dataset.second;
+   if($('pair-first'))$('pair-first').onchange=e=>redraw({first:e.target.value,second:e.target.value===q.second?q.first:q.second},'pair-first');
+   if($('pair-second'))$('pair-second').onchange=e=>redraw({second:e.target.value},'pair-second');
+  }
+  if(usage||pair)writeHash(false);
+  if(mode==='pairs'&&!POSITIONS){
+   const hint=document.createElement('p');hint.className='note';
+   hint.textContent='Position record unavailable. Roles requiring a listed position are left blank.';
+   body.querySelector('#pair-panel')?.append(hint);
+  }
+  wireContributingMatches(body,'lineup',mode==='pairs'?'partnerships':mode==='usage'?'usage':'lineups');
+  body.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>openPlayer('player:fotmob:'+b.dataset.player));
+  root.dataset.lineupsReady='1';
+  wireAccessibility(root);restoreWorkspaceScroll();
+  if(focus==='grid'){
+   const row=[...body.querySelectorAll('[data-grid-row]')].find(r=>r.dataset.gridRow===q.player);
+   if(row){
+    row.classList.add('usage-target');
+    row.querySelector('[data-player]')?.focus({preventScroll:true});
+    row.scrollIntoView({block:'center',inline:'nearest'});
+   }
+  }else if(focus)$(focus)?.focus({preventScroll:true});
+  else restoreViewControl(root);
+ }catch(e){
+  if(current())body.innerHTML=`<div class="panel"><p class="note zbad" role="alert">Lineup evidence unavailable · ${esc(e.message)}</p></div>`;
  }
- root.querySelectorAll('[data-centre]').forEach(b=>b.onclick=()=>{LINEUPS_RETURN={team,scope:CLUB_SCOPE,y:scrollY};openMatchCentre(b.dataset.centre,b.dataset.centreComp);});
- root.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>openPlayer('player:fotmob:'+b.dataset.player));
- wireAccessibility(root);
- if(LINEUPS_RETURN?.team===team&&LINEUPS_RETURN.scope===CLUB_SCOPE){const y=LINEUPS_RETURN.y;LINEUPS_RETURN=null;requestAnimationFrame(()=>scrollTo(0,y));}
 }
 
 // Team of the Round (Comps -> league or UEFA competition -> Team of the Round): the best XI by FotMob rating in one round, with the top ten

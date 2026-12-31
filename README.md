@@ -33,6 +33,9 @@ In **Scenario Lab**, pick results and **Adjust points** for up to six clubs. **S
 copies the case. Change a pick or deduction and compare both outcomes. Save the view
 to keep both offline. Comparisons require matching league, snapshot and revision.
 
+**Clubs → Lineups** includes **Usage** and **Partnerships**. Open **Timeline** for pre-match usage.
+In **Knockout paths**, pick a round and opponent. Confirmed fixtures open Match Centre.
+
 **Saved views & preferences → Implied odds** controls decimal estimates alongside probabilities.
 Use fair odds, turn them off or edit the default margins of 5% for results, 5% for two-way
 markets and 15% for season outcomes. The app calculates prices from its own forecasts.

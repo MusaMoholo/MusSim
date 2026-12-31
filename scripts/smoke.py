@@ -2064,6 +2064,9 @@ def main() -> int:
         for module, title in (
             ("scenario_cases", "Saved scenario cases share samples and respect source pins"),
             ("club_form_windows", "League form uses disjoint windows with strict fixture coverage"),
+            ("squad_usage", "Squad usage reconciles 14 and 28 UK days, minutes and coverage"),
+            ("partnerships", "Player pairs partition complete starting XIs with matching goals and xG"),
+            ("knockout_routes", "Knockout routes separate possible opponents from confirmed draws"),
             ("match_review", "Game states reconcile shots, score and known xG at each replay cutoff"),
         ):
             audit = subprocess.run(["node", f"analysis/{module}_audit.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=60)
