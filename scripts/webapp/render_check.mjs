@@ -73,7 +73,7 @@ await import("data:text/javascript;base64," + Buffer.from(js +
   "\nsetWorkspaceServices(globalThis.__workspaceServices);globalThis.__X = {league, uefa, cup, indexNextFixtures, drawHistory, NEXT_COLS," +
   " get PLAYER_FOCUS(){return PLAYER_FOCUS;}, set PLAYER_FOCUS(v){PLAYER_FOCUS=v;}, playerCardHtml, homeHtml, drawHome, workspaceNavHtml, workspaceEntities, chooseWorkspaceSection, workspacePreferences, followWorkspaceClub, restoreWorkspaceRoute, " +
   " get PLAYER_EVIDENCE_TEAM(){return PLAYER_EVIDENCE_TEAM;},set PLAYER_EVIDENCE_TEAM(v){PLAYER_EVIDENCE_TEAM=v;},playerComparisonHtml,atlasEvidenceHtml,atlasOptions,homePreviewHtml,homeRows,get HOME_MATCH(){return HOME_MATCH;},set HOME_MATCH(v){HOME_MATCH=v;},get HOME_LIMIT(){return HOME_LIMIT;},set HOME_LIMIT(v){HOME_LIMIT=v;},get AGENDA_DATE(){return AGENDA_DATE;},set AGENDA_DATE(v){AGENDA_DATE=v;},get PLAYER_COMPARE(){return PLAYER_COMPARE;},set PLAYER_COMPARE(v){PLAYER_COMPARE=v;},get PLAYER_COMPARE_UNIT(){return PLAYER_COMPARE_UNIT;},set PLAYER_COMPARE_UNIT(v){PLAYER_COMPARE_UNIT=v;},playerOverviewHtml,playerDiscoveryHtml,playerProfilePageHtml,playerSquadPageHtml,get PLAYER_WORKSPACE_VIEW(){return PLAYER_WORKSPACE_VIEW;},set PLAYER_WORKSPACE_VIEW(v){PLAYER_WORKSPACE_VIEW=v;},get PLAYER_SCOPE(){return PLAYER_SCOPE;},set PLAYER_SCOPE(v){PLAYER_SCOPE=v;},get PLAYER_PROFILE_ID(){return PLAYER_PROFILE_ID;},set PLAYER_PROFILE_ID(v){PLAYER_PROFILE_ID=v;},get PLAYER_DISCOVERY_STAT(){return PLAYER_DISCOVERY_STAT;},set PLAYER_DISCOVERY_STAT(v){PLAYER_DISCOVERY_STAT=v;},get PLAYER_DISCOVERY_UNIT(){return PLAYER_DISCOVERY_UNIT;},set PLAYER_DISCOVERY_UNIT(v){PLAYER_DISCOVERY_UNIT=v;},get PLAYER_DISCOVERY_MIN(){return PLAYER_DISCOVERY_MIN;},set PLAYER_DISCOVERY_MIN(v){PLAYER_DISCOVERY_MIN=v;},get PLAYER_QUERY(){return PLAYER_QUERY;},set PLAYER_QUERY(v){PLAYER_QUERY=v;},get PLAYER_SQUAD_TEAM(){return PLAYER_SQUAD_TEAM;},set PLAYER_SQUAD_TEAM(v){PLAYER_SQUAD_TEAM=v;},get PLAYER_SQUAD_METRIC(){return PLAYER_SQUAD_METRIC;},set PLAYER_SQUAD_METRIC(v){PLAYER_SQUAD_METRIC=v;},get PLAYER_TEAM(){return PLAYER_TEAM;},set PLAYER_TEAM(v){PLAYER_TEAM=v;}, clubPool,clubMetricTableHtml,clubSeasonHtml,clubSquadHtml,clubScheduleHtml,clubHistoryHtml,clubComparisonHtml,clubForecastComparisonHtml,clubCentreHtml,clubChartHtml,placesNow,AGENDA_CACHE, get CLUB_SECTION(){return CLUB_SECTION;},set CLUB_SECTION(v){CLUB_SECTION=v;},get CLUB_SCOPE(){return CLUB_SCOPE;},set CLUB_SCOPE(v){CLUB_SCOPE=v;},get CLUB_COMPARE(){return CLUB_COMPARE;},set CLUB_COMPARE(v){CLUB_COMPARE=v;},get CLUB_COMPARE_SCOPE(){return CLUB_COMPARE_SCOPE;},set CLUB_COMPARE_SCOPE(v){CLUB_COMPARE_SCOPE=v;},get CLUB_VENUE(){return CLUB_VENUE;},set CLUB_VENUE(v){CLUB_VENUE=v;},get CLUB_PERIOD(){return CLUB_PERIOD;},set CLUB_PERIOD(v){CLUB_PERIOD=v;},get CLUB_VIEW(){return CLUB_VIEW;},set CLUB_VIEW(v){CLUB_VIEW=v;},get CLUB_CHART(){return CLUB_CHART;},set CLUB_CHART(v){CLUB_CHART=v;},set CLUB_HISTORY(v){CLUB_HISTORY=v;}, set MC(v){MC=v;}, set PF(v){PF=v;}, set ODDS(v){ODDS=v;},workspaceAgendaHtml,centrePreviewHtml,centreImpactHtml,centreChancesHtml, set WORKSPACE(v){WORKSPACE=v;}, get WORKSPACE_SECTION(){return WORKSPACE_SECTION;}, set WORKSPACE_SECTION(v){WORKSPACE_SECTION=v;}, set WORKSPACE_PREFS(v){WORKSPACE_PREFS=v;}, " +
-  " COLUMN_PROFILES, overviewRows, overviewColumns, overviewEvidence, metricEvidenceHtml, chooseColumns, OVERVIEW_SORT, get COLUMN_PROFILE(){return COLUMN_PROFILE;}, set COLUMN_PROFILE(v){COLUMN_PROFILE=v;}," +
+  " COLUMN_PROFILES, raceChance, raceBreakdown, overviewRows, overviewColumns, overviewEvidence, metricEvidenceHtml, chooseColumns, OVERVIEW_SORT, get COLUMN_PROFILE(){return COLUMN_PROFILE;}, set COLUMN_PROFILE(v){COLUMN_PROFILE=v;}," +
   " GROUPS, COMP_ORDER, tabGroups, presentComps, roundName, VIEWS, viewsFor, viewOf, trimCup, decidedBy," +
   " HIST_POS, HIST_PTS, HIST_WIN, gwTable, defaultGw, intRecord," +
   " UEFA_VIEWS, UEFA_ZONES, zonesOf, pathsHtml, stageOdds, drawDist, drawPhasePoints," +
@@ -121,6 +121,31 @@ const check = (ok, label, detail = "") => {
   if (!ok) fails++;
   console.log((ok ? "  ok    " : "  FAIL  ") + label + (ok || !detail ? "" : " — " + detail));
 };
+
+// A place, an entry and survival are different events. Verify each focus
+// view from positions where available, allowing four-decimal source rounding.
+{
+  const failures=[];
+  for(const block of RESULT.leagues) for(const t of block.teams) {
+    const d=t.dist;
+    for(const [mode,key,count] of [['title','p_win',1],['four','p_top4',4],['safety','p_releg',d?.length-block.relegated]]){
+      if(!Number.isFinite(t[key])||!d?.length||!count)continue;
+      const actual=X.raceChance(block,t,mode), expected=d.slice(0,count).reduce((sum,p)=>sum+p,0);
+      if(actual==null||Math.abs(actual-expected)>(count+1)*.00005+1e-9)failures.push(t.team+' '+mode);
+    }
+    const entry=X.raceChance(block,t,'europe');
+    if(block.qualification?.mode==='per_world'&&[t.p_ucl,t.p_uel,t.p_uecl].every(Number.isFinite)) {
+      if(entry==null||Math.abs(entry-t.p_ucl-t.p_uel-t.p_uecl)>.0002)failures.push(t.team+' Europe');
+    } else if(entry!=null) failures.push(t.team+' unsupported entry');
+  }
+  check(!failures.length,'Race chances reconcile to stored places and entry routes',failures.join(', '));
+  const a={now:{pts:37},mean_pts:81.3,p_ucl:.8}, b={now:{pts:41},mean_pts:81.8,p_top4:.6};
+  const bridge=X.raceBreakdown(b,a,'2026-12-23');
+  check(bridge.includes('2026-12-23')&&['+4','−3.5','+0.5'].every(v=>bridge.includes('>'+v+'<'))&&
+    X.raceChance({},a,'four')===null&&X.raceChance({},b,'europe')===null&&
+    X.raceChance({},{p_releg:-.1},'safety')===null,
+    'Dated points reconcile earned +4, remaining −3.5 and final +0.5. Missing or invalid events stay unavailable.');
+}
 
 // Profile guide: independent same-NET clubs must land on opposite sides of the rising axis.
 {
@@ -962,6 +987,17 @@ if (!RESULT.ratings) {
       const withShots = B.teams.filter((t) => t.real && t.real.n_stats && t.real.shots).length;
       const expect = {ad: rated, xp: real, gx: withXg, sq: withShots, fp: B.teams.length, ev: rated};
       const counts = X.VIZ.map(([k]) => {
+        if (k === 'gap') {
+          const offered=X.vizGroups(kind).some(([,group])=>group.some(([key])=>key===k));
+          expect[k]=kind==='league'?'pair':'absent';
+          if(!offered)return [k,'absent'];
+          const root=X.vizHtml(B,kind,k,g);
+          const match=root.match(/id="gap-body" data-club="([^"]+)" data-rival="([^"]+)"/);
+          const clubs=new Set(B.teams.map(t=>Workspace.esc(t.team)));
+          const valid=match && match[1]!==match[2] && clubs.has(match[1]) && clubs.has(match[2])
+            && (root.match(/data-chart-opt="rival/g)||[]).length===2;
+          return [k,valid?'pair':'invalid pair'];
+        }
         if (["ri","atlas","density","rivals","entryroutes","timing","trajectory","expectation","quality","tmbridge","tmfates","tmstrength"].includes(k)) return [k, null];            // a grid, not marks: it has its own check below
         const evidenceModes={xp:'points',gx:'goals',sq:'quality',fm:'form'};
         if(evidenceModes[k]){
@@ -992,7 +1028,7 @@ if (!RESULT.ratings) {
         return [k, (X.vizHtml(B, kind, k, g).match(/class="hit"/g) || []).length];
       });
       const badChart = counts.filter(([k, n]) => n !== null && n !== expect[k]);
-      check(!badChart.length, `${B.competition}: every chart draws one mark per side (${tag}: `
+      check(!badChart.length, `${B.competition}: chart populations and selected pair (${tag}: `
             + counts.map(([k, n]) => `${k} ${n}`).join(", ") + ")",
             badChart.map(([k, n]) => `${k} ${n} want ${expect[k]}`).join("; "));
       if (tag === "badges") {
@@ -2861,7 +2897,7 @@ if (RESULT.trophies) {
   const saved={opts:{...X.VIZOPT},settings:X.VIZ_SETTINGS_OPEN,highlights:X.VIZ_HIGHLIGHTS_OPEN,window:X.DWIN,tab:X.TAB};
   const location0=globalThis.location,history0=globalThis.history;
   const off=[];let pickers=0,options=0,charts=0,settings=0;
-  const expected={league:[['Strength',['ad','rt','ev']],['This season',['xp','gx','sq','fm']],['Projection',['pr','fp','ri']],['Team performance',['trajectory','expectation','quality']],['History',['tmbridge','tmfates','tmstrength']],['Race Room',['rivals','entryroutes','timing']]],
+  const expected={league:[['Strength',['ad','rt','ev']],['This season',['xp','gx','sq','fm']],['Projection',['pr','fp','ri']],['Team performance',['trajectory','expectation','quality']],['History',['tmbridge','tmfates','tmstrength']],['Race Room',['gap','rivals','entryroutes','timing']]],
     uefa:[['Strength',['ad','rt','ev']],['This season',['xp','gx','sq','fm']],['Projection',['pr','fp','ri']],['Knockouts',['ko','nt','kf','os','sw']]],cup:[['Knockouts',['ko','nt','kf','os','sw']]]};
   const selects=markup=>[...markup.matchAll(/<select\b([^>]*)>([\s\S]*?)<\/select>/g)];
   const checkControls=(markup,tag)=>{

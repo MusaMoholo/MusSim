@@ -25,6 +25,10 @@ same app works on a laptop browser. Each device imports separately and browses o
 Keep the source file as the backup: browser storage can be cleared. Wide tables and charts scroll
 inside their panels. Touch marks show values on the first tap and act on the second.
 
+In **Comps → league → Overview**, choose Title, Top four, Europe or Safety under **Columns**.
+Tap a club for a dated points breakdown. Pick a rival, **Compare run-ins** and tap a date
+to try a fixture in Scenario Lab.
+
 In **Comps → league → Scenario Lab**, pick results and use **Adjust points** to deduct or award
 points for up to six clubs. Try three wins and a ten-point deduction together. **Table** separates
 the effects. **Finishing chances** samples the same run-in, treating unpicked games as independent
@@ -58,7 +62,7 @@ iCloud file, allow your terminal in System Settings → Privacy & Security.
 
 ### One-off League Cup repair
 
-With other data jobs finished, run this once from the repository on the Mac.
+Use only for uncorrected December snapshots. Run once when other data jobs have finished.
 
 ```sh
 .venv/bin/python scripts/nightly_mussim.py --repair-league-cup

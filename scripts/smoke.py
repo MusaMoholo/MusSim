@@ -2061,6 +2061,8 @@ def main() -> int:
         check(odds.returncode == 0 and "0 failed" in odds.stdout,
               "Implied odds reconcile with fair probabilities, margins, rounding and preferences",
               (odds.stderr or odds.stdout).strip())
+        gap = subprocess.run(["node", "analysis/race_gap_audit.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=30)
+        check(gap.returncode == 0, "Run-in gap means and central ranges reconcile by UK date", (gap.stderr or gap.stdout).strip())
         proof = subprocess.run(["node", "analysis/scenario_adjustments_audit.mjs"], cwd=ROOT, capture_output=True, text=True, timeout=120)
         check(proof.returncode == 0 and "faults caught" in proof.stdout,
               "Scenario Lab checks 256 combined cases against all results, reconciles ranks and verifies adjustment identities and deliberate faults",

@@ -40,7 +40,7 @@ export function schedule(block, gw) {
 // Convolve the distribution of remaining points (or the difference in points).
 // A direct meeting moves the gap by +3, 0 or −3 in ONE step. Only distinct games
 // are treated as independent. No sampled seasons, tie-breaks or qualification rules.
-function distribution(games, picks, club, rival, start) {
+function distribution(games, picks, club, rival, start, observe) {
   let mass = new Map([[start, 1]]);
   for (const g of games) {
     const home = Number(g.home === club) - Number(g.home === rival);
@@ -55,8 +55,43 @@ function distribution(games, picks, club, rival, start) {
         next.set(pts + step, (next.get(pts + step) || 0) + weight * chance);
     });
     mass = next;
+    observe?.(g, mass);
   }
   return mass;
+}
+
+const ukDay = new Intl.DateTimeFormat('sv-SE', {timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'});
+
+// A point on the chart is the close of a UK match day. Keep the joint gap
+// distribution until then, including every fixture on that day exactly once.
+export function gapPath(block, gw, club, rival) {
+  const row = name => block.teams.find(t => t.team === name);
+  const games = schedule(block, gw).filter(g => involves(g,club) || involves(g,rival));
+  if (club === rival || !row(club) || !row(rival)) error('Choose two different clubs in this league.');
+  let played = row(club).now.pl, rivalPlayed = row(rival).now.pl;
+  const start = row(club).now.pts - row(rival).now.pts;
+  const path = [{day:null, played, rivalPlayed, games:[], mean:start, low:start, high:start}];
+  const days = games.map(g => {
+    if (!Number.isFinite(g.instant)) error(`Missing kickoff for ${g.home} v ${g.away}. A dated comparison is unavailable.`);
+    return ukDay.format(g.instant);
+  });
+  let batch = [], i = 0;
+  distribution(games, new Map(), club, rival, start, (game, mass) => {
+    const day = days[i++];
+    batch.push(game);
+    if (involves(game,club)) played++;
+    if (involves(game,rival)) rivalPlayed++;
+    if (day === days[i]) return;
+    const sorted = [...mass].sort(([a],[b]) => a-b);
+    const quantile = q => {
+      let sum = 0;
+      for (const [value,p] of sorted) if ((sum += p) >= q - 1e-12) return value;
+    };
+    path.push({day, games:batch, played, rivalPlayed, low:quantile(.1), high:quantile(.9),
+      mean:sorted.reduce((sum,[value,p]) => sum + value*p, 0)});
+    batch = [];
+  });
+  return path;
 }
 
 function validated(block, games, picks, adjustments) {
@@ -324,7 +359,7 @@ export function mountRunIn(host, ctx) {
   }
   function match(g) {
     const labels = [g.home + ' win', 'Draw', g.away + ' win'];
-    return `<article class="ri-game">
+    return `<article class="ri-game"${first === g.id ? ' data-selected-game="true"' : ''}>
       ${fixtureHtml(g, label(g.competition), {badge,metadata:[g.round ? 'GW '+g.round : '']})}
       <div class="ri-outcomes" role="group" aria-label="${esc(g.home+' v '+g.away)}">${choices.map((text,i) =>
         `<button type="button" id="ri-pick-${g.id}-${i}" data-game="${g.id}" data-result="${i}" aria-pressed="${picks.get(g.id)===i}" aria-label="${esc(labels[i])} ${pct(g.p[i])}">${text}<small>${pct(g.p[i])}</small></button>`).join('')}</div>
