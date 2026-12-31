@@ -443,11 +443,15 @@ function lineChart(o) {
   const {block, id, vals, labels, realUpTo = labels.length - 1, fmt = (v) => v.toFixed(1),
          invert = false, rank, ylab = "", tick = fmt} = o;
   const comp = block.competition, teams = [...vals.keys()];
-  const lit = hlOf(block, rank).filter((t) => vals.has(t)), col = HLCOL[comp];
-  const n = labels.length, W = 1100, H = 420, m = {l: 58, r: 120, t: 18, b: 40};
+  // A pair comparison has one fixed line, independent of team highlights.
+  const band = o.band;
+  const lit = band ? teams : hlOf(block, rank).filter((t) => vals.has(t)), col = band ? {} : HLCOL[comp];
+  const n = labels.length, W = band ? 640 : 1100, H = band ? 286 : 420,
+    m = {l: band ? 36 : 58, r: band ? 32 : 120, t: 18, b: 40};
   const iw = W - m.l - m.r, ih = H - m.t - m.b;
   const references=o.references||new Map();
   const all = teams.flatMap((t) => vals.get(t).filter((v) => v != null)).concat(lit.map(t=>references.get(t)).filter(Number.isFinite));
+  if (band) all.push(0,...band.low,...band.high);
   if (!all.length) return `<p class="note">Nothing to draw yet.</p>`;
   const [y0, y1] = span(all, 0.05);
   const positions=o.positions;
@@ -468,6 +472,9 @@ function lineChart(o) {
     }
     return d;
   };
+  const ribbon = band ? `<polygon data-gap-band points="${[...band.high.map((v,k)=>X(k)+','+Y(v)),
+    ...band.low.map((v,k)=>X(k)+','+Y(v)).reverse()].join(' ')}" fill="${PALETTE[0]}" fill-opacity=".17"/>
+    <line x1="${m.l}" x2="${W-m.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)" stroke-opacity=".55" stroke-dasharray="5 5"/>` : '';
   const baselines=lit.filter(t=>Number.isFinite(references.get(t))).map(t=>`<line data-line-baseline="${esc(t)}" data-baseline-value="${references.get(t)}" x1="${m.l}" x2="${m.l+iw}" y1="${Y(references.get(t))}" y2="${Y(references.get(t))}" stroke="${PALETTE[col[t]??0]}" stroke-opacity=".5" stroke-dasharray="3 5"/>`).join('');
   const rest = teams.filter((t) => !lit.includes(t));
   const faint = rest.map((t) => `<path d="${path(vals.get(t), 0, n - 1)}" fill="none" stroke="var(--dim)"
@@ -504,11 +511,11 @@ function lineChart(o) {
   const chips = (o.order || teams).map((t) => `<button data-hl="${esc(t)}" aria-pressed="${lit.includes(t)}">${lit.includes(t)
     ? `<i style="background:${PALETTE[col[t] ?? 0]}"></i>` : ""}${esc(t)}</button>`).join("");
   return `<div class="scroll"><svg id="${id}" class="vchart" viewBox="0 0 ${W} ${H}" role="img"
-      style="max-width:${W}px;min-width:620px;cursor:crosshair">${grid}${baselines}${today}${mark}${faint}${bright}${labs}
+      style="max-width:${W}px;min-width:${band ? 0 : 620}px;cursor:crosshair">${grid}${ribbon}${baselines}${today}${mark}${faint}${bright}${band ? '' : labs}
       <line id="${id}x" x1="0" x2="0" y1="${m.t}" y2="${m.t + ih}" stroke="var(--ink)" stroke-opacity="0"/>
       <g id="${id}d"></g>${hit}${annotations}</svg></div>
     <div id="${id}o" class="keys" style="min-height:24px;margin-top:6px"></div>
-    ${chartHighlightsHtml(chips, lit.length)}`;
+    ${band ? '' : chartHighlightsHtml(chips, lit.length)}`;
 }
   return {scatter,lineChart};
 }
