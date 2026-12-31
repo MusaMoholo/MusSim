@@ -528,6 +528,24 @@ dialog{max-height:calc(100dvh - 32px);overscroll-behavior:contain}
   .form-log td,.form-log th{white-space:nowrap}.form-log td.tie{max-width:none}.form-log td.tie img.centre-badge{width:20px;height:20px;vertical-align:middle;margin-right:6px}
   tr.form-row{cursor:pointer}tr.form-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
   .rtg.res-w{--rc:var(--good)}.rtg.res-d{--rc:var(--warn)}.rtg.res-l{--rc:var(--bad)}
+  /* Club Lineups: usual XI, formations table, season lineup grid */
+  .lu-xi{display:grid;grid-template-columns:minmax(0,520px) minmax(0,1fr);gap:24px;align-items:start;margin-top:8px}
+  .lu-pitch,.lu-xi .scroll{min-width:0}
+  @media (max-width:900px){.lu-xi{grid-template-columns:minmax(0,1fr)}.lu-pitch{max-width:520px;width:100%;margin:0 auto}}
+  table.lu-xi-list,table.lu-formations{width:auto;min-width:min(100%,420px)}
+  .lu-xi-list td,.lu-formations td{white-space:nowrap}.lu-fm-none td{color:var(--dim)}
+  table.lu-grid{width:auto;border-collapse:separate;border-spacing:0}
+  .lu-grid th.lu-m,.lu-grid td.lu-c{width:26px;min-width:26px;max-width:26px;padding:2px 1px;text-align:center}
+  .lu-grid th.lu-t,.lu-grid td.lu-t{padding:2px 9px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
+  button.lu-head{display:flex;flex-direction:column;align-items:center;justify-content:center;width:26px;min-height:44px;padding:2px 0;border:0;background:transparent;color:var(--dim);font-size:9px;font-weight:700;line-height:1.1;cursor:pointer}
+  button.lu-head img.centre-badge{width:18px;height:18px}.lu-code{font-size:8.5px}th.lu-none button.lu-head{opacity:.55}
+  .lu-cell{display:inline-block;box-sizing:border-box;width:20px;height:20px;padding:0;border-radius:5px;border:0;vertical-align:middle;background:var(--rc,var(--line))}
+  /* A dense matrix: phones must not stretch these to the generic 44 px button size (the badge header keeps 44 px of height). */
+  button.lu-cell,button.lu-head{min-width:0}button.lu-cell{min-height:0;cursor:pointer}button.lu-cell:focus-visible,button.lu-head:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+  .lu-cell.lu-unrated{--rc:color-mix(in srgb,var(--dim) 45%,var(--panel))}
+  .lu-cell.lu-sub{background:color-mix(in srgb,var(--rc,var(--dim)) 20%,transparent);box-shadow:inset 0 0 0 2px var(--rc,var(--dim))}
+  .lu-cell.lu-unknown{outline:2px dashed var(--dim);outline-offset:-2px}
+  .lu-key{display:flex;flex-wrap:wrap;gap:6px 16px;margin:6px 0 10px;font-size:12px;color:var(--dim)}.lu-key span{display:inline-flex;align-items:center;gap:6px}.lu-key .lu-cell{width:14px;height:14px;border-radius:4px}
   .pbar-pair{display:grid;grid-template-columns:44px 36px minmax(60px,1fr) 36px 44px;grid-template-areas:"name name name name name" "hv hp bar ap av";gap:3px 8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
   .pbar-pair:last-child{border-bottom:0}.pbar-pair .pbar-name{grid-area:name;text-align:center;color:var(--dim);font-size:13px}
   .pbar-pair .hv{grid-area:hv}.pbar-pair .hp{grid-area:hp}.pbar-pair .vs-bar{grid-area:bar}.pbar-pair .ap{grid-area:ap}.pbar-pair .av{grid-area:av;text-align:right}
@@ -608,7 +626,7 @@ function setWorkspaceServices(services){
 }
 
 // Match Centre: cache-only evidence tied to a published snapshot.
-let MC=null,PF=null,MATCH_PAGE=false,MATCH_TAB='preview',MATCH_REPLAY=-1,MATCH_CENTRE_CACHE=new Map();
+let MC=null,PF=null,LU=null,MATCH_PAGE=false,MATCH_TAB='preview',MATCH_REPLAY=-1,MATCH_CENTRE_CACHE=new Map();
 let HOME_MATCH='',HOME_LIMIT=5,HOME_LOADS=new Map();
 let ATLAS_TEAM='Arsenal',ATLAS_COMP='all',ATLAS_SIDE='for',ATLAS_TYPE='all',ATLAS_VENUE='all',ATLAS_PERIOD='season',ATLAS_CHART='atlas',ATLAS_COMPARE='',ATLAS_BIN='',ATLAS_CACHE=new Map(),ATLAS_LOADS=new Map(),ATLAS_SHOT_TARGET=null;
 let MATCHES_VIEW='agenda',AGENDA_PERIOD='week',AGENDA_COMP='all',AGENDA_SCOPE='all',AGENDA_DATE='',AGENDA_CACHE=new Map(),WATCH_PLAN=new Set();
@@ -847,7 +865,7 @@ async function ensureClubData(){
  const pending=Promise.allSettled(requests);CLUB_LOADS.set(result,pending);await pending;
 }
 function openClubCentre(team){
- captureWorkspaceScroll();FOCUS=team;TEAM_PAGE=true;MATCH_PAGE=false;MATCH_FOCUS=null;MATCH_COMP=null;PLAYER_FOCUS=null;CLUB_SECTION='season';CLUB_SCOPE='all';
+ captureWorkspaceScroll();LINEUPS_RETURN=null;FOCUS=team;TEAM_PAGE=true;MATCH_PAGE=false;MATCH_FOCUS=null;MATCH_COMP=null;PLAYER_FOCUS=null;CLUB_SECTION='season';CLUB_SCOPE='all';
  if(KEYBOARD_MODE)REQUESTED_FOCUS='id:club-section';render(true);
 }
 function openClubComparison(team=null){
@@ -987,7 +1005,7 @@ function clubComparisonHtml(pool){
  const names=CLUB_COMPARE,scope=CLUB_COMPARE_SCOPE,comparison=WORKSPACE.clubComparison(RESULT,pool,names,clubOptions(scope));
  return `<div class="panel"><div class="home-section-head"><div><div class="eyebrow">COMPARE</div><h2>Clubs, side by side</h2><p class="note">Snapshot ${esc(RESULT.source?.date||'live')} · data through ${esc(RESULT.as_of)} · same scope and match window in every column</p></div><button class="ghost" id="club-back-directory">Club directory</button></div><div class="row">${clubSelect('club-compare-add','Add a club',[['','Choose a club…'],...clubNames().filter(t=>!names.includes(t)).map(t=>[t,t])],'')}${clubSelect('club-compare-scope','Competition',[['all','All competitions · cross-league scale'],['leagues','Domestic leagues'],...clubCompetitions().map(c=>[c,label(c)])],scope)}${clubPerformanceControls()}</div><ul class="club-selected">${names.map((team,i)=>`<li>${centreBadge(team)}<b>${esc(team)}</b><button class="ghost" data-compare-shift="${i}" aria-label="Move ${esc(team)} left"${i?'':' disabled'}>←</button><button class="ghost" data-compare-remove="${esc(team)}" aria-label="Remove ${esc(team)}">Remove</button></li>`).join('')}</ul>${clubCoverageHtml()}</div>${!comparison.valid?`<div class="panel"><p class="note" role="status">${esc(comparison.reason)}</p></div>`:` ${clubChartHtml(names,pool,scope)}<details class="panel"><summary>Full-season forecasts · independent of match filters</summary>${clubForecastComparisonHtml(names,scope)}</details>`}${names.length?`<details class="panel"><summary>Discover comparable clubs · season/change-window cohort</summary>${clubPeerHtml(names[0],pool,scope)}</details>`:''}`;
 }
-function clubCentreHtml(team){const pool=clubPool();if(!['all','leagues'].includes(CLUB_SCOPE)&&!clubCompetitions(team).includes(CLUB_SCOPE))return clubHeaderHtml(team)+'<div class="panel" role="status">This competition does not cover the selected club. Choose All competitions or one of its covered competitions.</div>';return clubHeaderHtml(team)+(CLUB_SECTION==='season'?clubSeasonHtml(team,pool):CLUB_SECTION==='performance'?clubPerformanceHtml(team,pool):CLUB_SECTION==='atlas'?clubAtlasHtml(team):CLUB_SECTION==='squad'?clubSquadHtml(team):CLUB_SECTION==='schedule'?clubScheduleHtml(team,pool):clubHistoryHtml(team));}
+function clubCentreHtml(team){const pool=clubPool();if(!['all','leagues'].includes(CLUB_SCOPE)&&!clubCompetitions(team).includes(CLUB_SCOPE))return clubHeaderHtml(team)+'<div class="panel" role="status">This competition does not cover the selected club. Choose All competitions or one of its covered competitions.</div>';return clubHeaderHtml(team)+(CLUB_SECTION==='season'?clubSeasonHtml(team,pool):CLUB_SECTION==='performance'?clubPerformanceHtml(team,pool):CLUB_SECTION==='atlas'?clubAtlasHtml(team):CLUB_SECTION==='lineups'?clubLineupsHtml(team):CLUB_SECTION==='squad'?clubSquadHtml(team):CLUB_SECTION==='schedule'?clubScheduleHtml(team,pool):clubHistoryHtml(team));}
 async function drawClubCentre(team){
  const result=RESULT,token=++CLUB_RENDER;$('view').innerHTML='<div class="panel"><p class="note">Loading club evidence…</p></div>';await ensureClubData();
  if(RESULT!==result||token!==CLUB_RENDER||!TEAM_PAGE||FOCUS!==team)return;
@@ -1977,6 +1995,7 @@ async function boot() {
   WORKSPACE = await import('/assets/workspace.mjs');
   MC = await import('/assets/match-centre.mjs');
   PF = await import('/assets/player-form.mjs');
+  LU = await import('/assets/lineups.mjs');
   setWorkspaceServices(WORKSPACE);
   WORKSPACE_PREFS = WORKSPACE.loadPreferences(workspaceStorage());
   META = await jget("/api/meta");
@@ -2561,6 +2580,7 @@ function afterRender() {
   document.querySelectorAll('[data-competition-evidence]').forEach(root=>{if(!root.dataset.hydrated){root.dataset.hydrated='1';hydrateCompetitionEvidence(root);}});
   document.querySelectorAll('[data-atlas-root]').forEach(root=>{if(!root.dataset.hydrated){root.dataset.hydrated='1';hydrateAtlas(root);}});
   document.querySelectorAll('[data-player-evidence-root]').forEach(root=>{if(!root.dataset.hydrated){root.dataset.hydrated='1';hydratePlayerEvidence(root);}});
+  document.querySelectorAll('[data-club-lineups-root]').forEach(root=>{if(!root.dataset.hydrated){root.dataset.hydrated='1';hydrateClubLineups(root);}});
 }
 
 // Click a heading to sort by it, again to reverse; the first click puts the biggest first. Cells
@@ -6294,6 +6314,33 @@ function wirePlayerEvidence(root,ctx,view){
   root.addEventListener('click',ev=>{const t=root.__shotTouch,g=ev.target.closest?.('[data-player-shot]');if(!g||!t.touch||t.armed===g)return;t.armed=g;ev.preventDefault();ev.stopPropagation();const tip=$('vtip');if(tip&&!tip.hidden&&!tip.innerHTML.includes('Tap this mark again'))tip.innerHTML+='<br><small>Tap this mark again to open the match.</small>';},true);
  }
  wireAccessibility(root);
+}
+
+// Club Lineups (usual XI, formations, season lineup grid, rotation): the club's retained lineups (/api/lineups?team=, the same cache the
+// player profile reads) filtered by the club's competition scope. Pure logic and rendering live in lineups.mjs; this only fetches and wires.
+function clubLineupsBuild(team){
+ const data=LINEUPS_CACHE.get(RESULT.source?.projection_sha256+'|'+team);
+ if(!data)return {ready:false,html:'<div class="panel"><div class="home-section-head"><h2>Lineups</h2></div><p class="note" role="status">Loading retained lineups…</p></div>'};
+ const view=LU.clubLineups(data,team,c=>WORKSPACE.clubScopeIncludes(RESULT,c,CLUB_SCOPE));
+ return {ready:true,view,html:LU.lineupsHtml(view,{label,badge:centreBadge,ratingColor,posBadge})};
+}
+function clubLineupsHtml(team){
+ const b=clubLineupsBuild(team);
+ return `<div data-club-lineups-root="${esc(team)}" data-lineups-ready="${b.ready?1:0}">${b.html}</div>`;
+}
+let LINEUPS_RETURN=null; // where the Lineups view was scrolled when a match was opened from it; applied once on Back (the data can arrive after the page is drawn)
+async function hydrateClubLineups(root){
+ const result=RESULT,team=root.dataset.clubLineupsRoot,current=()=>root.isConnected&&RESULT===result&&TEAM_PAGE&&FOCUS===team&&CLUB_SECTION==='lineups';
+ if(root.dataset.lineupsReady!=='1'){
+  try{await lineupsData(team);}
+  catch(e){if(current())root.innerHTML=`<div class="panel"><div class="home-section-head"><h2>Lineups</h2></div><p class="note zbad" role="alert">Lineup evidence unavailable: ${esc(e.message)}</p></div>`;return;}
+  if(!current())return;
+  root.innerHTML=clubLineupsBuild(team).html;root.dataset.lineupsReady='1';restoreWorkspaceScroll();
+ }
+ root.querySelectorAll('[data-centre]').forEach(b=>b.onclick=()=>{LINEUPS_RETURN={team,scope:CLUB_SCOPE,y:scrollY};openMatchCentre(b.dataset.centre,b.dataset.centreComp);});
+ root.querySelectorAll('[data-player]').forEach(b=>b.onclick=()=>openPlayer('player:fotmob:'+b.dataset.player));
+ wireAccessibility(root);
+ if(LINEUPS_RETURN?.team===team&&LINEUPS_RETURN.scope===CLUB_SCOPE){const y=LINEUPS_RETURN.y;LINEUPS_RETURN=null;requestAnimationFrame(()=>scrollTo(0,y));}
 }
 
 boot();
