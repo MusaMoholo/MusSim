@@ -25,7 +25,7 @@ export async function staticRequest(url,options={}){
   if(q.get('pr')&&q.get('pr')!==source.projection_sha256)throw fail('This forecast revision changed. Reload the selected snapshot to use its current evidence.');
   if(u.pathname==='/api/scenario/catalog')return json({available:false,source,reason:'Scenario experiments run on your laptop. All stored forecasts can be browsed in MusSim.'});
   if(u.pathname==='/api/time-machine/catalog'||u.pathname==='/api/time-machine')return json(await timeMachine({day,source,q,get,projection}));
-  if(u.pathname==='/api/match-centre'||u.pathname==='/api/atlas')return json(await matchEvidence({day,source,q,get,projection,atlas:u.pathname==='/api/atlas'}));
+  if(u.pathname==='/api/match-centre'||u.pathname==='/api/atlas'||u.pathname==='/api/lineups')return json(await matchEvidence({day,source,q,get,projection,atlas:u.pathname==='/api/atlas',lineups:u.pathname==='/api/lineups'}));
   const params=new URLSearchParams({date:day});
   if(u.pathname==='/api/performance'&&q.get('scope')==='all')params.set('scope','all');
   if(u.pathname==='/api/team-fixtures')params.set('team',q.get('team')||'');
@@ -54,11 +54,19 @@ async function timeMachine({day,source,q,get,projection}){
  return {schema:1,source:anchor.meta,competition:comp,before:before.meta,after:after.meta,rows,timeline:range.map(s=>({meta:s.meta,teams:s.leagues[comp]||{}})),ledger,reconciliation,issues:range.flatMap(s=>s.issues),changes:{model:before.meta.model!==after.meta.model,payload:before.meta.payload!==after.meta.payload,params:[...new Set([...Object.keys(before.meta.params),...Object.keys(after.meta.params)])].sort().filter(k=>JSON.stringify(before.meta.params[k])!==JSON.stringify(after.meta.params[k]))},input_revision:source.projection_sha256,input_files:{},notice:'Coincident forecast changes are not causal match attribution. Fixture changes use the two stored round ledgers.'};
 }
 
-async function matchEvidence({day,source,q,get,projection,atlas}){
+async function matchEvidence({day,source,q,get,projection,atlas,lineups}){
  const agenda=await get('/api/agenda?date='+day),indices=await get('/material/fact-index/'+day);
  const facts=async f=>indices[key(f)]?get('/material/facts/'+indices[key(f)]):{facts:null};
  const base={schema:agenda.schema,snapshot:day,as_of:agenda.as_of,season:agenda.season,source};
  if(atlas){const team=q.get('team');if(!agenda.fixtures.some(f=>[f.home,f.away].includes(team)))throw fail('Club shot evidence is unavailable.',404);const matches=[];for(const f of agenda.fixtures.filter(f=>[f.home,f.away].includes(team)&&f.result&&f.kickoff.slice(0,10)<=agenda.as_of)){const retained=await facts(f);matches.push({fixture:f,shots:retained.facts?.shots||[],coverage:retained.facts?.coverage||null,evidence:retained.evidence??null,unavailable:retained.unavailable??null});}return {...base,schema:1,normalizer:agenda.schema,team,matches};}
+ if(lineups){ // mirrors MatchCentre.lineups: one club's played fixtures, or one competition round's
+  const team=q.get('team'),competition=q.get('competition'),round=q.get('round');let scope,chosen;
+  if(team){if(!agenda.fixtures.some(f=>[f.home,f.away].includes(team)))throw fail('Club lineup evidence is unavailable.',404);scope={team};chosen=agenda.fixtures.filter(f=>[f.home,f.away].includes(team));}
+  else if(competition&&round){if(!agenda.fixtures.some(f=>f.competition===competition))throw fail('Round lineup evidence is unavailable.',404);scope={competition,round:/^\d+$/.test(round)?Number(round):round};chosen=agenda.fixtures.filter(f=>f.competition===competition&&f.round!=null&&String(f.round)===round);}
+  else throw fail('Choose a club or a competition round.',404);
+  const matches=[];for(const f of chosen){if(!f.result||f.kickoff.slice(0,10)>agenda.as_of)continue;const retained=await facts(f);matches.push({fixture:f,formations:retained.facts?.formations||null,players:retained.facts?.players||[],coverage:retained.facts?.coverage||null,evidence:retained.evidence??null,unavailable:retained.unavailable??null});}
+  return {...base,schema:1,scope,matches};
+ }
  const fixture=agenda.fixtures.find(f=>key(f)===[q.get('competition'),q.get('home'),q.get('away'),q.get('day')].join('|'));if(!fixture)throw fail('Fixture/snapshot unavailable.',404);
  const [pre_match,forecast_change]=await forecastContext(day,fixture,projection,get);
  const played=Boolean(fixture.result)&&fixture.kickoff.slice(0,10)<=agenda.as_of;
